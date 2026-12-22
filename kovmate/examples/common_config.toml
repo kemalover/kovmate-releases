@@ -1,0 +1,90 @@
+# kovmate — ORTAK ayarlar: tüm bilgisayarlarda AYNI olmalı.
+# Bu dosyayı değiştirince diğer bilgisayarlara da kopyalayın (aynı klasöre, config_<Ad>.toml'un
+# yanına). Bilgisayara özel ayarlar (bölgeler, süreler) her bilgisayarın config_<Ad>.toml'unda.
+# Ayar uygulamasıyla üretildi (kovmate setup).
+
+[general]
+channels = [1, 2]                         # kullanılan kanallar; kapalı kanala geçiş yapılmaz
+display_force = false                     # true: monitör zaten o girişteyse de komut gönder
+easy_switch_mode = "control"              # "native": tuşlar klavyeyi kendisi geçirir; "control": servis yakalar, klavye + fare birlikte geçer
+easy_switch_devices = ["keyboard", "mouse"]  # control modunda birlikte geçecek cihazlar
+follow_keyboard = true                    # Easy-Switch tuşuyla klavye geçince fare de peşinden gitsin
+language = "tr"                           # arayüz, günlük ve config açıklamalarının dili: tr | en
+
+# ---------------------------------------------------------------------------
+# BİLGİSAYARLAR: kanal = klavyedeki Easy-Switch tuşu.
+# ---------------------------------------------------------------------------
+
+[[computer]]
+channel = 1
+name = "Windows"
+os = "windows"
+
+[[computer]]
+channel = 2
+name = "Ubuntu"
+os = "linux"
+
+# ---------------------------------------------------------------------------
+# MONİTÖRLER (DDC/CI): inputs = kanal -> monitörün o bilgisayara bağlı girişi.
+# Bir monitöre komutu tetiklenen bilgisayar gönderir: kablosu bağlı olmalı.
+# ---------------------------------------------------------------------------
+
+[[display]]
+name = "sol"
+match = "SERIAL-LEFT"                     # seri numarası
+inputs = { 1 = "hdmi1", 2 = "dp1" }       # 1 = Windows, 2 = Ubuntu
+desk = { x = 0, y = 0, w = 1920, h = 1080 }  # ayar uygulamasındaki masa çizimi
+
+[[display]]
+name = "sag"
+match = "SERIAL-RIGHT"                    # seri numarası
+inputs = { 1 = "hdmi1", 2 = "dp1" }       # 1 = Windows, 2 = Ubuntu
+desk = { x = 1920, y = 0, w = 1920, h = 1080 }  # ayar uygulamasındaki masa çizimi
+
+[[layout]]
+name = "ikisi-ubuntu"
+displays = { sol = 2, sag = 2 }
+
+[[layout]]
+name = "ikisi-windows"
+displays = { sol = 1, sag = 1 }
+
+# ---------------------------------------------------------------------------
+# EASY-SWITCH TUŞLARI (easy_switch_mode = "control" iken):
+#   displays / layout               : başka bilgisayardayken N'e basılınca
+#   repeat_displays / repeat_layout : N bilgisayarındayken N'e tekrar basılınca
+#   devices = [] : yalnız monitörler; repeat_skip = true : tekrar basınca bir şey yapma
+# ---------------------------------------------------------------------------
+
+[easy_switch.1]                           # 1 tuşu -> Windows
+displays = ["sag"]
+repeat_displays = ["sol"]
+
+[easy_switch.2]                           # 2 tuşu -> Ubuntu
+displays = ["sol"]
+repeat_displays = ["sag"]
+
+# ---------------------------------------------------------------------------
+# KISAYOLLAR (tüm bilgisayarlarda). Kendi kanalına giden kısayol orada yalnız
+# monitörleri değiştirir. Yalnız bir bilgisayarda geçerli kısayollar o bilgisayarın
+# config_<Ad>.toml'unda.
+# ---------------------------------------------------------------------------
+
+[[hotkey]]
+keys = "ctrl+alt+shift+1"
+target_channel = 1                        # Windows
+displays = ["sag"]
+
+[[hotkey]]
+keys = "ctrl+alt+shift+2"
+target_channel = 2                        # Ubuntu
+displays = ["sol"]
+
+[[hotkey]]
+keys = "ctrl+alt+shift+u"
+layout = "ikisi-ubuntu"
+
+[[hotkey]]
+keys = "ctrl+alt+shift+w"
+layout = "ikisi-windows"

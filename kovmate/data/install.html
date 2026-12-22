@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="kovmate-version" content="2.1-rc50">
+<title>kovmate — Kurulum</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%22-5 -20 210 210%22%3E%3Cdefs%3E%3Cmask id=%22kml%22%3E%3Crect x=%220%22 y=%220%22 width=%22200%22 height=%22144%22 fill=%22%23fff%22/%3E%3Cg fill=%22none%22 stroke=%22%23000%22 stroke-width=%2218%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M58 28V116%22/%3E%3Cpath d=%22M146 28L92 72L146 116%22/%3E%3C/g%3E%3C/mask%3E%3CclipPath id=%22kcl%22%3E%3Crect x=%225%22 y=%225%22 width=%22190%22 height=%22134%22 rx=%2218%22/%3E%3C/clipPath%3E%3C/defs%3E%3Cg mask=%22url%28%23kml%29%22%3E%3Crect x=%225%22 y=%225%22 width=%22190%22 height=%22134%22 rx=%2218%22 fill=%22%230b3d91%22/%3E%3Cpath clip-path=%22url%28%23kcl%29%22 d=%22M92 72L216 -28V172Z%22 fill=%22%232a7fff%22/%3E%3C/g%3E%3Cpath d=%22M100 144V152M70 160H130%22 fill=%22none%22 stroke=%22%23121826%22 stroke-width=%2210%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #f3f4f7; --panel: #ffffff; --panel2: #f8f9fb; --line: #e3e6ec; --line2: #d3d8e0;
+  --text: #1c2230; --muted: #667085; --accent: #3b5bdb; --accent-soft: #e7ecfd;
+  --ok: #1f9d55; --warn: #b7791f; --err: #d14343; --warn-soft: #fff6e5; --err-soft: #fdecec; --ok-soft: #e7f6ee;
+  --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Ubuntu, Cantarell, "Noto Sans", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "Ubuntu Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15181f; --panel: #1d212b; --panel2: #232836; --line: #2d3342; --line2: #3a4153;
+    --text: #e6e9ef; --muted: #98a2b3; --accent: #7c96ff; --logo-a: #9dbdff; --logo-b: #3f9bff; --accent-soft: #252e4d;
+    --warn-soft: #3a2f17; --err-soft: #3d1f22; --ok-soft: #173326; --shadow: 0 1px 2px rgba(0,0,0,.4);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font); font-size: 14.5px; color: var(--text); background: var(--bg); line-height: 1.5; }
+button, input, select { font: inherit; color: inherit; }
+.top { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.logo { width: 28px; height: 28px; border-radius: 7px; background: var(--accent); display: grid; place-items: center; color: #fff; }
+.brand { font-weight: 600; font-size: 15px; display: flex; gap: 10px; align-items: center; }
+.wordmark { letter-spacing: .04em; }
+html { --logo-a: #0b3d91; --logo-b: #2a7fff; }
+.wk, .wm { color: var(--logo-a); } .wv { color: var(--logo-b); }
+.brand .logomark { flex: none; }
+.ver { color: var(--muted); font-weight: 400; }
+.spacer { flex: 1; }
+.seg { display: inline-flex; border: 1px solid var(--line2); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: var(--panel); padding: 5px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line2); }
+.seg button.on { background: var(--accent); color: #fff; }
+main { max-width: 860px; margin: 0 auto; padding: 26px 20px 60px; }
+h1 { font-size: 22px; margin: 0 0 6px; }
+.lead { color: var(--muted); margin: 0 0 20px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 18px 20px; margin-bottom: 16px; }
+.card h2 { font-size: 15.5px; margin: 0 0 10px; }
+ol.steps { margin: 0; padding-left: 22px; }
+ol.steps li { margin: 8px 0; }
+code, .path { font-family: var(--mono); font-size: 13px; background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; }
+pre.cmd { font-family: var(--mono); font-size: 13px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 6px 0 0; white-space: pre-wrap; user-select: all; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: -4px 0 14px; }
+.tabs button { border: 0; background: none; padding: 8px 12px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; }
+.tabs button.on { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+.note { border-radius: 8px; padding: 9px 12px; margin: 10px 0; font-size: 13.5px; }
+.note.info { background: var(--accent-soft); }
+.note.warn { background: var(--warn-soft); }
+.note.err { background: var(--err-soft); color: var(--err); }
+.note.ok { background: var(--ok-soft); color: var(--ok); }
+.muted { color: var(--muted); }
+.hint { color: var(--muted); font-size: 13px; }
+.field { display: grid; grid-template-columns: 210px 1fr; gap: 10px; align-items: center; margin: 12px 0; }
+.field label { font-weight: 500; }
+select, input[type=password] { border: 1px solid var(--line2); background: var(--panel); border-radius: 8px; padding: 7px 10px; min-width: 260px; }
+.btn { border: 1px solid var(--line2); background: var(--panel); padding: 8px 16px; border-radius: 8px; cursor: pointer; }
+.btn:hover { background: var(--panel2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.danger { background: var(--err); border-color: var(--err); color: #fff; }
+.btn.dangerline { color: var(--err); }
+.check { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; cursor: pointer; }
+.check input { margin-top: 4px; }
+.panel { border: 1px solid var(--line2); border-radius: 10px; padding: 12px 14px; margin-top: 14px; background: var(--panel2); }
+.panel h3 { margin: 0 0 6px; font-size: 14.5px; }
+.btn:disabled { opacity: .55; cursor: default; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.log { font-family: var(--mono); font-size: 12.5px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+  height: 340px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 12px; }
+.log .h { font-weight: 600; }
+.prog { margin-top: 14px; }
+.prog .ptop { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; margin-bottom: 6px; }
+.prog .step { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog .pct { font-variant-numeric: tabular-nums; color: var(--muted); }
+.bar { height: 10px; border-radius: 5px; background: var(--panel2); border: 1px solid var(--line); overflow: hidden; }
+.bar .fill { height: 100%; width: 0; background: var(--accent); border-radius: 5px; transition: width .4s ease; }
+.bar.run .fill { background-image: linear-gradient(45deg, rgba(255,255,255,.22) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.22) 50%, rgba(255,255,255,.22) 75%, transparent 75%);
+  background-size: 18px 18px; animation: stripes .8s linear infinite; }
+.bar.indet .fill { width: 30% !important; animation: indet 1.4s ease-in-out infinite; }
+.bar.ok .fill { background: var(--ok); }
+.bar.fail .fill { background: var(--err); }
+@keyframes stripes { to { background-position: 18px 0; } }
+@keyframes indet { 0% { margin-left: -30%; } 100% { margin-left: 100%; } }
+.dethead { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.dethead .lnk { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; font-size: 13.5px; }
+.dethead .sp { flex: 1; }
+.dethead .btn { padding: 3px 10px; font-size: 12.5px; }
+.details .log { margin-top: 6px; }
+.log .e { color: var(--err); }
+.log .w { color: var(--warn); }
+.spin { width: 14px; height: 14px; border: 2px solid var(--line2); border-top-color: var(--accent); border-radius: 50%; display: inline-block; animation: sp 0.8s linear infinite; vertical-align: -2px; }
+@keyframes sp { to { transform: rotate(360deg); } }
+.hidden { display: none !important; }
+a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand"><svg class="logomark" width="34" height="30" viewBox="0 0 200 170" aria-hidden="true"><defs><mask id="kvm-hole"><rect x="0" y="0" width="200" height="144" fill="#fff"/><g fill="none" stroke="#000" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"><path d="M58 28V116"/><path d="M146 28L92 72L146 116"/></g></mask><clipPath id="kvm-screen"><rect x="5" y="5" width="190" height="134" rx="18"/></clipPath></defs><g mask="url(#kvm-hole)"><rect x="5" y="5" width="190" height="134" rx="18" style="fill:var(--logo-a)"/><path clip-path="url(#kvm-screen)" d="M92 72L216 -28V172Z" style="fill:var(--logo-b)"/></g><path d="M100 144V152M70 160H130" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span class="wordmark"><span class="wk">K</span>o<span class="wv">V</span><span class="wm">M</span>aTe</span> <span class="ver" id="ver"></span></div>
+  <div class="spacer"></div>
+  <div class="seg" id="langsw"><button data-l="tr">TR</button><button data-l="en">EN</button></div>
+</div>
+<main id="main"></main>
+<script>
+"use strict";
+const VERSION = document.querySelector('meta[name="kovmate-version"]').content;
+const TX = {
+  tr: {
+    title: "kovmate kurulumu",
+    lead: "Logitech MX Keys klavyeyi ve MX Master fareyi ekran kenarına gelince bilgisayarlar arasında geçirir; monitör girişlerini de (DDC/CI) değiştirir. Linux (GNOME) ve Windows.",
+    guideHead: "Kurulumu başlatın",
+    guideInfo: "Bu sayfa dosyadan açıldı. Kurulum için paketin en üstündeki başlatıcıya çift tıklayın: bu sayfa kurulum ekranı olarak tarayıcıda açılır; dil, kanal, ilerleme ve sonuç orada.",
+    unzip: "Zip dosyasını bir klasöre çıkarın (zip'in içinden çalışmaz).",
+    winStep: "Çıkardığınız klasörde <span class=path>Install-Windows.cmd</span>'ye çift tıklayın.",
+    winSmart: "Windows “Bilgisayarınız korundu” derse: <b>Ek bilgi → Yine de çalıştır</b>.",
+    linStep: "Çıkardığınız klasörde <span class=path>Install-Linux.sh</span>'e sağ tıklayıp <b>Program Olarak Çalıştır</b>'ı (Run as a Program) seçin. Menüde yoksa: Özellikler'de dosyanın çalıştırılmasına izin verin ya da klasörde terminal açıp <span class=path>bash Install-Linux.sh</span> yazın.",
+    linTerm: "Ya da bu klasörde bir terminalde:",
+    browserStep: "Kurulum tarayıcıda açılır: dili ve kanalı seçip <b>Kur</b>'a basın.",
+    cliHead: "Komut satırından kurulum",
+    cliWin: "PowerShell'de, çıkardığınız klasörde:",
+    cliLin: "Terminalde, çıkardığınız klasörde:",
+    docs: "Ayrıntılar: <a href='../README.md'>README.md</a> (Türkçe) · <a href='../README.en.md'>README.en.md</a> (English)",
+    what: "Ne kurulur?",
+    whatWin: "Python 3.11+ (yoksa), program dosyaları <span class=path>%LOCALAPPDATA%\\kovmate</span> klasörüne, Başlat menüsünde “kovmate” ve oturum açılınca başlayan servis. Yönetici izni gerekmez.",
+    whatLin: "Program <span class=path>~/.local/share/kovmate</span>, config <span class=path>~/.config/kovmate</span>, udev kuralları (sudo), GNOME yardımcı eklentisi ve systemd kullanıcı servisi.",
+    formHead: "Kurulum",
+    fresh: "Bu bilgisayarda kurulu değil.",
+    stNewer: "Kurulu sürüm: v{0}. Bu paket daha yeni (v{1}): güncelleyebilirsiniz. Ayarlarınız ve config dosyalarınız korunur, güncellemeden önce config yedeklenir.",
+    stSame: "v{0} bu bilgisayarda zaten kurulu. Onar, program dosyalarını, servisi ve kısayolları yeniden kurar; config dosyalarına dokunmaz.",
+    stSameLin: "v{0} bu bilgisayarda zaten kurulu. Onar, program dosyalarını, servisi, udev kurallarını ve GNOME eklentisini yeniden kurar; config dosyalarına dokunmaz.",
+    stOlder: "Kurulu sürüm (v{0}) bu paketten (v{1}) daha yeni. Eski sürüme geçmek önerilmez; bunun yerine yeni sürümün paketini kullanın.",
+    stOlderMajor: "Büyük sürüm farkı var (v{0} → v{1}): yeni sürümün config dosyaları eski sürümle uyumsuz olabilir.",
+    stCurrent: "v{0} bu bilgisayarda kurulu ve güncel.",
+    repairAsk: "Bir sorun mu var? Onar…",
+    stBroken: "Kurulum eksik ya da bozuk görünüyor (program dosyaları ya da komut eksik). Onar ile yeniden kurabilirsiniz; config dosyalarına dokunulmaz.",
+    cfgFound: "Önceki kurulumdan kalan ayarlar bulundu ({0}); bunlar kullanılacak.",
+    update: "Güncelle (v{0} → v{1})", repair: "Onar", uninstall: "Kaldır…",
+    downgrade: "Eski sürüme geç (v{0})", downgradeOk: "Yine de eski sürüme geçmek istiyorum (config önce yedeklenir).",
+    unHead: "kovmate kaldırılsın mı?",
+    unWin: "Servis durdurulur; açılışta başlatma, Başlat menüsü kısayolu, kovmate komutu, Uygulamalar kaydı ve program dosyaları silinir. Python ve hidapi kalır.",
+    unLin: "Servis durdurulup kaldırılır; GNOME yardımcı eklentisi, kovmate komutu, program dosyaları ve udev kuralları (sudo) silinir.",
+    purge: "Ayarları ve config geçmişini de sil", purgeHint: "İşaretlemezseniz config dosyalarınız ve geçmişi kalır: {0} · yeniden kurarsanız kullanılır.",
+    unGo: "Kaldır", cancel: "Vazgeç",
+    lang: "Dil", langHint: "Program, günlük ve config açıklamalarının dili.",
+    ch: "Bu bilgisayarın kanalı", chHint: "Klavyedeki Easy-Switch tuşu (1/2/3). Yalnız ilk kurulumda, config yokken kullanılır.",
+    auto: "Otomatik (cihazlardan / işletim sisteminden)",
+    pw: "Sudo şifresi", pwHint: "udev kuralları için gerekir; yalnız bu kurulumda kullanılır, saklanmaz.",
+    install: "Kur",
+    running: "Kuruluyor… (birkaç dakika sürebilir)", runUpdate: "Güncelleniyor… (birkaç dakika sürebilir)",
+    runRepair: "Onarılıyor… (birkaç dakika sürebilir)", runUninstall: "Kaldırılıyor…",
+    ok: "Kurulum tamamlandı.", okUpdate: "Güncelleme tamamlandı.", okRepair: "Onarım tamamlandı.",
+    okDowngrade: "Eski sürüm kuruldu.", okUninstall: "kovmate kaldırıldı.",
+    okUninstallKept: "kovmate kaldırıldı. Config dosyalarınız duruyor; yeniden kurarsanız kullanılır.",
+    fail: "İşlem başarısız oldu (kod {0}). Ayrıntılar aşağıda.",
+    badpw: "Sudo şifresi yanlış.", err: "Hata: {0}",
+    open: "kovmate'i aç", close: "Kapat", opened: "Uygulama açılıyor…",
+    closed: "Kurulum sunucusu kapandı; bu sekmeyi kapatabilirsiniz.",
+    lost: "Kurulum sunucusuna ulaşılamıyor (kapanmış olabilir). Yeniden kurmak için başlatıcıyı tekrar çalıştırın.",
+    lostLogs: "Sorunu bildirmek için şu günlük dosyalarını gönderin: {0}",
+    cliMore: "Kurulu ise aynı ekran Güncelle, Onar ve Kaldır seçeneklerini sunar. Komut satırından kaldırmak için:",
+    relogin: "GNOME eklentisi yeni kuruldu ya da güncellendi: etkin olması için oturumu kapatıp açın.",
+    details: "Ayrıntılar", showDetails: "Ayrıntıları göster", hideDetails: "Ayrıntıları gizle",
+    copy: "Kopyala", copied: "Kopyalandı", progStart: "Başlıyor…", progDone: "Tamamlandı", progFail: "Başarısız",
+  },
+  en: {
+    title: "Install kovmate",
+    lead: "Moves a Logitech MX Keys keyboard and MX Master mouse between computers when the pointer reaches a screen edge, and switches monitor inputs (DDC/CI). Linux (GNOME) and Windows.",
+    guideHead: "Start the installation",
+    guideInfo: "This page was opened as a file. To install, double-click the launcher at the top of the package: this page then opens in the browser as the installer, with language, channel, progress and result.",
+    unzip: "Extract the zip file to a folder (it does not run from inside the zip).",
+    winStep: "In the extracted folder, double-click <span class=path>Install-Windows.cmd</span>.",
+    winSmart: "If Windows says “Windows protected your PC”: <b>More info → Run anyway</b>.",
+    linStep: "In the extracted folder, right-click <span class=path>Install-Linux.sh</span> and choose <b>Run as a Program</b>. If it is not in the menu: Properties → turn on <b>Executable as Program</b>, or open a terminal in the folder and type <span class=path>bash Install-Linux.sh</span>.",
+    linTerm: "Or in a terminal in that folder:",
+    browserStep: "The installer opens in the browser: choose the language and channel and press <b>Install</b>.",
+    cliHead: "Installing from the command line",
+    cliWin: "In PowerShell, in the extracted folder:",
+    cliLin: "In a terminal, in the extracted folder:",
+    docs: "Details: <a href='../README.en.md'>README.en.md</a> (English) · <a href='../README.md'>README.md</a> (Turkish)",
+    what: "What gets installed?",
+    whatWin: "Python 3.11+ (if missing), the program files in <span class=path>%LOCALAPPDATA%\\kovmate</span>, “kovmate” in the Start menu and the service that starts at sign-in. No admin rights needed.",
+    whatLin: "Program in <span class=path>~/.local/share/kovmate</span>, config in <span class=path>~/.config/kovmate</span>, udev rules (sudo), the GNOME helper extension and a systemd user service.",
+    formHead: "Installation",
+    fresh: "Not installed on this computer.",
+    stNewer: "Installed version: v{0}. This package is newer (v{1}): you can update. Your settings and config files are kept, and the config is backed up before the update.",
+    stSame: "v{0} is already installed on this computer. Repair reinstalls the program files, the service and the shortcuts; the config files are not touched.",
+    stSameLin: "v{0} is already installed on this computer. Repair reinstalls the program files, the service, the udev rules and the GNOME extension; the config files are not touched.",
+    stOlder: "The installed version (v{0}) is newer than this package (v{1}). Going back to an older version is not recommended; use the newer version's package instead.",
+    stOlderMajor: "The major version differs (v{0} → v{1}): the newer version's config files may not work with the older version.",
+    stCurrent: "v{0} is installed on this computer and up to date.",
+    repairAsk: "Something wrong? Repair…",
+    stBroken: "The installation looks incomplete or damaged (program files or the command are missing). Repair reinstalls it; the config files are not touched.",
+    cfgFound: "Settings from an earlier installation were found ({0}); they will be used.",
+    update: "Update (v{0} → v{1})", repair: "Repair", uninstall: "Uninstall…",
+    downgrade: "Install older version (v{0})", downgradeOk: "Install the older version anyway (the config is backed up first).",
+    unHead: "Uninstall kovmate?",
+    unWin: "The service is stopped; start at sign-in, the Start menu shortcut, the kovmate command, the Apps entry and the program files are removed. Python and hidapi stay.",
+    unLin: "The service is stopped and removed; the GNOME helper extension, the kovmate command, the program files and the udev rules (sudo) are removed.",
+    purge: "Also delete the settings and the config history", purgeHint: "If not ticked, your config files and their history stay in {0} and are used if you install again.",
+    unGo: "Uninstall", cancel: "Cancel",
+    lang: "Language", langHint: "Language of the program, the log and the config comments.",
+    ch: "This computer's channel", chHint: "Easy-Switch key on the keyboard (1/2/3). Only used on the first installation, when there is no config.",
+    auto: "Automatic (from the devices / operating system)",
+    pw: "Sudo password", pwHint: "Needed for the udev rules; used only for this installation, not stored.",
+    install: "Install",
+    running: "Installing… (may take a few minutes)", runUpdate: "Updating… (may take a few minutes)",
+    runRepair: "Repairing… (may take a few minutes)", runUninstall: "Uninstalling…",
+    ok: "Installation finished.", okUpdate: "Update finished.", okRepair: "Repair finished.",
+    okDowngrade: "The older version was installed.", okUninstall: "kovmate was uninstalled.",
+    okUninstallKept: "kovmate was uninstalled. Your config files are kept and are used if you install again.",
+    fail: "The operation failed (code {0}). See the details below.",
+    badpw: "Wrong sudo password.", err: "Error: {0}",
+    open: "Open kovmate", close: "Close", opened: "Opening the app…",
+    closed: "The installer has stopped; you can close this tab.",
+    lost: "Cannot reach the installer (it may have stopped). Run the launcher again to reinstall.",
+    lostLogs: "To report the problem, send these log files: {0}",
+    cliMore: "If it is already installed, the same screen offers Update, Repair and Uninstall. To uninstall from the command line:",
+    relogin: "The GNOME extension was newly installed or updated: log out and back in to enable it.",
+    details: "Details", showDetails: "Show details", hideDetails: "Hide details",
+    copy: "Copy", copied: "Copied", progStart: "Starting…", progDone: "Finished", progFail: "Failed",
+  },
+};
+const P = new URLSearchParams(location.search);
+const S = { lang: (navigator.language || "tr").toLowerCase().startsWith("tr") ? "tr" : "en", served: location.protocol.startsWith("http") && P.get("t"),
+  token: P.get("t"), st: null, os: /Windows/i.test(navigator.userAgent) ? "windows" : "linux", pos: 0, log: "", phase: "form", msg: null, timer: null,
+  det: true, rc: null };
+const L = (k, ...a) => (TX[S.lang][k] || k).replace(/\{(\d)\}/g, (_, i) => a[i]);
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const $ = (id) => document.getElementById(id);
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? { headers: { "X-Token": S.token } }
+    : { method: "POST", headers: { "X-Token": S.token, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+
+function setLang(l) {
+  S.lang = l; document.documentElement.lang = l;
+  document.title = "kovmate — " + (l === "en" ? "Setup" : "Kurulum");
+  for (const b of document.querySelectorAll("#langsw button")) b.classList.toggle("on", b.dataset.l === l);
+  render();
+}
+document.querySelectorAll("#langsw button").forEach((b) => b.onclick = () => setLang(b.dataset.l));
+
+function render() {
+  $("ver").textContent = "v" + ((S.st && S.st.version) || VERSION);
+  const m = $("main");
+  const head = `<h1>${L("title")}</h1><p class="lead">${L("lead")}</p>`;
+  m.innerHTML = head + (S.served ? installerHtml() : guideHtml());
+  if (S.served) bindInstaller(); else bindGuide();
+}
+
+// --- rehber (dosyadan açıldı) ---
+function guideHtml() {
+  const win = S.os === "windows";
+  return `<div class="card"><h2>${L("guideHead")}</h2>
+    <div class="tabs"><button data-os="windows" class="${win ? "on" : ""}">Windows</button><button data-os="linux" class="${win ? "" : "on"}">Linux</button></div>
+    <p class="hint" style="margin-top:0">${L("guideInfo")}</p>
+    <ol class="steps"><li>${L("unzip")}</li>
+    ${win ? `<li>${L("winStep")}<div class="note warn">${L("winSmart")}</div></li>`
+          : `<li>${L("linStep")}<div class="hint">${L("linTerm")}</div><pre class="cmd">bash scripts/install-linux.sh --web</pre></li>`}
+    <li>${L("browserStep")}</li></ol></div>
+  <div class="card"><h2>${L("what")}</h2><p style="margin:0">${win ? L("whatWin") : L("whatLin")}</p></div>
+  <div class="card"><h2>${L("cliHead")}</h2>
+    <div class="hint">${win ? L("cliWin") : L("cliLin")}</div>
+    <pre class="cmd">${win ? "powershell -ExecutionPolicy Bypass -File .\\scripts\\install-windows.ps1 -Lang " + S.lang
+                           : "bash scripts/install-linux.sh --lang " + S.lang}</pre>
+    <div class="hint" style="margin-top:10px">${L("cliMore")}</div>
+    <pre class="cmd">${win ? "powershell -ExecutionPolicy Bypass -File .\\scripts\\install-windows.ps1 -Uninstall [-Purge]"
+                           : "bash scripts/install-linux.sh --uninstall [--purge]"}</pre>
+    <p class="hint" style="margin-bottom:0">${L("docs")}</p></div>`;
+}
+function bindGuide() {
+  document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => { S.os = b.dataset.os; render(); });
+}
+
+// --- kurulum (başlatıcının yerel sunucusundan açıldı) ---
+// Sürüm sırası: 2.0-rc8 < 2.0 < 2.0.1 < 2.1. Okunamayan sürüm null (karşılaştırılamaz).
+function vparse(v) {
+  const m = /^\s*(\d+)\.(\d+)(?:\.(\d+))?(?:-rc(\d+))?/.exec(String(v || ""));
+  return m ? [+m[1], +m[2], +(m[3] || 0), m[4] === undefined ? Infinity : +m[4]] : null;
+}
+function vcmp(a, b) {
+  const x = vparse(a), y = vparse(b);
+  if (!x || !y) return null;
+  for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+  return 0;
+}
+// none: kurulu değil · broken: eksik/bozuk · newer: paket daha yeni · same: aynı sürüm · older: paket daha eski
+function mode(st) {
+  if (st.broken) return "broken";
+  if (!st.installed) return "none";
+  const c = vcmp(st.version, st.installed);
+  return c === null || c > 0 ? "newer" : c === 0 ? "same" : "older";
+}
+function installerHtml() {
+  const st = S.st;
+  if (!st) return `<div class="card"><span class="spin"></span></div>`;
+  const busy = S.phase === "running", dis = busy ? "disabled" : "";
+  const md = mode(st), lin = st.os !== "windows";
+  const msg = S.msg ? `<div class="note ${S.msg[0]}">${esc(S.msg[1])}</div>` : "";
+  let status;
+  if (md === "none") status = `<div class="note info">${L("fresh")}</div>`;
+  else if (md === "broken") status = `<div class="note warn">${L("stBroken")}</div>`;
+  else if (md === "newer") status = `<div class="note info">${L("stNewer", esc(st.installed), esc(st.version))}</div>`;
+  // 2.1-rc45 (kullanıcı: "Onar butonu çıkmaması gerekir. O kullanıcıda yanlış bir şeyler yaptığını ve Onar ması gerektiğini
+  // düşündürür"): aynı sürüm kuruluysa önerilen işlem uygulamayı açmak; Onar yalnız "Bir sorun mu var?" ile açılır
+  else if (md === "same") status = S.justDone ? "" : S.showRepair ? `<div class="note info">${L(lin ? "stSameLin" : "stSame", esc(st.version))}</div>`
+    : `<div class="note ok">${L("stCurrent", esc(st.version))}</div>`;
+  else status = `<div class="note warn">${L("stOlder", esc(st.installed), esc(st.version))}` +
+    ((vparse(st.installed) || [])[0] !== (vparse(st.version) || [])[0] ? `<br>${L("stOlderMajor", esc(st.installed), esc(st.version))}` : "") + `</div>`;
+  if (!st.installed && st.config_found) status += `<div class="note info">${L("cfgFound", esc(st.config_dir || ""))}</div>`;
+  const pwField = (id) => st.needs_password ? `<div class="field"><label for="${id}">${L("pw")}</label><div><input type="password" id="${id}" autocomplete="current-password" ${dis}>
+      <div class="hint">${L("pwHint")}</div></div></div>` : "";
+  const hint = busy ? L({ uninstall: "runUninstall", update: "runUpdate", repair: "runRepair", downgrade: "running" }[S.action] || "running") : "";
+  // ilerleme çubuğu + altında yapılan adımların ayrıntısı (betiğin çıktısı)
+  const log = busy || S.log ? `<div class="prog" id="prog"><div class="ptop"><span class="step" id="pstep"></span><span class="pct" id="ppct"></span></div>
+      <div class="bar" id="pbar"><div class="fill"></div></div></div>
+    <div class="details"><div class="dethead"><button class="lnk" id="dettog">${S.det ? "▾ " + L("hideDetails") : "▸ " + L("showDetails")}</button>
+      <span class="sp"></span>${S.det ? `<button class="btn" id="detcopy">${L("copy")}</button>` : ""}</div>
+      <div class="log ${S.det ? "" : "hidden"}" id="log"></div></div>` : "";
+  const head = `<h2>${L("formHead")} <span class="muted" style="font-weight:400">· ${lin ? "Linux" : "Windows"}</span></h2>`;
+  // kaldırma onayı
+  if (S.panel === "uninstall") {
+    return `<div class="card">${head}${status}
+      <div class="panel"><h3>${L("unHead")}</h3><p style="margin:0">${L(lin ? "unLin" : "unWin")}</p>
+      <label class="check"><input type="checkbox" id="purge" ${S.purge ? "checked" : ""} ${dis}><span><b>${L("purge")}</b><br><span class="hint">${L("purgeHint", esc(st.config_dir || ""))}</span></span></label>
+      ${lin ? pwField("upw") : ""}
+      <div class="row" style="margin-top:12px">
+        <button class="btn danger" id="ungo" ${dis}>${busy ? `<span class="spin"></span> ` : ""}${L("unGo")}</button>
+        <button class="btn" id="uncancel" ${dis}>${L("cancel")}</button>
+        <span class="hint">${hint}</span></div></div>
+      ${msg}${log}</div>`;
+  }
+  // ana işlem: kurulu değil → Kur; bozuk / aynı sürüm → Onar; paket yeni → Güncelle; paket eski → Kaldır önerilir
+  const installed = md !== "none";
+  let primary = "";
+  if (md === "none") primary = `<button class="btn primary" id="go" data-a="install" ${dis}>${L("install")}</button>`;
+  else if (md === "broken" || (md === "same" && S.showRepair)) primary = `<button class="btn ${md === "same" ? "" : "primary"}" id="go" data-a="repair" ${dis}>${L("repair")}</button>`;
+  else if (md === "newer") primary = `<button class="btn primary" id="go" data-a="update" ${dis}>${L("update", esc(st.installed), esc(st.version))}</button>`;
+  const older = md === "older", quiet = md === "same" && !S.showRepair;   // güncel kurulum: form alanları gerekmez
+  const showChannel = (md === "none" || md === "broken") && !st.config_found;
+  return `<div class="card">${head}${status}
+    ${older || quiet ? "" : `<div class="field"><label>${L("lang")}</label><div><div class="seg" id="flang"><button data-l="tr" class="${S.lang === "tr" ? "on" : ""}">Türkçe</button><button data-l="en" class="${S.lang === "en" ? "on" : ""}">English</button></div>
+      <div class="hint">${L("langHint")}</div></div></div>`}
+    ${showChannel ? `<div class="field"><label for="ch">${L("ch")}</label><div><select id="ch" ${dis}>
+      <option value="0">${L("auto")}</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
+      <div class="hint">${L("chHint")}</div></div></div>` : ""}
+    ${older || quiet ? "" : pwField("pw")}
+    ${older ? `<label class="check"><input type="checkbox" id="dgok" ${S.dgOk ? "checked" : ""} ${dis}><span>${L("downgradeOk")}</span></label>
+      ${S.dgOk ? pwField("pw") : ""}` : ""}
+    <div class="row" style="margin-top:14px">
+      ${S.justDone || md === "same" ? `<button class="btn primary" id="open" ${dis}>${L("open")}</button>` : ""}
+      ${older ? `<button class="btn primary" id="unopen" ${dis}>${L("uninstall")}</button>
+        <button class="btn" id="go" data-a="downgrade" ${S.dgOk && !busy ? "" : "disabled"}>${L("downgrade", esc(st.version))}</button>`
+              : primary + (installed ? `<button class="btn dangerline" id="unopen" ${dis}>${L("uninstall")}</button>` : "")}
+      <button class="btn" id="close" ${dis}>${L("close")}</button>
+      <span class="hint">${hint}</span></div>
+    ${quiet && !busy ? `<div style="margin-top:10px"><button class="lnk" id="repshow">${L("repairAsk")}</button></div>` : ""}
+    ${msg}${log}</div>`;
+}
+function bindInstaller() {
+  if ($("repshow")) $("repshow").onclick = () => { S.showRepair = true; S.msg = null; S.justDone = false; render(); };
+  const ch = $("ch"); if (ch) ch.value = String(S.ch || 0);
+  if (ch) ch.onchange = () => S.ch = +ch.value;
+  document.querySelectorAll("#flang button").forEach((b) => b.onclick = () => { if (S.phase !== "running") setLang(b.dataset.l); });
+  if ($("go")) $("go").onclick = () => start($("go").dataset.a);
+  if ($("close")) $("close").onclick = quit;
+  if ($("unopen")) $("unopen").onclick = () => { S.panel = "uninstall"; S.msg = null; S.justDone = false; render(); };
+  if ($("uncancel")) $("uncancel").onclick = () => { S.panel = null; render(); };
+  if ($("purge")) $("purge").onchange = () => { S.purge = $("purge").checked; };
+  if ($("dgok")) $("dgok").onchange = () => { S.dgOk = $("dgok").checked; render(); };
+  if ($("ungo")) $("ungo").onclick = () => start("uninstall");
+  if ($("dettog")) $("dettog").onclick = () => { S.det = !S.det; render(); };
+  if ($("detcopy")) $("detcopy").onclick = async () => {
+    const t = shownLog();
+    try { await navigator.clipboard.writeText(t); }
+    catch (e) { const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); }
+    $("detcopy").textContent = L("copied"); setTimeout(() => { if ($("detcopy")) $("detcopy").textContent = L("copy"); }, 1500);
+  };
+  if ($("open")) $("open").onclick = async () => { try { await api("/api/open", {}); S.msg = ["ok", L("opened")]; render(); } catch (e) { S.msg = ["err", L("err", e.message)]; render(); } };
+  drawLog();
+}
+// "##progress N" satırları (betikler yalnız tarayıcıdan kurulumda yazar) çubuğu yürütür, ayrıntıda görünmez
+const PROG = /^##progress\s+(\d+)\s*$/;
+function shownLog() { return S.log.split(/\r?\n/).filter((ln) => !PROG.test(ln)).join("\n"); }
+function drawProg() {
+  const bar = $("pbar"); if (!bar) return;
+  let pct = null, step = "";
+  for (const ln of S.log.split(/\r?\n/)) {
+    const m = PROG.exec(ln);
+    if (m) pct = Math.max(pct || 0, Math.min(100, +m[1]));
+    else if (/^==>/.test(ln)) step = ln.replace(/^==>\s*/, "");
+  }
+  const busy = S.phase === "running", ok = !busy && S.rc === 0, fail = !busy && S.rc !== null && S.rc !== 0;
+  if (ok) pct = 100;
+  bar.className = "bar " + (busy ? (pct === null ? "indet run" : "run") : ok ? "ok" : fail ? "fail" : "");
+  bar.firstElementChild.style.width = (pct === null ? 0 : pct) + "%";
+  $("ppct").textContent = pct === null ? "" : pct + "%";
+  $("pstep").textContent = ok ? L("progDone") : fail ? L("progFail") + (step ? " · " + step : "") : step || L("progStart");
+}
+function drawLog() {
+  drawProg();
+  const el = $("log"); if (!el) return;
+  el.innerHTML = shownLog().split("\n").map((ln) => {
+    const c = /^\s*(!!|HATA|ERROR)/.test(ln) ? "e" : /^\s*(UYARI|WARNING)/.test(ln) ? "w" : /^==>/.test(ln) ? "h" : "";
+    return c ? `<span class="${c}">${esc(ln)}</span>` : esc(ln);
+  }).join("\n");
+  el.scrollTop = el.scrollHeight;
+}
+async function start(action) {
+  const pwEl = $(action === "uninstall" ? "upw" : "pw");
+  const pw = pwEl ? pwEl.value : "";
+  S.msg = null; S.log = ""; S.pos = 0; S.justDone = false; S.action = action; S.rc = null;
+  try {
+    if (action === "uninstall") await api("/api/uninstall", { lang: S.lang, purge: !!S.purge, password: pw });
+    else await api("/api/install", { lang: S.lang, channel: S.ch || 0, password: pw, force: action === "downgrade" });
+  } catch (e) {
+    S.msg = ["err", e.message === "password" ? L("badpw") : L("err", e.message)]; render(); return;
+  }
+  S.phase = "running"; render(); poll();
+  api("/api/state").then((r) => { S.st = r; }).catch(() => {});   // günlük yolları (rc7)
+}
+async function poll() {
+  try {
+    const r = await api("/api/log?pos=" + S.pos);
+    if (r.text) { S.log += r.text; S.pos = r.pos; drawLog(); }
+    if (r.done) {
+      const ok = r.rc === 0, un = S.action === "uninstall";
+      S.phase = "form"; S.rc = r.rc;
+      S.msg = !ok ? ["err", L("fail", r.rc)]
+        : ["ok", L(un ? (S.purge ? "okUninstall" : "okUninstallKept")
+                      : { update: "okUpdate", repair: "okRepair", downgrade: "okDowngrade" }[S.action] || "ok")];
+      if (ok && !un && /oturumu kapatıp açın|log out and back in/i.test(S.log)) S.msg = ["warn", S.msg[1] + " " + L("relogin")];
+      S.st = await api("/api/state").catch(() => S.st);
+      if (ok && un) {
+        // Windows'ta program dosyaları kaldırmadan birkaç saniye sonra silinir: kurulu değil say
+        S.st = Object.assign({}, S.st, { installed: null, broken: false, config_found: !S.purge });
+        S.panel = null; S.purge = false;
+      }
+      S.justDone = ok && !un; S.dgOk = false; S.showRepair = false;
+      render(); return;
+    }
+    S.misses = 0;
+  } catch (e) {
+    // 2.1-rc6: tek bir başarısız istekte vazgeçme (sunucu o an meşgul olabilir); ~10 sn yeniden dene
+    S.misses = (S.misses || 0) + 1;
+    if (S.misses < 15) { setTimeout(poll, 700); return; }
+    // 2.1-rc7: tanı için sunucu ve kurulum günlüklerinin yolu (Windows; %TEMP%)
+    const logs = [S.st && S.st.web_log, S.st && S.st.out_log].filter(Boolean).join(" , ");
+    S.misses = 0; S.msg = ["err", L("lost") + (logs ? " " + L("lostLogs", logs) : "")]; S.phase = "form"; S.rc = -1; render(); return;
+  }
+  setTimeout(poll, 700);
+}
+async function quit() {
+  try { await api("/api/quit", {}); } catch (e) { }
+  clearInterval(S.timer);
+  document.querySelector("main").innerHTML = `<div class="card"><p style="margin:0">${L("closed")}</p></div>`;
+  window.close();
+}
+
+(async function init() {
+  if (S.served) {
+    try {
+      S.st = await api("/api/state");
+      S.lang = S.st.lang === "en" ? "en" : "tr";
+      if (S.st.running) {
+        S.phase = "running"; S.action = S.st.action || "install";
+        if (S.action === "uninstall") { S.panel = "uninstall"; S.purge = !!S.st.purge; }
+        poll();
+      }
+    } catch (e) { S.st = { os: S.os, version: VERSION }; S.msg = ["err", L("lost")]; }
+    // sunucu, sayfadan bir süre istek gelmezse kendiliğinden kapanır; sayfa açıkken canlı tut
+    S.timer = setInterval(() => { if (S.phase !== "running") api("/api/state").catch(() => {}); }, 30000);
+  }
+  setLang(S.lang);
+})();
+</script>
+</body>
+</html>

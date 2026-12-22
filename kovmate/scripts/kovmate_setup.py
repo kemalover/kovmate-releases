@@ -1,0 +1,3093 @@
+"""kovmate ayar uygulaması.
+
+`kovmate setup` bu bilgisayarda yalnız 127.0.0.1 üzerinden erişilen küçük bir sunucu
+başlatır ve tarayıcıda ayar sayfasını (setup_ui.html) açar.
+
+Sayfa tüm düzeni (bilgisayarlar, monitörler, bağlantılar, durumlar, geçiş bölgeleri,
+kısayollar, Easy-Switch tuşları) tek bir modelde tutar. Bu dosya:
+  - mevcut config_<Ad>.toml dosyalarını modele çevirir (içe aktarma),
+  - modelden her bilgisayar için açıklamalı config_<Ad>.toml üretir,
+  - üretilen config'i servisin kendi denetimiyle (check) doğrular,
+  - bu bilgisayarın config'ini kaydeder (eskisi config_<Ad>.toml.bak olur).
+"""
+
+import contextlib
+import copy
+import datetime
+import hashlib
+import io
+import json
+import logging
+import os
+import platform
+import re
+import secrets
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, quote, urlparse
+
+import kovmate as core
+import kovmate_history
+from kovmate import T
+try:
+    import kovmate_i18n
+except ImportError:          # dil dosyaları yoksa yalnız Türkçe
+    kovmate_i18n = None
+
+try:
+    import kovmate_update
+except ImportError:  # pragma: no cover
+    kovmate_update = None
+
+try:
+    import kovmate_monitor
+except ImportError:  # pragma: no cover
+    kovmate_monitor = None
+
+MODEL_VERSION = 1
+HERE = os.path.dirname(os.path.abspath(__file__))
+UI_FILE = (kovmate_i18n.data_file("setup_ui.html") if kovmate_i18n
+           else os.path.join(HERE, "setup_ui.html"))
+
+# [general] alanları: (anahtar, varsayılan, açıklama). Sıra, üretilen dosyadaki sıradır.
+# Bilgisayara özel olanlar config_<Ad>.toml'a, ortak olanlar common_config.toml'a yazılır.
+LOCAL_GENERAL_FIELDS = [
+    ("backend", "auto", "imleç kaynağı: auto | gnome | x11 | hyprland | windows"),
+    ("poll_ms", 30, "imleç sorgulama aralığı (ms)"),
+    ("dwell_ms", 250, "imleç bölgede bu kadar ms kalırsa geçiş (kazara geçişi önler)"),
+    ("cooldown_ms", 1500, "iki geçiş arası en az süre (ms)"),
+    ("switch_when_locked", True, "ekran kilitliyken bölge ve kısayollarla geçiş yapılsın mı"),
+    ("follow_keyboard_target", None, "klavye takibinde farenin önce gideceği kanal"),
+]
+SHARED_GENERAL_FIELDS = [
+    ("easy_switch_mode", "control",
+     '"native": tuşlar klavyeyi kendisi geçirir; "control": servis yakalar, '
+     'klavye + fare birlikte geçer'),
+    ("easy_switch_devices", ["keyboard", "mouse"], "control modunda birlikte geçecek cihazlar"),
+    ("follow_keyboard", False, "Easy-Switch tuşuyla klavye geçince fare de peşinden gitsin"),
+    ("language", "tr", "arayüz, günlük ve config açıklamalarının dili: tr | en"),
+    ("manual_switch_display", None, 'elle geçişte hedefte hiç monitör yoksa o bilgisayara '
+     'geçirilecek monitör; boş = ilk monitör, "none" = hiçbiri'),
+    ("devices_follow_displays", None, "bu bilgisayara bağlı monitörlerin hepsi başka bilgisayara "
+     "geçince klavye ve fare de geçsin (varsayılan true)"),
+    ("follow_mouse", None, "fare kendi kanal düğmesiyle geçince monitör ve klavye de onu izlesin "
+     "(varsayılan true)"),
+    ("safe_targets", None, "kovmate'in hiç görülmediği bilgisayara otomatik geçişler (kenar, monitör kalmayınca) "
+     "klavye ve fareyi götürmesin (varsayılan true)"),
+    ("mouse_switch_button", None, 'farenin bu düğmesine basınca sıradaki bilgisayara geçilir: '
+     '"none" | "gesture" (başparmak hareket düğmesi) | tuş kodu, ör. 0x00C3'),
+]
+GENERAL_FIELDS = LOCAL_GENERAL_FIELDS + SHARED_GENERAL_FIELDS
+DEVICE_FIELDS = [
+    ("receiver", "auto", 'auto | "bolt" | "unifying" | "/dev/hidraw3"'),
+    ("keyboard", "auto", "auto | slot numarası (1..6) | ad parçası, ör. \"MX Keys\""),
+    ("mouse", "auto", "auto | slot numarası | ad parçası, ör. \"MX Master\""),
+    ("devices", ["keyboard", "mouse"], "bölgelerde varsayılan olarak geçirilecek cihazlar"),
+]
+GENERAL_KEYS = {k for k, _, _ in GENERAL_FIELDS}
+SHARED_KEYS = set(core.SHARED_GENERAL)
+# 2.1-rc30: bilgisayara özel değeri olabilen ortak ayarlar (Davranış tablosu)
+SHARED_ONLY = SHARED_KEYS - set(core.OVERRIDABLE_GENERAL)
+DEVICE_KEYS = {k for k, _, _ in DEVICE_FIELDS}
+KNOWN_TABLES = {"general", "devices", "zone", "hotkey", "display", "layout", "easy_switch",
+                "computer", "screen"}
+
+CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
+EDGES = ("left", "right", "top", "bottom")
+SCREEN_W, SCREEN_H = 1920, 1080
+
+
+class SetupError(ValueError):
+    pass
+
+
+# ---------------------------------------------------------------------------
+# Model
+# ---------------------------------------------------------------------------
+
+def new_model():
+    return {
+        "version": MODEL_VERSION,
+        "computers": [],        # [{channel, name, os, enabled, screens, zones, general, devices, extra}]
+        "monitors": [],         # [{name, match, model, inputs {kanal: giriş}, force, desk {x,y,w,h}}]
+        "layouts": [],          # [{name, displays {monitör: kanal}}]
+        "hotkeys": [],          # [{keys, target, displays, layout, devices}]
+        "easy_switch": {},      # {"1": {displays, layout, repeat_displays, repeat_layout}}
+        "display_force": False,
+        "shared_general": {},   # easy_switch_mode, easy_switch_devices, follow_keyboard, ...
+        "shared_stamp": None,   # common_config.toml'un son kaydedilen/okunan damgası
+        "shared_hash": None,    # ve içerik imzası
+    }
+
+
+def default_os_name():
+    if core.IS_WINDOWS:
+        return "windows"
+    return "linux"
+
+
+_OS_DETAIL = None
+
+
+def os_detail():
+    """(ad ve sürüm, derleme) — Hakkında sayfası için (2.1-rc50, kullanıcı: "sadece windows veya ubuntu olarak
+    gorunmesin. Surum ve build numaralarida cikabilir"). Windows: ("Windows 11 Pro 24H2", "26100.4061");
+    Linux: ("Ubuntu 26.04 LTS", çekirdek sürümü). Okunamayan bölüm boş kalır."""
+    global _OS_DETAIL
+    if _OS_DETAIL is None:
+        try:
+            _OS_DETAIL = _windows_detail() if core.IS_WINDOWS else _linux_detail()
+        except Exception:
+            _OS_DETAIL = (" ".join(x for x in (platform.system(), platform.release()) if x), "")
+    return _OS_DETAIL
+
+
+def _windows_detail():
+    import winreg
+    v = {}
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion") as k:
+        for name in ("ProductName", "DisplayVersion", "ReleaseId", "CurrentBuildNumber", "UBR"):
+            try:
+                v[name] = str(winreg.QueryValueEx(k, name)[0]).strip()
+            except OSError:
+                v[name] = ""
+    build = v["CurrentBuildNumber"]
+    name = v["ProductName"] or "Windows"
+    if build.isdigit() and int(build) >= 22000:      # Windows 11'de de ProductName "Windows 10 …" yazar
+        name = name.replace("Windows 10", "Windows 11", 1)
+    # DisplayVersion 20H2'den beri var; daha eskilerde ReleaseId (ör. 1809)
+    ver = v["DisplayVersion"] or v["ReleaseId"]
+    return (name + (" " + ver if ver else ""), build + ("." + v["UBR"] if build and v["UBR"] else ""))
+
+
+def _linux_detail(path="/etc/os-release"):
+    v = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                key, eq, val = line.strip().partition("=")
+                if eq:
+                    v[key] = val.strip("\"'")
+    except OSError:
+        pass
+    return (v.get("PRETTY_NAME") or v.get("NAME") or "Linux", platform.release())
+
+
+def default_computer_name(os_name):
+    if os_name == "windows":
+        return "Windows"
+    try:
+        with open("/etc/os-release", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("NAME="):
+                    return line.split("=", 1)[1].strip().strip('"').split()[0] or "Linux"
+    except OSError:
+        pass
+    return "Linux"
+
+
+def new_computer(channel, name=None, os_name="unknown", enabled=True):
+    return {
+        "channel": int(channel),
+        "name": name or T('Bilgisayar {0}').format(channel),
+        "os": os_name,
+        "form_factor": "desktop",   # "desktop" | "laptop" (dizüstü: ek denetimler, 2.1)
+        "enabled": bool(enabled),
+        "screens": [],          # [{monitor, x, y, w, h, primary}] bu bilgisayarın masaüstü
+        "zones": [],
+        "general": {},
+        "devices": {},
+        "extra": {},
+        "local_hotkeys": [],    # yalnız bu bilgisayarda geçerli kısayollar
+        "stamp": None,          # bu bilgisayarın config_<Ad>.toml'unun bilinen son damgası
+        "base_hash": None,      # ve içerik imzası (içe aktarılan / kaydedilen hâl)
+        "export_stamp": None,   # başka bilgisayar için hazırlanan dosyanın damgası
+    }
+
+
+def find_computer(model, channel):
+    for c in model["computers"]:
+        if int(c["channel"]) == int(channel):
+            return c
+    return None
+
+
+def ensure_computer(model, channel, **kw):
+    c = find_computer(model, channel)
+    if c is None:
+        c = new_computer(channel, **kw)
+        model["computers"].append(c)
+        model["computers"].sort(key=lambda c: c["channel"])
+    return c
+
+
+def input_text(v):
+    """Config'teki giriş değerini modeldeki metne çevirir: 0x11 -> 'hdmi1'."""
+    if isinstance(v, str):
+        return v
+    if kovmate_monitor:
+        for alias in ("dp1", "dp2", "hdmi1", "hdmi2", "usbc", "vga1", "vga2", "dvi1", "dvi2"):
+            if kovmate_monitor.INPUT_ALIASES.get(alias) == v:
+                return alias
+    return f"0x{int(v):02X}"
+
+
+def find_monitor(model, name):
+    for m in model["monitors"]:
+        if m["name"] == name:
+            return m
+    return None
+
+
+def screen_tuples(computer):
+    return [(int(s["x"]), int(s["y"]), int(s["w"]), int(s["h"])) for s in computer["screens"]]
+
+
+def primary_index(computer):
+    for i, s in enumerate(computer["screens"]):
+        if s.get("primary"):
+            return i
+    for i, s in enumerate(computer["screens"]):
+        if int(s["x"]) == 0 and int(s["y"]) == 0:
+            return i
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# config -> model (içe aktarma)
+# ---------------------------------------------------------------------------
+
+def sem_hash(text):
+    """Dosyanın AYAR içeriğinin imzası: açıklamalar, damga, boşluklar ve varsayılan dil satırı
+    sayılmaz. Yalnız açıklaması değişen (ör. sürüm satırı) dosya "değişmemiş" kabul edilir."""
+    try:
+        data = parse_config_text(text)
+    except SetupError:
+        return None
+    g = data.get("general")
+    if isinstance(g, dict) and g.get("language", "tr") == "tr":
+        g.pop("language", None)
+    raw = json.dumps(data, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12]
+
+
+def parse_config_text(text):
+    text = text.lstrip("﻿")
+    try:
+        if core.tomllib is not None:
+            return core.tomllib.loads(text)
+        return core._mini_toml_loads(text)
+    except Exception as e:
+        raise SetupError(T('config okunamadı: {0}').format(e))
+
+
+def _guess_screens(model, computer, zone_cfgs):
+    """Bu bilgisayarın masaüstündeki ekranlar bilinmiyorsa tahmin eder: o kanala girişi olan
+    monitörler masadaki sırayla yan yana. Tam bir monitör alanını kaplayan ve tek monitör
+    geçiren bir bölge, o monitörün yerini sabitler (ör. x = -1920 -> sol monitör)."""
+    ch = str(computer["channel"])
+    mons = [m for m in sorted(model["monitors"], key=lambda m: (m["desk"]["x"], m["desk"]["y"]))
+            if ch in m["inputs"]]
+    if not mons:
+        return [{"monitor": None, "x": 0, "y": 0, "w": SCREEN_W, "h": SCREEN_H, "primary": True}]
+    pinned = {}
+    for z in zone_cfgs:
+        if z.get("type") == "rect" and len(z.get("displays") or []) == 1:
+            try:
+                w, h = int(z["w"]), int(z["h"])
+                x, y = int(z["x"]), int(z["y"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            name = z["displays"][0]
+            if (w, h) == (SCREEN_W, SCREEN_H) and any(m["name"] == name for m in mons):
+                pinned.setdefault(name, (x, y))
+    screens, used = [], set()
+    for name, (x, y) in pinned.items():
+        screens.append({"monitor": name, "x": x, "y": y, "w": SCREEN_W, "h": SCREEN_H})
+        used.add((x, y))
+    x = 0
+    for m in mons:
+        if m["name"] in pinned:
+            continue
+        while any(sx == x and sy == 0 for sx, sy in used):
+            x += SCREEN_W
+        screens.append({"monitor": m["name"], "x": x, "y": 0, "w": SCREEN_W, "h": SCREEN_H})
+        used.add((x, 0))
+        x += SCREEN_W
+    screens.sort(key=lambda s: (s["x"], s["y"]))
+    for s in screens:
+        s["primary"] = s["x"] == 0 and s["y"] == 0
+    if not any(s["primary"] for s in screens):
+        screens[0]["primary"] = True
+    return screens
+
+
+def _short_span(a_px, b_px, start, length):
+    """Piksel aralığını, build_zones ile aynı pikselleri veren en kısa ondalıklara çevirir."""
+    def fit(a_px, f, conv):
+        for d in (2, 3, 4, 5, 6):
+            for cand in sorted({round(f, d), round(f + 10 ** -d, d), round(f - 10 ** -d, d)},
+                               key=lambda c: abs(c - f)):
+                if 0.0 <= cand <= 1.0 and conv(cand) == a_px:
+                    return cand
+        return round(f, 6)
+    s0 = fit(a_px, (a_px - start) / length, lambda c: start + int(length * c))
+    s1 = fit(b_px, (b_px - start) / length, lambda c: start + int(round(length * c)))
+    return [s0, s1]
+
+
+def classify_zone(rect, screens):
+    """Mutlak dikdörtgeni bir ekranın köşesi / kenarı / tamamı olarak tanımlar."""
+    x0, y0, x1, y1 = rect
+    w, h = x1 - x0, y1 - y0
+    for i, (sx, sy, sw, sh) in enumerate(screens):
+        if (x0, y0, w, h) == (sx, sy, sw, sh):
+            return {"kind": "area", "screen": i}
+    for i, (sx, sy, sw, sh) in enumerate(screens):
+        if w == h and w <= 200:
+            for c in CORNERS:
+                cx = sx if "left" in c else sx + sw - w
+                cy = sy if "top" in c else sy + sh - h
+                if (x0, y0) == (cx, cy):
+                    return {"kind": "corner", "screen": i, "corner": c, "size": w}
+        for e in EDGES:
+            if e in ("left", "right"):
+                ex = sx if e == "left" else sx + sw - w
+                if x0 == ex and w <= 100 and sy <= y0 and y1 <= sy + sh and h > w:
+                    return {"kind": "edge", "screen": i, "edge": e, "thickness": w,
+                            "span": _short_span(y0, y1, sy, sh)}
+            else:
+                ey = sy if e == "top" else sy + sh - h
+                if y0 == ey and h <= 100 and sx <= x0 and x1 <= sx + sw and w > h:
+                    return {"kind": "edge", "screen": i, "edge": e, "thickness": h,
+                            "span": _short_span(x0, x1, sx, sw)}
+    cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+    scr = next((i for i, (sx, sy, sw, sh) in enumerate(screens)
+                if sx <= cx < sx + sw and sy <= cy < sy + sh), None)
+    return {"kind": "rect", "screen": scr, "rect": [x0, y0, w, h]}
+
+
+def zones_from_config(zone_cfgs, computer, defaults):
+    screens = screen_tuples(computer)
+    out = []
+    for i, z in enumerate(zone_cfgs):
+        try:
+            built = core.build_zones([z], screens, defaults, primary_index(computer))[0]
+        except (KeyError, ValueError, TypeError) as e:
+            raise SetupError(T("bölge '{0}': {1}").format(z.get('name', i + 1), e))
+        mz = classify_zone(built.rect, screens)
+        mz.update({
+            "name": z.get("name", f"Bölge {i + 1}"),
+            "target": z.get("target_channel"),
+            "displays": list(z.get("displays") or []),
+            "layout": z.get("layout"),
+            "devices": list(z["devices"]) if "devices" in z else None,
+            "dwell_ms": z.get("dwell_ms"),
+            "no_screen": z.get("no_screen") if z.get("no_screen") in NO_SCREEN else None,
+        })
+        out.append(mz)
+    return out
+
+
+def _hk_from_cfg(h):
+    return {"keys": h.get("keys", ""), "target": h.get("target_channel"),
+            "displays": list(h.get("displays") or []), "layout": h.get("layout"),
+            "devices": list(h["devices"]) if "devices" in h else None,
+            "no_screen": h.get("no_screen") if h.get("no_screen") in NO_SCREEN else None}
+
+
+def _monitor_entry(model, d):
+    dname = str(d.get("name", "")).strip()
+    m = find_monitor(model, dname)
+    if m is None:
+        n = len(model["monitors"])
+        m = {"name": dname, "match": "", "model": "", "inputs": {}, "force": None,
+             "desk": {"x": n * SCREEN_W, "y": 0, "w": SCREEN_W, "h": SCREEN_H}}
+        model["monitors"].append(m)
+    m["match"] = str(d.get("match", m["match"]))
+    if d.get("model"):
+        m["model"] = str(d["model"])
+    desk = d.get("desk")
+    if isinstance(desk, dict) and all(k in desk for k in ("x", "y", "w", "h")):
+        m["desk"] = {k: int(desk[k]) for k in ("x", "y", "w", "h")}
+    for k, v in (d.get("inputs") or {}).items():
+        m["inputs"][str(int(k))] = input_text(v)
+    if "force" in d:
+        m["force"] = bool(d["force"])
+    return m
+
+
+def _set_enabled(model, channels):
+    if channels is None:
+        return
+    active = {int(c) for c in channels}
+    for c in sorted(active):
+        if 1 <= c <= 3:
+            ensure_computer(model, c, enabled=True)
+    for c in model["computers"]:
+        c["enabled"] = c["channel"] in active
+
+
+def import_shared(model, data, text=None):
+    """common_config.toml'u modele uygular: ortak kısımlar dosyadakiyle DEĞİŞTİRİLİR."""
+    g = dict(data.get("general", {}))
+    sg = {}
+    for k, v in g.items():
+        if k == "display_force":
+            model["display_force"] = bool(v)
+        elif k in SHARED_KEYS and k != "channels":
+            sg[k] = v
+    model["shared_general"] = sg
+    for c in data.get("computer", []):
+        try:
+            ch = int(c["channel"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        comp = ensure_computer(model, ch)
+        if c.get("name"):
+            comp["name"] = str(c["name"])
+        if c.get("os"):
+            comp["os"] = str(c["os"])
+        ff = str(c.get("form_factor") or "desktop").lower()
+        comp["form_factor"] = ff if ff in core.FORM_FACTORS else "desktop"
+    old_desk = {m["name"]: m["desk"] for m in model["monitors"]}
+    model["monitors"] = []
+    for d in data.get("display", []):
+        if str(d.get("name", "")).strip():
+            m = _monitor_entry(model, d)
+            if "desk" not in d and m["name"] in old_desk:
+                m["desk"] = old_desk[m["name"]]
+    model["layouts"] = [{"name": str(l["name"]),
+                         "displays": {str(k): int(v) for k, v in (l.get("displays") or {}).items()},
+                         "move_devices": l.get("move_devices", True) is not False}
+                        for l in data.get("layout", []) if str(l.get("name", "")).strip()]
+    model["hotkeys"] = [_hk_from_cfg(h) for h in data.get("hotkey", [])]
+    model["easy_switch"] = {}
+    for k, e in (data.get("easy_switch") or {}).items():
+        model["easy_switch"][str(int(k))] = {
+            "displays": list(e.get("displays") or []), "layout": e.get("layout"),
+            "repeat_displays": list(e.get("repeat_displays") or []),
+            "repeat_layout": e.get("repeat_layout"),
+            "repeat_skip": e.get("repeat_skip") is True,
+            "devices": list(e["devices"]) if isinstance(e.get("devices"), list) else None}
+    _set_enabled(model, g.get("channels"))
+    if text is not None:
+        model["shared_stamp"] = kovmate_history.parse_stamp(text)
+        model["shared_hash"] = kovmate_history.body_hash(text)
+        model["shared_sem"] = sem_hash(text)
+
+
+def _import_legacy_shared(model, data, ch, notes):
+    """Tek dosya düzenindeki (v1.8 ve öncesi) config'in ortak kısımlarını modele EKLER."""
+    general = data.get("general", {})
+    if "display_force" in general:
+        model["display_force"] = bool(general["display_force"])
+    sg = model.setdefault("shared_general", {})
+    for k in SHARED_KEYS - {"channels", "display_force"}:
+        if k in general:
+            if k in sg and sg[k] != general[k]:
+                notes.append(T('{0}: bilgisayarlar arasında farklı ({1!r} / {2!r}); {3!r} korundu').format(k, sg[k], general[k], sg[k]))
+            else:
+                sg[k] = general[k]
+    for d in data.get("display", []):
+        if str(d.get("name", "")).strip():
+            _monitor_entry(model, d)
+    for lay in data.get("layout", []):
+        lname = str(lay.get("name", "")).strip()
+        if not lname:
+            continue
+        disp = {str(k): int(v) for k, v in (lay.get("displays") or {}).items()}
+        old = next((x for x in model["layouts"] if x["name"] == lname), None)
+        if old is None:
+            model["layouts"].append({"name": lname, "displays": disp})
+        elif old["displays"] != disp:
+            old["displays"] = disp
+            notes.append(T("yerleşim '{0}' bu config'teki hâliyle güncellendi").format(lname))
+    hks = [_hk_from_cfg(h) for h in data.get("hotkey", [])]
+    if not model["hotkeys"]:
+        model["hotkeys"] = hks
+    elif hks and _hk_keyset(hks) != _hk_keyset(model["hotkeys"]):
+        notes.append(T("kısayollar mevcut düzendekinden farklı; düzendekiler korundu"))
+    # Easy-Switch: N tuşunun "displays" ayarı N dışındaki bilgisayarlarda, "repeat_" ayarı
+    # yalnız N bilgisayarında etkilidir; her biri etkili olduğu config'ten alınır.
+    for k, e in (data.get("easy_switch") or {}).items():
+        n = str(int(k))
+        es = model["easy_switch"].setdefault(n, _empty_es())
+        if int(n) == ch:
+            es["repeat_displays"] = list(e.get("repeat_displays") or [])
+            es["repeat_layout"] = e.get("repeat_layout")
+            es["repeat_skip"] = e.get("repeat_skip") is True
+        elif not es["displays"] and not es["layout"]:
+            es["displays"] = list(e.get("displays") or [])
+            es["layout"] = e.get("layout")
+            if isinstance(e.get("devices"), list):
+                es["devices"] = list(e["devices"])
+    return hks
+
+
+def import_local(model, data, text=None, os_name=None, name=None, screens=None, legacy=False):
+    """Bir bilgisayarın config_<Ad>.toml'unu modele katar. legacy: tek dosya düzeni (ortak ayarlar
+    da bu dosyada). Dönüş: (kanal, notlar)."""
+    notes = []
+    general = dict(data.get("general", {}))
+    ch = general.pop("this_channel", None)
+    if ch is None:
+        raise SetupError(T("config'te [general] this_channel yok; hangi bilgisayara ait bilinmiyor"))
+    ch = int(ch)
+    if not 1 <= ch <= 3:
+        raise SetupError(T('this_channel = {0} geçersiz (1, 2, 3)').format(ch))
+    comp = find_computer(model, ch)
+    if comp is None:
+        comp = ensure_computer(model, ch, name=name or T('Bilgisayar {0}').format(ch),
+                               os_name=os_name or "unknown")
+    else:
+        if name:
+            comp["name"] = name
+        if os_name:
+            comp["os"] = os_name
+    channels = general.pop("channels", None)
+    excl = SHARED_KEYS if legacy else SHARED_ONLY
+    comp["general"] = {k: v for k, v in general.items() if k not in excl}
+    comp["devices"] = dict(data.get("devices", {}))
+    comp["extra"] = {k: v for k, v in data.items() if k not in KNOWN_TABLES}
+    if legacy:
+        hks = _import_legacy_shared(model, data, ch, notes)
+        comp["local_hotkeys"] = []
+        referenced = {int(z["target_channel"]) for z in data.get("zone", [])
+                      if z.get("target_channel") is not None}
+        referenced |= {int(h["target"]) for h in hks if h["target"] is not None}
+        if channels is not None:
+            referenced |= {int(c) for c in channels}
+        for c in sorted(referenced):
+            if 1 <= c <= 3:
+                ensure_computer(model, c, enabled=True)
+        _set_enabled(model, channels)
+    else:
+        comp["local_hotkeys"] = [_hk_from_cfg(h) for h in data.get("hotkey", [])]
+        for t in ("display", "layout", "easy_switch", "computer"):
+            if data.get(t):
+                notes.append(T("config_<Ad>.toml [{0}] bölümü common_config.toml'da olmalı; yok sayıldı").format(t))
+    comp = find_computer(model, ch)
+    scr = data.get("screen")
+    if screens:
+        comp["screens"] = screens
+    elif scr:
+        comp["screens"] = [{"monitor": sc.get("monitor") or None, "x": int(sc["x"]), "y": int(sc["y"]),
+                            "w": int(sc["w"]), "h": int(sc["h"]), "primary": bool(sc.get("primary"))}
+                           for sc in scr]
+    elif not comp["screens"]:
+        comp["screens"] = _guess_screens(model, comp, data.get("zone", []))
+    defaults = dict(core.DEFAULTS)
+    defaults.update(general)
+    defaults.update(comp["devices"])
+    comp["zones"] = zones_from_config(data.get("zone", []), comp, defaults)
+    if text is not None:
+        comp["stamp"] = kovmate_history.parse_stamp(text)
+        comp["base_hash"] = kovmate_history.body_hash(text)
+        comp["base_sem"] = sem_hash(text)
+        comp["export_stamp"] = None
+    return ch, notes
+
+
+def file_kind(text, data=None):
+    """'common' ya da 'config' (yerel ya da tek dosya)."""
+    st = kovmate_history.parse_stamp(text)
+    if st and st.get("file") in kovmate_history.KINDS:
+        return st["file"]
+    data = data if data is not None else parse_config_text(text)
+    if "this_channel" in data.get("general", {}):
+        return "config"
+    if any(data.get(t) for t in ("display", "computer", "layout", "easy_switch")) or \
+            "channels" in data.get("general", {}):
+        return "common"
+    return "config"
+
+
+def inspect_file(text):
+    """İçe aktarmadan önce: dosyanın türü ve (config ise) ait olduğu kanal."""
+    data = parse_config_text(text)
+    kind = file_kind(text, data)
+    ch = (data.get("general") or {}).get("this_channel") if kind != "common" else None
+    st = kovmate_history.parse_stamp(text) or {}
+    return {"kind": kind, "channel": int(ch) if isinstance(ch, int) else None,
+            "rev": st.get("rev"), "writer": st.get("writer"), "date": st.get("date")}
+
+
+def import_config(model, text, os_name=None, name=None, screens=None, split=None, channel=None):
+    """Bir dosyayı (common_config.toml, config_<Ad>.toml ya da tek dosya düzeni) modele katar.
+    channel: config dosyası bu kanaldaki bilgisayara aktarılır (dosyadaki this_channel yerine).
+    Dönüş: (model, kanal ya da None, notlar, tür)."""
+    data = parse_config_text(text)
+    if channel is not None and file_kind(text, data) != "common":
+        data.setdefault("general", {})["this_channel"] = int(channel)
+    model = copy.deepcopy(model)
+    model.setdefault("shared_general", {})
+    kind = file_kind(text, data)
+    if kind == "common":
+        import_shared(model, data, text)
+        return model, None, [], "common"
+    if split is None:
+        st = kovmate_history.parse_stamp(text)
+        split = bool(st and st.get("file") == "config")
+    ch, notes = import_local(model, data, text, os_name, name, screens, legacy=not split)
+    return model, ch, notes, ("config" if split else "tek")
+
+
+def _empty_es():
+    return {"displays": [], "layout": None, "repeat_displays": [], "repeat_layout": None,
+            "repeat_skip": False, "devices": None}
+
+
+def _hk_keyset(hks):
+    return sorted((h.get("keys", ""), h.get("target"), h.get("layout")) for h in hks)
+
+
+# ---------------------------------------------------------------------------
+# model -> config
+# ---------------------------------------------------------------------------
+
+_BARE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def tkey(k):
+    k = str(k)
+    return k if _BARE.match(k) else json.dumps(k, ensure_ascii=False)
+
+
+def tval(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, int):
+        return str(v)
+    if isinstance(v, float):
+        r = repr(v)
+        return r if ("." in r or "e" in r) else r + ".0"
+    if isinstance(v, str):
+        return json.dumps(v, ensure_ascii=False)
+    if isinstance(v, (list, tuple)):
+        return "[" + ", ".join(tval(x) for x in v) + "]"
+    if isinstance(v, dict):
+        if not v:
+            return "{}"
+        return "{ " + ", ".join(f"{tkey(k)} = {tval(x)}" for k, x in v.items()) + " }"
+    raise SetupError(T("config'e yazılamayan değer: {0!r}").format(v))
+
+
+def _line(key, value, comment=None, width=40):
+    s = f"{tkey(key)} = {tval(value)}"
+    if comment:
+        s = s.ljust(width) + f"  # {comment}"
+    return s
+
+
+def _monitor_ref(screens, i, side, primary):
+    """Ekrana 'leftmost' gibi kararlı bir adla başvurmayı dener; olmazsa None."""
+    if len(screens) == 1:
+        return "desktop"
+    prefs = []
+    if "left" in side:
+        prefs.append("leftmost")
+    if "right" in side:
+        prefs.append("rightmost")
+    if "top" in side:
+        prefs.append("topmost")
+    if "bottom" in side:
+        prefs.append("bottommost")
+    prefs += [p for p in ("leftmost", "rightmost", "topmost", "bottommost") if p not in prefs]
+    target = screens[i]
+    for p in prefs:
+        same = {"leftmost": lambda s: s[0] == target[0],
+                "rightmost": lambda s: s[0] + s[2] == target[0] + target[2],
+                "topmost": lambda s: s[1] == target[1],
+                "bottommost": lambda s: s[1] + s[3] == target[1] + target[3]}[p]
+        if core._ref_rect(p, screens, primary) == target and sum(1 for s in screens if same(s)) == 1:
+            return p
+    if i == primary and sum(1 for s in screens if s == target) == 1:
+        return "primary"
+    return None
+
+
+def zone_to_config(z, computer):
+    screens = screen_tuples(computer)
+    primary = primary_index(computer)
+    out = {"name": z.get("name") or T("Bölge")}
+    kind = z.get("kind")
+    geo = None
+    if kind in ("corner", "edge"):
+        i = z.get("screen")
+        if i is None or not 0 <= int(i) < len(screens):
+            raise SetupError(T("bölge '{0}': ekran seçilmemiş").format(out['name']))
+        i = int(i)
+        if kind == "corner":
+            if z.get("corner") not in CORNERS:
+                raise SetupError(T("bölge '{0}': köşe geçersiz").format(out['name']))
+            geo = {"type": "corner", "corner": z["corner"], "size": int(z.get("size") or 6)}
+            side = z["corner"]
+        else:
+            if z.get("edge") not in EDGES:
+                raise SetupError(T("bölge '{0}': kenar geçersiz").format(out['name']))
+            geo = {"type": "edge", "edge": z["edge"]}
+            span = [float(x) for x in (z.get("span") or [0.0, 1.0])]
+            if not (0.0 <= span[0] < span[1] <= 1.0):
+                raise SetupError(T("bölge '{0}': kenar aralığı geçersiz ({1})").format(out['name'], span))
+            if span != [0.0, 1.0]:
+                geo["span"] = [round(span[0], 6), round(span[1], 6)]
+            t = int(z.get("thickness") or 2)
+            if t != 2:
+                geo["thickness"] = t
+            side = z["edge"]
+        exact = core.build_zones([dict(geo, monitor=i, target_channel=1)], screens,
+                                 core.DEFAULTS, primary)[0].rect
+        ref = _monitor_ref(screens, i, side, primary)
+        if ref is not None:
+            got = core.build_zones([dict(geo, monitor=ref, target_channel=1)], screens,
+                                   core.DEFAULTS, primary)[0].rect
+            if got == exact:
+                geo["monitor"] = ref
+        if "monitor" not in geo:
+            x0, y0, x1, y1 = exact
+            geo = {"type": "rect", "x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0}
+    elif kind == "area":
+        i = z.get("screen")
+        if i is None or not 0 <= int(i) < len(screens):
+            raise SetupError(T("bölge '{0}': ekran seçilmemiş").format(out['name']))
+        x, y, w, h = screens[int(i)]
+        geo = {"type": "rect", "x": x, "y": y, "w": w, "h": h}
+    elif kind == "rect":
+        x, y, w, h = (int(v) for v in z.get("rect") or [0, 0, 6, 6])
+        if w <= 0 or h <= 0:
+            raise SetupError(T("bölge '{0}': genişlik ve yükseklik 0'dan büyük olmalı").format(out['name']))
+        geo = {"type": "rect", "x": x, "y": y, "w": w, "h": h}
+    else:
+        raise SetupError(T("bölge '{0}': türü geçersiz ({1!r})").format(out['name'], kind))
+    out.update(geo)
+    if z.get("target") is not None:
+        out["target_channel"] = int(z["target"])
+    if z.get("devices") is not None:
+        out["devices"] = list(z["devices"])
+    if z.get("displays"):
+        out["displays"] = list(z["displays"])
+    if z.get("layout"):
+        out["layout"] = z["layout"]
+    if z.get("dwell_ms") not in (None, ""):
+        out["dwell_ms"] = int(z["dwell_ms"])
+    if z.get("no_screen") in NO_SCREEN and z.get("target") is not None and not z.get("displays") and not z.get("layout"):
+        out["no_screen"] = z["no_screen"]   # hedefte ekran yoksa: "display" | "devices" (2.1-rc17)
+    return out
+
+
+def _table_block(header, d, comments=None):
+    lines = [header]
+    for k, v in d.items():
+        if v is None:
+            continue
+        lines.append(_line(k, v, (comments or {}).get(k)))
+    return lines
+
+
+def _hk_lines(h, names):
+    if not str(h.get("keys", "")).strip():
+        raise SetupError(T("tuşları boş bir kısayol var"))
+    L = ["", "[[hotkey]]", _line("keys", h["keys"])]
+    if h.get("target") is not None:
+        L.append(_line("target_channel", int(h["target"]), names.get(int(h["target"]))))
+    if h.get("devices") is not None:
+        L.append(_line("devices", list(h["devices"])))
+    if h.get("displays"):
+        L.append(_line("displays", list(h["displays"])))
+    if h.get("layout"):
+        L.append(_line("layout", h["layout"]))
+    if h.get("no_screen") in NO_SCREEN and h.get("target") is not None and not h.get("displays") and not h.get("layout"):
+        L.append(_line("no_screen", h["no_screen"]))
+    return L
+
+
+def _sep(L, *lines):
+    L.append("")
+    L.append("# " + "-" * 75)
+    for x in lines:
+        L.append("# " + x)
+    L.append("# " + "-" * 75)
+
+
+def generate_shared(model):
+    """common_config.toml gövdesi (damgasız). Tüm bilgisayarlarda aynı olmalıdır."""
+    names = {c["channel"]: c["name"] for c in model["computers"]}
+    active = sorted(c["channel"] for c in model["computers"] if c.get("enabled", True))
+    L = [T("# kovmate — ORTAK ayarlar: tüm bilgisayarlarda AYNI olmalı."),
+         T("# Bu dosyayı değiştirince diğer bilgisayarlara da kopyalayın (aynı klasöre, config_<Ad>.toml'un"),
+         T("# yanına). Bilgisayara özel ayarlar (bölgeler, süreler) her bilgisayarın config_<Ad>.toml'unda."),
+         T('# Ayar uygulamasıyla üretildi (kovmate setup, v{0}).').format(core.__version__),
+         "", "[general]",
+         _line("channels", active, T("kullanılan kanallar; kapalı kanala geçiş yapılmaz")),
+         _line("display_force", bool(model.get("display_force")),
+               T("true: monitör zaten o girişteyse de komut gönder"))]
+    sg = dict(model.get("shared_general") or {})
+    msd = sg.get("manual_switch_display")
+    if msd not in (None, "none") and msd not in {m.get("name") for m in model["monitors"]}:
+        sg["manual_switch_display"] = None   # silinen / yeniden adlandırılan monitör
+    for k, default, comment in SHARED_GENERAL_FIELDS:
+        v = sg.pop(k, default)
+        if v is not None:
+            L.append(_line(k, v, T(comment)))
+    for k, v in sg.items():
+        if v is not None and k in SHARED_KEYS:
+            L.append(_line(k, v))
+    _sep(L, T("BİLGİSAYARLAR: kanal = klavyedeki Easy-Switch tuşu."))
+    for c in model["computers"]:
+        L += ["", "[[computer]]", _line("channel", c["channel"]), _line("name", c["name"]),
+              _line("os", c.get("os") or "unknown")]
+        if c.get("form_factor") == "laptop":     # masaüstü varsayılan: yazılmaz
+            L.append(_line("form_factor", "laptop", T("dizüstü: harici monitörsüz ve alıcısız kullanım denetlenir")))
+    if model["monitors"]:
+        _sep(L, T("MONİTÖRLER (DDC/CI): inputs = kanal -> monitörün o bilgisayara bağlı girişi."),
+             T("Bir monitöre komutu tetiklenen bilgisayar gönderir: kablosu bağlı olmalı."))
+        for m in model["monitors"]:
+            inputs = {str(k): v for k, v in sorted(m.get("inputs", {}).items(),
+                                                     key=lambda kv: int(kv[0]))}
+            ins_note = ", ".join(f"{k} = {names.get(int(k), T('kanal ') + k)}" for k in inputs)
+            L += ["", "[[display]]", _line("name", m["name"]),
+                  _line("match", m.get("match") or "", T("seri numarası") if m.get("match") else
+                        T("seri numarası henüz yok: monitörün bağlı olduğu bilgisayarda uygulama açılınca taranır")),
+                  _line("inputs", inputs, ins_note or None)]
+            if m.get("force") is not None:
+                L.append(_line("force", bool(m["force"])))
+            if m.get("model"):
+                L.append(_line("model", m["model"]))
+            d = m.get("desk") or {}
+            if d:
+                L.append(_line("desk", {k: int(d[k]) for k in ("x", "y", "w", "h")},
+                               T("ayar uygulamasındaki masa çizimi")))
+        for lay in model["layouts"]:
+            L += ["", "[[layout]]", _line("name", lay["name"]),
+                  _line("displays", {k: int(v) for k, v in lay["displays"].items()})]
+            if lay.get("move_devices", True) is False:
+                L.append(_line("move_devices", False, T("tüm monitörler tek bilgisayara geçse de klavye/fare geçmesin")))
+    es_lines = []
+    for n in sorted(model.get("easy_switch", {}), key=int):
+        e = model["easy_switch"][n]
+        block = [(k, e.get(k)) for k in ("displays", "layout", "repeat_displays", "repeat_layout")
+                 if e.get(k) and not (e.get("repeat_skip") and k.startswith("repeat_"))]
+        if e.get("repeat_skip"):
+            block.append(("repeat_skip", True))
+        if isinstance(e.get("devices"), list) and (e["devices"] or e.get("displays") or e.get("layout")) \
+                and sorted(e["devices"]) != ["keyboard", "mouse"]:
+            block.insert(0, ("devices", list(e["devices"])))
+        if block:
+            es_lines += ["", f"[easy_switch.{n}]".ljust(40) + T('  # {0} tuşu -> {1}').format(n, names.get(int(n), T('kanal ') + n))]
+            es_lines += [_line(k, v) for k, v in block]
+    if es_lines:
+        _sep(L, T('EASY-SWITCH TUŞLARI (easy_switch_mode = "control" iken):'),
+             T("  displays / layout               : başka bilgisayardayken N'e basılınca"),
+             T("  repeat_displays / repeat_layout : N bilgisayarındayken N'e tekrar basılınca"),
+             T("  devices = [] : yalnız monitörler; repeat_skip = true : tekrar basınca bir şey yapma"))
+        L += es_lines
+    if model["hotkeys"]:
+        _sep(L, T("KISAYOLLAR (tüm bilgisayarlarda). Kendi kanalına giden kısayol orada yalnız"),
+             T("monitörleri değiştirir. Yalnız bir bilgisayarda geçerli kısayollar o bilgisayarın"),
+             "config_<Ad>.toml'unda.")
+        for h in model["hotkeys"]:
+            L += _hk_lines(h, names)
+    return "\n".join(L) + "\n"
+
+
+def generate_local(model, channel):
+    """Bir bilgisayarın config_<Ad>.toml gövdesi (damgasız): yalnız o bilgisayara özel ayarlar."""
+    comp = find_computer(model, channel)
+    if comp is None:
+        raise SetupError(T('kanal {0} için bilgisayar yok').format(channel))
+    ch = int(channel)
+    names = {c["channel"]: c["name"] for c in model["computers"]}
+    L = [T('# kovmate — {0} (kanal {1}): BU BİLGİSAYARA ÖZEL ayarlar.').format(comp['name'], ch),
+         T("# Ortak ayarlar (bilgisayarlar, monitörler, Easy-Switch, kısayollar) yandaki common_config.toml'da."),
+         T('# Ayar uygulamasıyla üretildi (kovmate setup, v{0}); elle de').format(core.__version__),
+         T("# düzenlenebilir. Değişiklikten sonra:  kovmate check  ve  kovmate restart"),
+         "", "[general]",
+         _line("this_channel", ch, T("bu bilgisayarın kanal numarası (klavyedeki 1/2/3)"))]
+    g = dict(comp.get("general") or {})
+    for k, default, comment in LOCAL_GENERAL_FIELDS:
+        v = g.pop(k, default)
+        if v is not None:
+            L.append(_line(k, v, T(comment)))
+    for k, v in g.items():          # bilinmeyen / ileri ayarlar olduğu gibi korunur
+        if k in ("this_channel",) or k in SHARED_ONLY or v is None:
+            continue
+        L.append(_line(k, v, T("bu bilgisayara özel; ortak değerin yerine geçer") if k in SHARED_KEYS else None))
+    L += ["", "[devices]"]
+    d = dict(comp.get("devices") or {})
+    for k, default, comment in DEVICE_FIELDS:
+        L.append(_line(k, d.pop(k, default), T(comment)))
+    for k, v in d.items():
+        L.append(_line(k, v))
+    if comp["screens"]:
+        _sep(L, T("EKRANLAR: bu bilgisayarın masaüstü düzeni (ayar uygulaması kullanır; servis"),
+             T("imleç konumunu işletim sisteminden okur)."))
+        for sc in comp["screens"]:
+            L += ["", "[[screen]]"]
+            if sc.get("monitor"):
+                L.append(_line("monitor", sc["monitor"]))
+            L += [_line("x", int(sc["x"])), _line("y", int(sc["y"])), _line("w", int(sc["w"])),
+                  _line("h", int(sc["h"]))]
+            if sc.get("primary"):
+                L.append(_line("primary", True))
+    _sep(L, T("BÖLGELER: imleç bu alanda dwell_ms kadar kalınca geçiş olur."),
+         T("  target_channel = bu bilgisayarın kendi kanalı ise klavye/fare geçmez, yalnız"),
+         T("  displays/layout uygulanır (monitörü bu bilgisayara almak için)."))
+    for z in comp.get("zones", []):
+        zc = zone_to_config(z, comp)
+        t = zc.get("target_channel")
+        what = (T('-> {0} (kanal {1})').format(names.get(t, T('kanal %s') % t), t) if t is not None and t != ch
+                else T("-> yalnız monitörler"))
+        L += ["", "[[zone]]".ljust(40) + f"  # {what}"]
+        L += [_line(k, v) for k, v in zc.items()]
+    if comp.get("local_hotkeys"):
+        _sep(L, T("YALNIZ BU BİLGİSAYARDA GEÇERLİ KISAYOLLAR (ortak kısayollara eklenir)."))
+        for h in comp["local_hotkeys"]:
+            L += _hk_lines(h, names)
+    for table, val in (comp.get("extra") or {}).items():
+        if isinstance(val, dict):
+            L.append("")
+            L += _table_block(f"[{tkey(table)}]", val)
+        elif isinstance(val, list):
+            for item in val:
+                L.append("")
+                L += _table_block(f"[[{tkey(table)}]]", item)
+    return "\n".join(L) + "\n"
+
+
+def generate_config(model, channel):
+    """Tek dosya düzeni: ortak + yerel birleşik (yalnız karşılaştırma/test için)."""
+    return generate_local(model, channel) + "\n" + generate_shared(model)
+
+
+# --- damgalama: revizyon yalnız içerik değişince artar; değişmeyen dosya aynı damgayla
+# bayt bayt aynı üretilir ---
+
+def _restamp(body, kind, st, base=None):
+    return kovmate_history.stamp(body, kind, st.get("rev", 0), st.get("channel"),
+                            base or st.get("base"), st.get("writer"), st.get("date"))
+
+
+def shared_sem_changed(model, text):
+    old = model.get("shared_sem")
+    return old is None or sem_hash(text) != old
+
+
+def local_sem_changed(comp, text):
+    old = comp.get("base_sem")
+    return old is None or sem_hash(text) != old
+
+
+def local_unsaved(comp, text, is_this=True):
+    """Kaydedilmemiş mi: son okunan / yazılan hâline göre yalnız ayar içeriği karşılaştırılır."""
+    return local_sem_changed(comp, text)
+
+
+def stamped_shared(model, this_ch, assign=False):
+    body = generate_shared(model)
+    h = kovmate_history.body_hash(body)
+    st = model.get("shared_stamp")
+    if st and h == model.get("shared_hash"):
+        return _restamp(body, "common", st), False
+    rev = (st or {}).get("rev", 0) + 1
+    text = kovmate_history.stamp(body, "common", rev, this_ch)
+    if assign:
+        model["shared_stamp"] = kovmate_history.parse_stamp(text)
+        model["shared_hash"] = h
+        model["shared_sem"] = sem_hash(body)
+    return text, True
+
+
+def stamped_local(model, channel, this_ch, assign=False):
+    """Bir bilgisayarın config_<Ad>.toml'u (damgalı). Başka bilgisayarınki için damgadaki base,
+    o bilgisayarın son okunan / yazılan hâlinin imzasıdır (oradaki servis ince ayarların
+    korunup korunmadığını bununla anlar)."""
+    comp = find_computer(model, channel)
+    body = generate_local(model, channel)
+    h = kovmate_history.body_hash(body)
+    st = comp.get("stamp")
+    if st and h == comp.get("base_hash"):
+        return _restamp(body, "config", st), False
+    rev = (st or {}).get("rev", 0) + 1
+    base = comp.get("base_hash") if int(channel) != int(this_ch) else None
+    text = kovmate_history.stamp(body, "config", rev, this_ch, base)
+    if assign:
+        comp["stamp"], comp["base_hash"], comp["export_stamp"] = kovmate_history.parse_stamp(text), h, None
+        comp["base_sem"] = sem_hash(body)
+    return text, True
+
+
+# ---------------------------------------------------------------------------
+# doğrulama
+# ---------------------------------------------------------------------------
+
+def check_text(text, shared=None):
+    """Üretilen config'i (varsa ortak dosyayla birlikte) servisin kendi denetimiyle doğrular.
+    Dönüş: (geçerli mi, çıktı)."""
+    d = tempfile.mkdtemp(prefix="kovmate-setup-")
+    path = os.path.join(d, "config_check.toml")
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        if shared is not None:
+            with open(os.path.join(d, core.SHARED_FILE), "w", encoding="utf-8") as f:
+                f.write(shared)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = core.config_check(path, history=False)
+        out = buf.getvalue().replace(os.path.join(d, ""), "")
+        return rc == 0, out
+    finally:
+        import shutil
+        shutil.rmtree(d, ignore_errors=True)
+
+
+# --- hata yeri (2.1-rc21, kullanıcı: "Bu mesaj tiklanabilir olsun ve confige gidip hatali yeri
+# gostersin ... Hatalar kirmizi ile highlight edebiliriz") ---
+_ERR_SECTIONS = [  # (ileti başı, tablo, ad anahtarı, sayfa, seçim türü)
+    (r"\[\[display\]\] '(.+?)':", "display", "name", "overview", "mon"),
+    (r"(?:monitör|monitor) '(.+?)':", "display", "name", "overview", "mon"),
+    (r"\[\[layout\]\] '(.+?)':", "layout", "name", "layouts", None),
+    (r"\[\[zone\]\] '(.+?)':", "zone", "name", "zones", None),
+    (r"(?:bölge|zone) '(.+?)':", "zone", "name", "zones", None),
+    (r"\[\[hotkey\]\] '(.+?)':", "hotkey", "keys", "hotkeys", None),
+    (r"\[easy_switch\.(\d)\]", "easy_switch.", None, "easy", None),
+]
+
+
+def _find_block(text, table, key, value):
+    """text'te [[table]] bloğu (key = value) ya da [table] başlığı: (ilk satır, son satır) 0'dan."""
+    lines = (text or "").split("\n")
+    heads = [i for i, l in enumerate(lines) if re.match(r"\s*\[", l)]
+
+    def end_of(i):
+        nxt = next((j for j in heads if j > i), len(lines))
+        while nxt - 1 > i and not lines[nxt - 1].strip():
+            nxt -= 1
+        return nxt - 1
+    for i in heads:
+        hd = lines[i].split("#")[0].strip()
+        if key is None:
+            if hd == f"[{table}{value}]":
+                return i, end_of(i)
+            continue
+        if hd != f"[[{table}]]":
+            continue
+        e = end_of(i)
+        for l in lines[i + 1:e + 1]:
+            m = re.match(rf"\s*{key}\s*=\s*(.+?)\s*(#.*)?$", l)
+            if m:
+                try:
+                    v = (core.tomllib.loads if core.tomllib else core._mini_toml_loads)(f"v = {m.group(1)}")["v"]
+                except Exception:
+                    v = m.group(1).strip('"')
+                if str(v) == str(value):
+                    return i, e
+    return None
+
+
+# hatalı alan (2.1-rc43, kullanıcı: "Düzelt'e basıyor ise hatanın olduğu son noktaya gidebilmeli ... eksik/hatalı
+# parametrenin olduğu yeri kırmızı çerçeve içinde göstermeli"): (tablo, ileti deseni, alan); ilk eşleşen
+_ERR_FIELD_MAP = [
+    ("display", r"'match'|seri numara", "match"),
+    ("display", r"'name'|aynı ad", "name"),
+    ("display", r"force", "force"),
+    ("display", r"'inputs'|giriş|kanal \d|input", "inputs"),
+    ("zone", r"ekran|kenar|köşe|genişlik|yükseklik|aralığ|screen|edge|corner|rect|size|thickness|span", "where"),
+    ("zone", r"target_channel|hedef|cihaz|devices", "act"),
+    ("zone", r"dwell|bekleme", "dwell"),
+    ("zone", r"display|layout|monitör", "displays"),
+    ("hotkey", r"tuş|keys|kısayol", "keys"),
+    ("hotkey", r"", "what"),
+    ("easy_switch.", r"", "what"),
+]
+
+
+def _err_field(table, msg):
+    for t, pat, field in _ERR_FIELD_MAP:
+        if t == table and re.search(pat, msg, re.I):
+            return field
+    return None
+
+
+def locate_errors(check, local_text, shared_text):
+    """Denetim çıktısındaki her hata için: ileti, dosya (local | common), satırlar ve düzeltileceği
+    sayfa. Yer bulunamazsa yalnız ileti."""
+    out = []
+    for raw in (check or "").split("\n"):
+        if not re.match(r"\s*(HATA|ERROR)\b", raw):
+            continue
+        msg = re.sub(r"^\s*(HATA|ERROR)\s*:\s*", "", raw).strip()
+        msg = re.sub(r"^common_config\.toml:\s*", "", msg)
+        e = {"msg": msg, "file": None, "from": None, "to": None, "page": None, "sel": None, "field": None}
+        for pat, table, key, page, sel in _ERR_SECTIONS:
+            m = re.match(pat, msg)
+            if not m:
+                continue
+            e["page"] = page
+            rest = msg[m.end():]
+            e["field"] = {"t": table.rstrip("."), "name": m.group(1), "f": _err_field(table, rest)}
+            if table == "display":
+                k = re.search(r"kanal (\d)|channel (\d)", rest)
+                if k:
+                    e["field"]["ch"] = int(k.group(1) or k.group(2))
+            if sel:
+                e["sel"] = {"t": sel, "name": m.group(1)}
+            for f, text in (("local", local_text), ("common", shared_text)):
+                b = _find_block(text, table, key, m.group(1))
+                if b:
+                    e["file"], e["from"], e["to"] = f, b[0], b[1]
+                    break
+            break
+        else:
+            m = re.match(r"([a-z_]+)\s*=", msg)
+            if m:
+                e["page"] = "settings"
+                e["field"] = {"t": "setting", "name": m.group(1), "f": m.group(1)}
+                for f, text in (("local", local_text), ("common", shared_text)):
+                    i = next((i for i, l in enumerate((text or "").split("\n"))
+                              if re.match(rf"\s*{m.group(1)}\s*=", l)), None)
+                    if i is not None:
+                        e["file"], e["from"], e["to"] = f, i, i
+                        break
+            elif re.search(r"kısayol|hotkey", msg):
+                e["page"] = "hotkeys"
+        out.append(e)
+    return out
+
+
+def zone_warnings(model, channel):
+    comp = find_computer(model, channel)
+    out = []
+    screens = screen_tuples(comp)
+    if not screens:
+        return laptop_warnings(model, channel)
+    for z in comp.get("zones", []):
+        try:
+            zc = zone_to_config(z, comp)
+            built = core.build_zones([zc], screens, core.DEFAULTS, primary_index(comp))[0]
+        except (SetupError, KeyError, ValueError, TypeError):
+            continue
+        moves = built.target is not None and built.target != int(channel)
+        if not core.zone_on_screen(built.rect, screens):
+            out.append({"zone": z.get("name"), "message": T(
+                "hiçbir ekranın üzerinde değil: imleç oraya gidemez, bölge tetiklenmez")})
+            continue
+        if built.inner and moves:
+            msg = (T("iki monitörün birleştiği yerde: imleç orada durmadan diğer monitöre "
+                   "geçebilir"))
+            if z.get("kind") == "corner" and comp.get("os") == "windows":
+                msg += T(" (Windows köşede imleci kısa süre tutar; çoğu zaman yine çalışır)")
+            out.append({"zone": z.get("name"), "message": msg})
+    return out + laptop_warnings(model, channel)
+
+
+def serial_warnings(model):
+    """Seri numarası boş monitörler (2.1-rc43): hata değil, uyarı; "Düzelt" alanı kırmızı çerçeveyle gösterir."""
+    return [{"zone": None, "message": T("Monitör “{0}”: seri numarası yok. Bağlı olduğu bilgisayarda uygulama açılınca "
+                                        "taranır; o zamana kadar bu monitör geçmez.").format(m.get("name")),
+             "fix": {"page": "overview", "sel": {"t": "mon", "name": m.get("name")},
+                     "field": {"t": "display", "name": m.get("name"), "f": "match", "level": "warn"}}}
+            for m in model.get("monitors", []) if not str(m.get("match") or "").strip()]
+
+
+NO_SCREEN = ("display", "devices")   # [[zone]]/[[hotkey]] no_screen değerleri (2.1-rc17)
+
+
+def screenless_warnings(model, channel, shared_hotkeys=False):
+    """Monitör seçilmemiş, klavye ve fareyi başka bilgisayara geçiren kenar/kısayollar (2.1-rc17).
+    Hedefte ekran yoksa servis varsayılan monitörü de geçirir; kullanıcı ayar sayfasında "Hedef
+    bilgisayarda ekran yoksa" sorusunu cevaplayınca (no_screen) bu uyarı çıkmaz. Kullanıcı: "asil konfigrasyonu olustururken bu durum
+    ile ilgili farkindalik yaratip aksiyonu belirlemek mantikli"."""
+    comp = find_computer(model, channel)
+    if not comp:
+        return []
+    msg = T("monitör seçilmedi ve “{0} bilgisayarında ekran yoksa” sorusu cevaplanmadı; şimdilik varsayılan "
+            "monitör de geçer. Ayar sayfasında seçin.")
+    dflt = (comp.get("devices") or {}).get("devices") or ["keyboard", "mouse"]
+
+    def bad(o):
+        t = o.get("target")
+        devs = o.get("devices") or dflt
+        return (t is not None and int(t) != int(channel) and not o.get("displays") and not o.get("layout")
+                and o.get("no_screen") not in NO_SCREEN and "keyboard" in devs and "mouse" in devs)
+    name = lambda ch: (find_computer(model, int(ch)) or {}).get("name") or T("kanal {0}").format(ch)
+    out = [{"zone": z.get("name"), "message": msg.format(name(z["target"]))}
+           for z in comp.get("zones", []) if bad(z)]
+    hks = list(comp.get("local_hotkeys") or []) + (list(model.get("hotkeys") or []) if shared_hotkeys else [])
+    out += [{"zone": h.get("keys"), "message": msg.format(name(h["target"]))} for h in hks if bad(h)]
+    return out
+
+
+def laptop_warnings(model, channel):
+    """Dizüstü bilgisayar için: harici monitör çıkarılınca / alıcı takılı değilken sorun çıkaracak
+    ayarlar (core.laptop_checks). Bölgeye bağlı olmayan uyarılarda zone = None."""
+    comp = find_computer(model, channel)
+    if not comp or comp.get("form_factor") != "laptop":
+        return []
+    zcs = []
+    for z in comp.get("zones", []):
+        try:
+            zcs.append(zone_to_config(z, comp))
+        except (SetupError, KeyError, ValueError, TypeError):
+            continue
+    return [{"zone": zn, "message": T("Dizüstü: {0}").format(msg)}
+            for zn, msg in core.laptop_checks(zcs, comp.get("screens") or [], comp.get("devices") or {})]
+
+
+_LIVE = {"t": -1e9, "v": None}
+
+
+def live_desktop(cfg, max_age=10.0):
+    """Bu bilgisayarın şu anki masaüstü: {"screens": [(x, y, w, h)], "mirror": [[seri, ...]]}.
+    Okunamazsa None. Önbellekli (önizleme sık istenir)."""
+    now = time.monotonic()
+    if now - _LIVE["t"] < max_age:
+        return _LIVE["v"]
+    v = None
+    try:
+        be = core.make_backend(cfg.get("backend", "auto"))
+        v = {"screens": [tuple(m) for m in be.monitors()], "mirror": []}
+    except BaseException:            # make_backend SystemExit da atabilir
+        v = None
+    if v is not None and kovmate_monitor is not None:
+        try:
+            mons, close = kovmate_monitor.get_monitors()
+            try:
+                v["mirror"] = [[{"serial": m.serial, "connector": m.connector, "model": m.model}
+                                for m in g] for g in kovmate_monitor.mirror_groups(mons)]
+            finally:
+                close()
+        except Exception:
+            pass
+    _LIVE["t"], _LIVE["v"] = now, v
+    return v
+
+
+def _mon_name(model, info):
+    for m in model.get("monitors", []):
+        k = str(m.get("match") or "").strip().lower()
+        if k and k in (str(info.get(x) or "").lower() for x in ("serial", "connector", "model")):
+            return m["name"]
+    return info.get("model") or info.get("serial") or info.get("connector") or "?"
+
+
+def live_warnings(model, channel, live):
+    """Önizlemeye eklenen, bu bilgisayarın gerçek ekran düzenine göre uyarılar."""
+    out = {"warnings": [], "notes": []}
+    if not live:
+        return out
+    comp = find_computer(model, channel)
+    for g in live.get("mirror") or []:
+        out["notes"].append(T("Monitörler çoğalt modunda (aynı görüntü): {0}. Bu bilgisayar onları tek ekran sayar. Geçişlerde yalnız ayarlarda yazan monitörler geçer; diğeri bu bilgisayarın görüntüsünü göstermeye devam eder.").format(
+            ", ".join(_mon_name(model, x) for x in g)))
+    screens = live.get("screens") or []
+    if not screens or not comp:
+        return out
+    for z in comp.get("zones", []):
+        try:
+            zc = zone_to_config(z, comp)
+        except (SetupError, KeyError, ValueError, TypeError):
+            continue
+        try:
+            built = core.build_zones([zc], screens, core.DEFAULTS, 0)[0]
+            ok = core.zone_on_screen(built.rect, screens)
+        except (KeyError, ValueError, TypeError, IndexError):
+            ok = False
+        if not ok:
+            out["warnings"].append({"zone": z.get("name"), "message": T(
+                "bu bilgisayarın şu anki ekranlarının dışında ({0} ekran); şimdilik tetiklenmez. "
+                "Windows'ta \"Çoğalt\" modunda monitörler tek ekran sayılır.").format(len(screens))})
+    return out
+
+
+def _safe_computer_file(model, comp):
+    try:
+        return computer_file(model, comp)
+    except Exception:
+        return None
+
+
+def fill_failed_from_disk(res, cfg_dir):
+    """2.1-rc26 (kullanıcı: "Hata olustugunda ... common_config.toml veya <Ad> configleri de acilmiyor ve
+    elle duzenleye basildiginda gecersiz dosya adi hatasi veriyor"): ayarlar dosyaya çevrilemediğinde
+    (failed) dosyanın diskteki kayıtlı hâli gösterilir; `from_disk` işaretlenir."""
+    items = list(res.get("computers", {}).values()) + [res.get("shared") or {}]
+    for r in items:
+        if r.get("text") or not r.get("file") or not (r.get("failed") or r.get("error")):
+            continue
+        fp = os.path.join(cfg_dir, os.path.basename(r["file"]))
+        if os.path.exists(fp):
+            try:
+                r["text"], r["from_disk"] = _read(fp), True
+            except OSError:
+                pass
+    return res
+
+
+def preview(model, this_ch=None):
+    this_ch = this_ch or next((c["channel"] for c in model["computers"]), 1)
+    result = {}
+    try:
+        shared, sh_changed = stamped_shared(model, this_ch)
+        if sh_changed and not shared_sem_changed(model, shared):
+            sh_changed = False       # yalnız açıklamalar farklı: kaydetmeye gerek yok
+            # 2.1-rc44: önizlemede damga da kayıtlı hâliyle (eskiden bir sonraki rev görünüyordu; dosya zaten yazılmaz)
+            if model.get("shared_stamp"):
+                shared = _restamp(kovmate_history._body(shared), "common", model["shared_stamp"])
+        shared_err = None
+    except (SetupError, KeyError, TypeError, ValueError) as e:
+        shared, sh_changed, shared_err = "", False, str(e)
+    for c in model["computers"]:
+        ch = c["channel"]
+        if not c.get("enabled", True):
+            result[str(ch)] = {"ok": True, "skipped": True, "text": "", "warnings": [],
+                               "check": T("Bu bilgisayar kullanılmıyor; config üretilmez.")}
+            continue
+        if shared_err:
+            chk = T('HATA: common_config.toml: {0}').format(shared_err)
+            result[str(ch)] = {"ok": False, "text": "", "check": chk, "warnings": [], "failed": True,
+                               "file": _safe_computer_file(model, c),
+                               "errors": locate_errors(chk, "", "")}
+            continue
+        try:
+            text, changed = stamped_local(model, ch, this_ch)
+            if changed and not local_sem_changed(c, text):
+                changed = False
+                if c.get("stamp"):      # 2.1-rc44: damga kayıtlı hâliyle (yukarıdaki gibi)
+                    text = _restamp(kovmate_history._body(text), "config", c["stamp"])
+        except (SetupError, KeyError, TypeError, ValueError) as e:
+            chk = T('HATA: {0}').format(e)
+            result[str(ch)] = {"ok": False, "text": "", "check": chk, "warnings": [], "failed": True,
+                               "file": _safe_computer_file(model, c),
+                               "errors": locate_errors(chk, "", shared)}
+            continue
+        ok, out = check_text(text, shared)
+        # o bilgisayarın config_<Ad>.toml'u hiç okunmadıysa ve burada da tasarlanmadıysa (bölge yok),
+        # üretilen dosya oradaki gerçek ayarların yerine geçer: indirilmesine izin verilmez
+        known = (int(ch) == int(this_ch) or c.get("base_hash") is not None
+                 or c.get("stamp") is not None or bool(c.get("zones")))
+        result[str(ch)] = {"ok": ok, "text": text, "check": out, "changed": changed, "known": known,
+                           "errors": [] if ok else locate_errors(out, text, shared),
+                           "file": computer_file(model, c),
+                           "unsaved": local_unsaved(c, text, int(ch) == int(this_ch)),
+                           "rev": kovmate_history.parse_stamp(text)["rev"] if changed or not c.get("stamp")
+                           else c["stamp"].get("rev"),
+                           "warnings": zone_warnings(model, ch)
+                           + screenless_warnings(model, ch, int(ch) == int(this_ch))
+                           + (serial_warnings(model) if int(ch) == int(this_ch) else [])}
+    return {"computers": result,
+            "shared": {"text": shared, "changed": sh_changed, "unsaved": sh_changed, "error": shared_err,
+                       "file": core.SHARED_FILE,
+                       "rev": ((kovmate_history.parse_stamp(shared) or {}).get("rev") if sh_changed or not model.get("shared_stamp")
+                               else model["shared_stamp"].get("rev")) if shared else None}}
+
+
+# ---------------------------------------------------------------------------
+# algılama
+# ---------------------------------------------------------------------------
+
+def detect(cfg):
+    info = {"os": default_os_name(), "hostname": socket.gethostname(),
+            "screens": [], "primary": 0, "monitors": [], "errors": []}
+    try:
+        be = core.make_backend(cfg.get("backend", "auto"))
+        mons = be.monitors()
+        info["screens"] = [list(m) for m in mons]
+        info["primary"] = be.primary_index(mons) if mons else 0
+    except BaseException as e:      # make_backend SystemExit da atabilir
+        info["errors"].append(T('ekran düzeni okunamadı: {0}').format(e))
+    try:
+        info["receivers"] = [{"kind": r["kind"], "pid": r["pid"]} for r in core.find_receivers()]
+    except Exception:
+        info["receivers"] = []
+    info["bluetooth"] = [d.get("name") or d.get("kind") for d in core.find_direct()]
+    info["form_factor"] = core.detect_form_factor()
+    if kovmate_monitor is None:
+        info["errors"].append(T("kovmate_monitor.py bulunamadı"))
+        return info
+    try:
+        mons, close = kovmate_monitor.get_monitors()
+    except Exception as e:
+        info["errors"].append(T('monitörler okunamadı: {0}').format(e))
+        return info
+    info["mirror"] = [[m.serial or m.model or m.connector for m in g]
+                      for g in kovmate_monitor.mirror_groups(mons)]
+    _LIVE["t"] = -1e9            # önizleme uyarıları da yeni düzene göre tazelensin
+    try:
+        for m in mons:
+            cur = None
+            try:
+                cur = None if m.internal else m.get_input()
+            except Exception:
+                pass
+            info["monitors"].append({
+                "serial": m.serial, "model": m.model, "mfg": m.mfg, "internal": bool(m.internal),
+                "connector": m.connector, "position": list(m.position) if m.position else None,
+                "current": input_text(cur & 0xFF) if cur is not None else None,
+                "current_name": kovmate_monitor.input_name(cur) if cur is not None else None,
+            })
+    finally:
+        try:
+            close()
+        except Exception:
+            pass
+    if not [m for m in info["monitors"] if not m["internal"]]:
+        # 2.1-rc45 (kullanıcı: "kullanıcı nereye yonlendırmesı gerekiyor?"): kısa ileti + arayüzde ne yapılacağı (ddc_missing)
+        info["errors"].append(T("Girişi değiştirilebilen (DDC/CI destekli) monitör bulunamadı."))
+        info["ddc_missing"] = True
+    return info
+
+
+# ---------------------------------------------------------------------------
+# durum: config + setup.json
+# ---------------------------------------------------------------------------
+
+def computer_file(model, comp):
+    """Bilgisayarın config dosyasının adı: config_<Ad>.toml (aynı ada düşen iki bilgisayar
+    varsa kanal eklenir)."""
+    fname = core.config_file_name(comp["name"])
+    same = [c for c in model["computers"] if core.config_file_name(c["name"]) == fname]
+    if len(same) > 1:
+        fname = f"{core.CONFIG_PREFIX}{core.safe_name(comp['name'])}-{comp['channel']}.toml"
+    return fname
+
+
+def name_from_file(fname):
+    """config_<Ad>.toml -> <Ad> (bilgisayar adı bilinmiyorsa)."""
+    base = os.path.basename(fname or "")
+    if core.is_config_file(base):
+        return base[len(core.CONFIG_PREFIX):-5] or None
+    return None
+
+
+def setup_path(cfg_path):
+    return core.setup_json_path(os.path.dirname(os.path.abspath(cfg_path)))
+
+
+def _read(path):
+    with open(path, "rb") as f:
+        return f.read().decode("utf-8-sig")
+
+
+def _migrate_model(model):
+    """v1.8 düzen dosyası: ortak [general] anahtarları bilgisayarlardan ortak kısma taşınır."""
+    model.setdefault("shared_general", {})
+    model.setdefault("shared_stamp", None)
+    model.setdefault("shared_hash", None)
+    model.setdefault("shared_sem", None)
+    for c in model.get("computers", []):
+        for k in ("local_hotkeys",):
+            c.setdefault(k, [])
+        for k in ("stamp", "base_hash", "base_sem", "export_stamp"):
+            c.setdefault(k, None)
+        g = c.setdefault("general", {})
+        for k in list(g):
+            if k in SHARED_ONLY:
+                v = g.pop(k)
+                if k != "channels" and k != "display_force":
+                    model["shared_general"].setdefault(k, v)
+    model["version"] = MODEL_VERSION
+    return model
+
+
+UI_SIZE_KEY = re.compile(r"^[a-z][a-z0-9-]{0,47}$")
+
+
+def clean_ui_sizes(v):
+    """Ayar uygulamasındaki panel/alt pencere boyutları (settings.json ui_sizes, 2.1-rc9):
+    {ad: piksel}. None ya da boş = varsayılanlar."""
+    if not v:
+        return None
+    if not isinstance(v, dict):
+        raise SetupError(T("geçersiz değer: {0}").format(v))
+    out = {}
+    for k, n in list(v.items())[:80]:
+        if isinstance(k, str) and UI_SIZE_KEY.match(k) and isinstance(n, (int, float)) and not isinstance(n, bool):
+            out[k] = max(0, min(5000, int(n)))
+    return out or None
+
+
+def load_state(cfg_path):
+    """Ayar uygulamasının modeli: setup.json + klasördeki dosyalar. Klasördeki bir dosya modelde
+    bilinen hâlinden farklıysa (elle düzenlenmiş, başka bilgisayardan kopyalanmış) yeniden okunur."""
+    d = os.path.dirname(os.path.abspath(cfg_path))
+    try:
+        core.migrate_layout(d)
+    except OSError:
+        pass
+    cfg_path = core.resolve_config_arg(cfg_path)
+    if kovmate_i18n:              # varsayılan bilgisayar adları vb. config'teki dilde olsun
+        core.i18n_set_language(core.config_language(cfg_path))
+    notes, warnings = [], []
+    this_os = default_os_name()
+    sp = core.shared_path(cfg_path)
+    cfg_text = _read(cfg_path) if os.path.exists(cfg_path) else None
+    sh_text = _read(sp) if os.path.exists(sp) else None
+    model = None
+    jp = setup_path(cfg_path)
+    if os.path.exists(jp):
+        try:
+            with open(jp, encoding="utf-8") as f:
+                model = _migrate_model(json.load(f))
+        except (OSError, ValueError) as e:
+            notes.append(T("kayıtlı düzen okunamadı ({0}); config'ten yeniden okundu").format(e))
+            model = None
+    fresh = model is None
+    if model is None:
+        model = new_model()
+    this_ch = None
+    try:
+        if sh_text is not None and kovmate_history.body_hash(sh_text) != model.get("shared_hash"):
+            model, _, _, _ = import_config(model, sh_text)
+            if not fresh:
+                notes.append(T("{0} değişmiş; ortak ayarlar dosyadan okundu").format(core.SHARED_FILE))
+        if cfg_text is not None:
+            data = parse_config_text(cfg_text)
+            ch = (data.get("general") or {}).get("this_channel")
+            comp = find_computer(model, ch) if ch is not None else None
+            if comp is None or kovmate_history.body_hash(cfg_text) != comp.get("base_hash"):
+                fname_name = name_from_file(cfg_path)
+                model, this_ch, n, kind = import_config(
+                    model, cfg_text, os_name=this_os,
+                    name=None if comp and comp.get("name") and not comp["name"].startswith(("Bilgisayar ", "Computer "))
+                    else (fname_name or default_computer_name(this_os)),
+                    screens=comp["screens"] if comp and comp.get("screens") else None,
+                    split=sh_text is not None)
+                notes += n
+                if not fresh:
+                    notes.append(T("{0} değişmiş; bu bilgisayarın ayarları dosyadan okundu").format(
+                        os.path.basename(cfg_path)))
+                if kind == "tek":
+                    notes.append(T("Tek dosya düzeni: kaydedince ayarlar {0} (tüm bilgisayarlar) ve "
+                                 "{1} (yalnız bu bilgisayar) olarak ikiye ayrılır").format(
+                                     core.SHARED_FILE, os.path.basename(cfg_path)))
+            else:
+                this_ch = int(ch)
+            me = find_computer(model, this_ch)
+            if me is not None:
+                me["file"] = os.path.basename(cfg_path)
+        # klasördeki diğer bilgisayarların config dosyaları
+        for fname, fch in core.list_configs(d):
+            path = os.path.join(d, fname)
+            if os.path.abspath(path) == os.path.abspath(cfg_path) or fch is None or fch == this_ch:
+                continue
+            text = _read(path)
+            comp = find_computer(model, fch)
+            if comp is None or kovmate_history.body_hash(text) != comp.get("base_hash"):
+                model, _, n, _ = import_config(model, text, split=True,
+                                               name=None if comp else name_from_file(fname))
+                notes += n
+                if not fresh:
+                    notes.append(T("{0} değişmiş; o bilgisayarın ayarları dosyadan okundu").format(fname))
+            comp = find_computer(model, fch)
+            if comp is not None:
+                comp["file"] = fname
+    except SetupError as e:
+        notes.append(T('config okunamadı: {0}').format(e))
+    # eski düzen dosyalarında ayar imzası yok: diskteki (modelle aynı) dosyadan hesapla
+    if sh_text is not None and model.get("shared_sem") is None \
+            and kovmate_history.body_hash(sh_text) == model.get("shared_hash"):
+        model["shared_sem"] = sem_hash(sh_text)
+    for c in model["computers"]:
+        f = c.get("file")
+        if f and c.get("base_sem") is None and os.path.exists(os.path.join(d, f)):
+            t = _read(os.path.join(d, f))
+            if kovmate_history.body_hash(t) == c.get("base_hash"):
+                c["base_sem"] = sem_hash(t)
+    try:
+        for lv, msg in kovmate_history.check_files(cfg_path):
+            if lv == "uyari":
+                warnings.append(msg)
+    except Exception:
+        pass
+    return {"model": model, "this_channel": this_ch, "notes": notes, "warnings": warnings,
+            "os": this_os, "hostname": socket.gethostname(), "host": kovmate_history.host_name(),
+            "config_path": cfg_path, "config_dir": d, "shared_path": sp,
+            "config_exists": cfg_text is not None,
+            "split": sh_text is not None, "version": core.__version__,
+            "activation": _activation(cfg_path) if cfg_text is not None else None,
+            "form_factor": core.detect_form_factor(),
+            "prefs": core.local_settings(d)}
+
+
+def _activation(cfg_path):
+    try:
+        return core.ensure_activation(cfg_path)
+    except Exception as e:          # denetim uygulamayı açılmaz yapmasın
+        return {"config": os.path.basename(cfg_path), "state": "ok", "problems": [],
+                "warnings": [T("donanım denetlenemedi: {0}").format(e)]}
+
+
+def _known(c, this_ch):
+    return (int(c["channel"]) == int(this_ch) or c.get("base_hash") is not None
+            or c.get("stamp") is not None or bool(c.get("zones")))
+
+
+def save_this(cfg_path, model, channel, restart=False):
+    """Klasöre yazar: common_config.toml ve bilinen tüm bilgisayarların config_<Ad>.toml'u
+    (ayarları değişmeyen dosya olduğu gibi kalır). Bilgisayar adı değiştiyse eski dosya silinir
+    (geçmişte kalır). settings.json'a bu bilgisayarın config'i, setup.json'a düzen yazılır."""
+    model = _migrate_model(copy.deepcopy(model))
+    ch = int(channel)
+    d = os.path.dirname(os.path.abspath(cfg_path))
+    sp = os.path.join(d, core.SHARED_FILE)
+    me = find_computer(model, ch)
+    if me is None:
+        raise SetupError(T("kanal {0} için bilgisayar yok").format(ch))
+    # Ayarları değişmeyen dosya (yalnız açıklaması farklı olsa da) olduğu gibi bırakılır
+    shared = None
+    old_sp = core.shared_path(cfg_path)
+    if os.path.exists(old_sp) and model.get("shared_stamp"):
+        old = _read(old_sp)
+        if kovmate_history.body_hash(old) == model.get("shared_hash") \
+                and not shared_sem_changed(model, stamped_shared(model, ch)[0]):
+            shared = old
+    if shared is None:
+        shared, _ = stamped_shared(model, ch, assign=True)
+    # yazılacak config'ler: bu bilgisayar + bilinen, kullanılan diğerleri
+    files = []        # (bilgisayar, dosya adı, metin)
+    for c in sorted(model["computers"], key=lambda c: c["channel"] != ch):
+        if c["channel"] != ch and (not c.get("enabled", True) or not _known(c, ch)):
+            continue
+        fname = computer_file(model, c)
+        text = None
+        cur = os.path.join(d, c.get("file") or fname)
+        if os.path.exists(cur) and c.get("stamp"):
+            old = _read(cur)
+            if kovmate_history.body_hash(old) == c.get("base_hash") \
+                    and not local_sem_changed(c, stamped_local(model, c["channel"], ch)[0]):
+                text = old
+        if text is None:
+            text, _ = stamped_local(model, c["channel"], ch, assign=True)
+        ok, out = check_text(text, shared)
+        if not ok:
+            return {"ok": False, "check": out, "file": fname}
+        if c["channel"] == ch:
+            my_out = out
+        files.append((c, fname, text))
+    os.makedirs(d, exist_ok=True)
+    hist = kovmate_history.History(cfg_dir=d)
+    written, removed = [], []
+
+    def write(path, text, kind, name=None, channel=None):
+        if os.path.exists(path):
+            old = _read(path)
+            if old == text:
+                return
+            try:     # üzerine yazılan hâl de geçmişte dursun (ör. elle yapılmış değişiklik)
+                hist.record(kind, old, T("ayar uygulaması kaydetmeden önce"), name=name, channel=channel)
+            except OSError:
+                pass
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.replace(tmp, path)
+        written.append(path)
+        try:
+            hist.record(kind, text, T("ayar uygulaması"), name=name, channel=channel)
+        except OSError:
+            pass
+
+    write(sp, shared, "common")
+    if old_sp != sp and os.path.exists(old_sp):        # v1.x common_config.toml kaldıysa
+        os.remove(old_sp)
+        removed.append(old_sp)
+    for c, fname, text in files:
+        path = os.path.join(d, fname)
+        old_f = c.get("file")
+        write(path, text, "config", name=fname, channel=c["channel"])
+        if old_f and old_f != fname and os.path.exists(os.path.join(d, old_f)):
+            try:
+                hist.record("config", _read(os.path.join(d, old_f)),
+                            T("yeniden adlandırılmadan önce ({0})").format(old_f), name=old_f, channel=c["channel"])
+            except OSError:
+                pass
+            os.remove(os.path.join(d, old_f))
+            removed.append(os.path.join(d, old_f))
+        c["file"] = fname
+    my_path = os.path.join(d, computer_file(model, me))
+    if os.path.abspath(cfg_path) != os.path.abspath(my_path) and os.path.exists(cfg_path) \
+            and os.path.basename(cfg_path) == core.LEGACY_LOCAL_FILE:
+        os.remove(cfg_path)                            # v1.x config_<Ad>.toml
+        removed.append(cfg_path)
+    core.set_local_settings(d, active_config=os.path.basename(my_path), channel=ch)
+    os.makedirs(os.path.dirname(setup_path(my_path)), exist_ok=True)
+    with open(setup_path(my_path), "w", encoding="utf-8") as f:
+        json.dump(model, f, ensure_ascii=False, indent=1)
+    res = {"ok": True, "check": my_out, "path": my_path, "shared_path": sp, "written": written,
+           "removed": removed, "model": model, "history": hist.dir}
+    # devreye alma: henüz denetlenmediyse ya da engellendiyse (donanım değişmiş olabilir) yeniden
+    # denetlenir; kullanıcının "yine de devreye al" kararı korunur
+    if core.activation_gated(d):
+        a = core.activation_state(my_path)
+        if a is None or a.get("state") == "blocked":
+            a = core.activate(my_path)
+        res["activation"] = a
+        if a.get("state") == "blocked":
+            restart = False        # servis zaten başlamaz; nedenini uygulama gösterir
+    if restart:
+        script = os.path.join(HERE, "kovmate.py")
+        try:
+            r = subprocess.run([_python_for_commands(), script, "--config", d, "restart"],
+                               capture_output=True, text=True, timeout=90,
+                               creationflags=core.WIN_NO_WINDOW if core.IS_WINDOWS else 0)
+            res["restart"] = {"ok": r.returncode == 0, "output": (r.stdout + r.stderr).strip()}
+        except (OSError, subprocess.SubprocessError) as e:
+            res["restart"] = {"ok": False, "output": str(e)}
+    return res
+
+
+def export_files(model, channel, this_ch, cfg_dir=None):
+    """Bir bilgisayar için common_config.toml + config_<Ad>.toml (kaydedilmiş hâl: klasörde varsa
+    oradan). O bilgisayarın config'i hiç okunmadıysa (ve burada bölge tasarlanmadıysa) verilmez."""
+    model = _migrate_model(copy.deepcopy(model))
+    shared, _ = stamped_shared(model, this_ch)
+    c = find_computer(model, channel)
+    if c is None:
+        raise SetupError(T('kanal {0} için bilgisayar yok').format(channel))
+    fname = computer_file(model, c)
+    local = None
+    if _known(c, this_ch):
+        local = stamped_local(model, channel, this_ch)[0]
+        if cfg_dir and os.path.exists(os.path.join(cfg_dir, fname)):
+            t = _read(os.path.join(cfg_dir, fname))
+            if kovmate_history.body_hash(t) == c.get("base_hash"):
+                local = t
+    if cfg_dir and os.path.exists(os.path.join(cfg_dir, core.SHARED_FILE)):
+        t = _read(os.path.join(cfg_dir, core.SHARED_FILE))
+        if kovmate_history.body_hash(t) == model.get("shared_hash"):
+            shared = t
+    return {"common": shared, "config": local, "config_name": fname, "common_name": core.SHARED_FILE}
+
+
+# ---------------------------------------------------------------------------
+# Tüm config dosyaları tek zip'te (2.1-rc49): Profil → "Tüm config dosyalarını indir" ve İçe aktar
+# ---------------------------------------------------------------------------
+ZIP_MAX_BYTES = 5 * 1024 * 1024      # açılmış toplam boyut; config'ler birkaç KB'tır
+
+
+def config_zip(model, this_ch, cfg_dir=None):
+    """common_config.toml + bilinen, kullanılan her bilgisayarın config_<Ad>.toml'u. Config'i henüz
+    okunmamış bilgisayarlar pakete girmez, adları "skipped" ile döner."""
+    import base64
+    import datetime
+    import io
+    import zipfile
+    files, skipped = {}, []
+    for c in sorted(model.get("computers", []), key=lambda c: c["channel"]):
+        if not c.get("enabled", True):
+            continue
+        r = export_files(model, c["channel"], this_ch, cfg_dir)
+        files[r["common_name"]] = r["common"]
+        if r["config"]:
+            files[r["config_name"]] = r["config"]
+        else:
+            skipped.append(c["name"])
+    if not any(core.is_config_file(n) for n in files):
+        raise SetupError(T("dışa aktarılacak config yok; önce kaydedin"))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, t in files.items():
+            z.writestr(n, t.encode("utf-8"))
+    return {"name": "kovmate-config-" + datetime.datetime.now().strftime("%Y%m%d-%H%M") + ".zip",
+            "data": base64.b64encode(buf.getvalue()).decode("ascii"), "files": list(files), "skipped": skipped}
+
+
+def zip_config_files(data):
+    """Zip'teki (base64) config dosyaları: {ad: metin}, common_config.toml başta. Diske açılmaz;
+    klasör içindekiler de bulunur (en üstteki geçerli), config_backup ve diğer dosyalar atlanır."""
+    import base64
+    import io
+    import zipfile
+    import zlib
+    found = {}
+    left = ZIP_MAX_BYTES
+    try:
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(data or ""))) as z:
+            for i in sorted(z.infolist(), key=lambda i: i.filename.replace("\\", "/").count("/")):
+                *dirs, n = i.filename.replace("\\", "/").split("/")
+                if n in found or not (n == core.SHARED_FILE or core.is_config_file(n)) \
+                        or "config_backup" in dirs or "__MACOSX" in dirs:
+                    continue
+                with z.open(i) as f:
+                    raw = f.read(left + 1)
+                left -= len(raw)
+                if left < 0:
+                    raise SetupError(T("zip dosyası çok büyük"))
+                found[n] = raw.decode("utf-8-sig")
+    except (ValueError, zipfile.BadZipFile, zlib.error, EOFError, OSError, RuntimeError, NotImplementedError) as e:
+        raise SetupError(T("zip dosyası okunamadı: {0}").format(e))
+    if not found:
+        raise SetupError(T("zip dosyasında config yok (common_config.toml, config_<Ad>.toml)"))
+    return {n: found[n] for n in sorted(found, key=lambda n: (n != core.SHARED_FILE, n))}
+
+
+def import_zip(model, data):
+    """Zip'teki tüm config'leri modele katar: önce ortak ayarlar, sonra bilgisayarlar. Bilgisayar adı
+    ortak dosyadaki hâliyle kalır; dosya adı yalnız bilinmeyen bilgisayar için kullanılır.
+    Dönüş: {"model", "items": [{file, kind, channel, notes} ya da {file, error}]}."""
+    files = zip_config_files(data)
+    split = True if core.SHARED_FILE in files else None
+    items, seen = [], {}
+    for n, text in files.items():
+        try:
+            if n == core.SHARED_FILE:
+                parsed = parse_config_text(text)
+                m = copy.deepcopy(model)
+                m.setdefault("shared_general", {})
+                import_shared(m, parsed, text)
+                model, ch, notes, kind = m, None, [], "common"
+            else:
+                ch = inspect_file(text)["channel"]
+                if ch in seen:
+                    raise SetupError(T("kanal {0} zaten {1} dosyasından alındı").format(ch, seen[ch]))
+                known = find_computer(model, ch) if ch is not None else None
+                model, ch, notes, kind = import_config(
+                    model, text, split=split, name=None if known else name_from_file(n),
+                    os_name=None if known or not re.search("LOCALAPPDATA|Windows", n + text) else "windows")
+                seen[ch] = n
+            items.append({"file": n, "kind": kind, "channel": ch, "notes": notes})
+        except (SetupError, KeyError, TypeError, ValueError, AttributeError) as e:
+            items.append({"file": n, "error": str(e)})
+    return {"model": model, "items": items}
+
+
+# ---------------------------------------------------------------------------
+# Tüm ayarları tek dosyada dışa/içe aktarma (2.1-rc5): yeni bilgisayara kendi ayarlarınızı
+# getirmek için. Dosya: {"kovmate_settings": 1, "version", "date", "files": {ad: metin}}
+# ---------------------------------------------------------------------------
+BUNDLE_KEY = "kovmate_settings"
+
+
+def bundle_export(cfg_dir):
+    import datetime
+    files = {}
+    names = [core.SHARED_FILE] + [n for n, _ in core.list_configs(cfg_dir)]
+    for n in names:
+        p = os.path.join(cfg_dir, n)
+        if os.path.exists(p):
+            files[n] = _read(p)
+    if not any(core.is_config_file(n) for n in files):
+        raise SetupError(T("dışa aktarılacak config yok; önce kaydedin"))
+    now = datetime.datetime.now()
+    data = {BUNDLE_KEY: 1, "version": core.__version__, "host": socket.gethostname(),
+            "date": now.isoformat(timespec="seconds"), "files": files}
+    return {"name": "kovmate-settings-" + now.strftime("%Y%m%d-%H%M") + ".json",
+            "text": json.dumps(data, ensure_ascii=False, indent=1)}
+
+
+def bundle_from_zip(data):
+    """Config zip'i -> ayar dosyası metni (sihirbazda .json yerine zip de seçilebilir)."""
+    return json.dumps({BUNDLE_KEY: 1, "files": zip_config_files(data)}, ensure_ascii=False)
+
+
+def bundle_parse(text):
+    try:
+        data = json.loads(text)
+    except ValueError:
+        data = None
+    if not isinstance(data, dict) or data.get(BUNDLE_KEY) != 1 or not isinstance(data.get("files"), dict):
+        raise SetupError(T("bu dosya kovmate ayar dosyası değil (Profil → Tüm ayarları dışa aktar)"))
+    files = {}
+    for n, t in data["files"].items():
+        n = os.path.basename(str(n))
+        if (n == core.SHARED_FILE or core.is_config_file(n)) and isinstance(t, str):
+            files[n] = t
+    if not any(core.is_config_file(n) for n in files):
+        raise SetupError(T("ayar dosyasında bilgisayar config'i yok"))
+    return data, files
+
+
+def bundle_inspect(text, scan=None):
+    """Ayar dosyasındaki bilgisayarlar ve her birinin bu bilgisayarın donanımına uyup uymadığı."""
+    import shutil
+    import tempfile
+    data, files = bundle_parse(text)
+    if scan is None:
+        scan = {"monitors": core._scan_monitors(), "receivers": core.find_receivers(),
+                "directs": core.find_direct()}
+    tmp = tempfile.mkdtemp(prefix="kovmate-import-")
+    out = []
+    try:
+        for n, t in files.items():
+            with open(os.path.join(tmp, n), "w", encoding="utf-8", newline="\n") as f:
+                f.write(t)
+        comps = {}
+        if core.SHARED_FILE in files:
+            try:
+                for c in core.toml_load(os.path.join(tmp, core.SHARED_FILE)).get("computer", []):
+                    comps[int(c.get("channel"))] = c
+            except Exception:
+                pass
+        lvl = logging.root.manager.disable
+        logging.disable(logging.CRITICAL)
+        try:
+            for n in sorted(files):
+                if not core.is_config_file(n):
+                    continue
+                ch = kovmate_history.text_channel(files[n]) if kovmate_history else None
+                c = comps.get(ch) or {}
+                try:
+                    chk = core.hardware_check(core.load_config(os.path.join(tmp, n)), **scan)
+                except Exception as e:
+                    chk = {"ok": False, "problems": [T("config okunamadı: {0}").format(e)], "warnings": []}
+                out.append({"file": n, "channel": ch, "name": c.get("name") or name_from_file(n),
+                            "os": c.get("os"), "check": chk})
+        finally:
+            logging.disable(lvl)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    ok = [x for x in out if x["check"]["ok"]]
+    return {"host": data.get("host"), "date": data.get("date"), "version": data.get("version"),
+            "computers": out, "suggested": ok[0]["file"] if len(ok) == 1 else None}
+
+
+def bundle_apply(cfg_dir, text, fname, force=False):
+    """Ayar dosyasını config klasörüne yazar (üzerine yazılanlar geçmişe), fname'i bu bilgisayarın
+    config'i yapar ve devreye almayı denetler."""
+    _, files = bundle_parse(text)
+    fname = os.path.basename(str(fname or ""))
+    if fname not in files or not core.is_config_file(fname):
+        raise SetupError(T("ayar dosyasında {0} yok").format(fname))
+    os.makedirs(cfg_dir, exist_ok=True)
+    hist = kovmate_history.History(cfg_dir=cfg_dir)
+    written = []
+    for n, t in files.items():
+        p = os.path.join(cfg_dir, n)
+        kind = "common" if n == core.SHARED_FILE else "config"
+        ch = None if kind == "common" else kovmate_history.text_channel(t)
+        if os.path.exists(p):
+            old = _read(p)
+            if old == t:
+                continue
+            try:
+                hist.record(kind, old, T("içe aktarmadan önce"), name=n if kind == "config" else None, channel=ch)
+            except OSError:
+                pass
+        with open(p + ".tmp", "w", encoding="utf-8", newline="\n") as f:
+            f.write(t)
+        os.replace(p + ".tmp", p)
+        written.append(n)
+        try:
+            hist.record(kind, t, T("içe aktarıldı"), name=n if kind == "config" else None, channel=ch)
+        except OSError:
+            pass
+    try:      # eski düzen kaydı yeni dosyalarla karışmasın: uygulama dosyalardan yeniden okur
+        os.remove(core.setup_json_path(cfg_dir))
+    except OSError:
+        pass
+    path = os.path.join(cfg_dir, fname)
+    core.set_local_settings(cfg_dir, active_config=fname, channel=kovmate_history.text_channel(files[fname]))
+    a = core.activate(path, force=force)
+    return {"ok": True, "path": path, "written": written, "activation": a}
+
+
+# ---------------------------------------------------------------------------
+# sunucu
+# ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# komutlar: arayüzden kovmate komutlarını çalıştırma (çıktı sayfada akar)
+# ---------------------------------------------------------------------------
+
+_ARG = re.compile(r"^[\w.:+\-]{1,64}$")
+SIMPLE_COMMANDS = ("status", "start", "stop", "restart", "enable", "disable", "check", "list",
+                   "release-keys")
+# kendiliğinden bitmeyen ya da uzun süren komutlar: "Durdur" ile kesilebilir
+STOPPABLE = ("where", "log")
+
+
+TERMINAL_ALLOW = ("status", "start", "stop", "restart", "enable", "disable", "log", "check", "list",
+                  "switch", "key", "where", "check-follow", "check-easyswitch", "cookies", "release-keys", "display", "pause", "resume",
+                  "history", "restore", "activate", "diagnose", "hardware", "update")
+TERMINAL_DENY = ("run", "setup", "init-config", "uninstall")
+
+
+def _arg(v):
+    v = str(v)
+    if not _ARG.match(v):
+        raise SetupError(T("geçersiz değer: {0}").format(v))
+    return v
+
+
+def _channel_arg(v):
+    ch = int(v)
+    if ch not in (1, 2, 3):
+        raise SetupError(T("kanal 1, 2 ya da 3 olmalı"))
+    return str(ch)
+
+
+def build_command(cmd, p):
+    """Arayüzdeki komut adını ve seçeneklerini adımlara çevirir (beyaz liste).
+    Adım: {"args": [...], "always": bool, "stop": bool} — always: önceki adım durdurulsa da çalışır."""
+    def step(*a, always=False, stop=False):
+        return {"args": list(a), "always": always, "stop": stop}
+    if cmd in SIMPLE_COMMANDS:
+        return [step(cmd)]
+    if cmd == "version":
+        return [step("--version")]
+    if cmd == "update":
+        to = str(p.get("to") or "")
+        if to and not (kovmate_update and kovmate_update.version_key(to)):
+            raise SetupError(T("v{0} güncelleme kaynağında yok.").format(to))
+        return [step("update", "-y", *(["--to", to] if to else []))]
+    if cmd == "pause":
+        return [step("pause", str(max(0, min(int(p.get("minutes") or 0), 24 * 60))))]
+    if cmd == "resume":
+        return [step("resume")]
+    if cmd == "log":
+        n = max(1, min(int(p.get("n") or 50), 5000))
+        return [step("log", "-n", str(n), *(["-f"] if p.get("follow") else []), stop=bool(p.get("follow")))]
+    if cmd == "where":
+        return [step("where", stop=True)]
+    if cmd == "switch":
+        a = ["switch", _channel_arg(p.get("channel"))]
+        if p.get("only") in ("keyboard", "mouse"):
+            a += ["--only", p["only"]]
+        disp = p.get("display")
+        if isinstance(disp, str) and disp and re.fullmatch(r"[^\s-][^\r\n]{0,63}", disp):
+            a += ["--display", disp]
+        return [step(*a)]
+    if cmd == "key":
+        a = ["key", _channel_arg(p.get("channel"))]
+        if p.get("what") in ("all", "devices", "monitors"):
+            a += ["--what", p["what"]]
+        return [step(*a)]
+    if cmd in ("check-easyswitch", "check-follow", "cookies"):
+        # testler servisle aynı anda çalışmamalı: gerekirse servis durdurulup sonra başlatılır
+        running = False
+        if p.get("stop_service", True):
+            try:
+                running = core.svc_running()[0]
+            except Exception:
+                running = False
+        steps = [step("stop")] if running else []
+        steps.append(step(cmd))
+        if running:
+            steps.append(step("start", always=True))
+        return steps
+    if cmd == "display":
+        sub = p.get("sub")
+        if sub in ("list", "diag"):
+            return [step("display", sub)]
+        if sub == "set":
+            a = ["display", "set"] + (["-f"] if p.get("force") else [])
+            return [step(*a, _arg(p.get("monitor")), _arg(p.get("input")))]
+        if sub == "switch":
+            return [step("display", "switch", _channel_arg(p.get("channel")),
+                         *[_arg(d) for d in (p.get("displays") or [])])]
+        if sub == "layout":
+            return [step("display", "layout", _arg(p.get("layout")))]
+        raise SetupError(T("bilinmeyen monitör komutu: {0}").format(sub))
+    if cmd == "restore":
+        return [step("restore", str(int(p.get("id"))))]
+    if cmd == "diagnose":
+        return [step("diagnose")]
+    if cmd == "syscheck":
+        return [step("--version", always=True), step("status", always=True), step("check", always=True),
+                step("list", always=True), step("display", "list", always=True)]
+    if cmd == "uninstall":
+        return [step("uninstall", "-y", *(["--purge"] if p.get("purge") else []))]
+    if cmd == "raw":
+        # Sistem → Terminal: yalnız kovmate alt komutları (kabuk yok; argümanlar listeyle verilir)
+        import shlex
+        try:
+            args = shlex.split(str(p.get("line") or ""), posix=not core.IS_WINDOWS)
+        except ValueError as e:
+            raise SetupError(T("geçersiz komut satırı: {0}").format(e))
+        args = [a.strip('"') for a in args]
+        if args and args[0] in ("kovmate", "kovmate.py"):
+            args = args[1:]
+        if not args:
+            raise SetupError(T("komut yok"))
+        sub = next((a for a in args if not a.startswith("-")), None)
+        if sub in TERMINAL_DENY or any(a in ("-c", "--config", "--log", "--pause") or a.startswith("--config=")
+                                       for a in args):
+            raise SetupError(T("Bu komut terminalden çalıştırılamaz: {0}").format(" ".join(args)))
+        if sub is None and not any(a in ("--version", "-h", "--help") for a in args):
+            raise SetupError(T("komut yok"))
+        if sub is not None and sub not in TERMINAL_ALLOW:
+            raise SetupError(T("bilinmeyen komut: {0} (yardım: --help)").format(sub))
+        return [step(*args, stop=True)]
+    raise SetupError(T("bilinmeyen komut: {0}").format(cmd))
+
+
+def _python_for_commands():
+    """Windows'ta pythonw'nun çıktısı yok: komutlar penceresiz python.exe ile çalıştırılır."""
+    exe = sys.executable
+    if core.IS_WINDOWS and os.path.basename(exe).lower() == "pythonw.exe":
+        alt = os.path.join(os.path.dirname(exe), "python.exe")
+        if os.path.exists(alt):
+            exe = alt
+    return exe
+
+
+class Job:
+    def __init__(self, jid, steps, cfg_path, lang, title="", on_done=None):
+        self.id, self.steps, self.cfg_path = jid, steps, cfg_path
+        self.lang, self.title, self.on_done = lang, title, on_done
+        self.out = []            # metin parçaları
+        self.size = 0
+        self.lock = threading.Lock()
+        self.done = False
+        self.cancelled = False
+        self.proc = None
+        self.results = []        # her adım: {"cmd": "...", "rc": n}
+        self.stoppable = any(st.get("stop") for st in steps)
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    def _write(self, text):
+        with self.lock:
+            self.out.append(text)
+            self.size += len(text)
+
+    def _run(self):
+        script = os.path.join(HERE, "kovmate.py")
+        env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
+        if self.lang:
+            env["KOVMATE_LANG"] = self.lang
+        if any(st["args"][:1] in (["uninstall"], ["update"]) for st in self.steps):
+            env["KOVMATE_PROGRESS"] = "1"       # 2.1-rc46: kaldırma penceresinde ilerleme çubuğu ("##progress N")
+        multi = len(self.steps) > 1
+        for st in self.steps:
+            if self.cancelled and not st.get("always"):
+                continue
+            shown = "kovmate " + " ".join(st["args"])
+            if multi:
+                self._write(("" if not self.results else "\n") + "$ " + shown + "\n")
+            kw = {}
+            if core.IS_WINDOWS:
+                kw["creationflags"] = core.WIN_NO_WINDOW
+            else:
+                kw["start_new_session"] = True      # durdurunca alt süreçler (journalctl) de kapansın
+            rc = None
+            try:
+                self.proc = subprocess.Popen(
+                    [_python_for_commands(), script, "--config", self.cfg_path] + st["args"],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                    env=env, cwd=os.path.expanduser("~"), **kw)
+                import codecs
+                dec = codecs.getincrementaldecoder("utf-8")("replace")
+                fd = self.proc.stdout.fileno()
+                while True:
+                    b = os.read(fd, 4096)
+                    if not b:
+                        break
+                    self._write(dec.decode(b))
+                self._write(dec.decode(b"", final=True))
+                rc = self.proc.wait()
+                self.proc.stdout.close()
+            except OSError as e:
+                self._write(T("Komut çalıştırılamadı: {0}").format(e) + "\n")
+                rc = -1
+            self.results.append({"cmd": shown, "rc": rc, "cancelled": self.cancelled})
+        self.proc = None
+        self.done = True
+        if self.on_done:
+            try:
+                self.on_done(self)
+            except Exception:
+                pass
+
+    def text(self):
+        with self.lock:
+            return "".join(self.out)
+
+    def cancel(self):
+        self.cancelled = True
+        p = self.proc
+        if p is None or p.poll() is not None:
+            return
+        try:
+            if core.IS_WINDOWS:
+                p.terminate()
+            else:
+                os.killpg(p.pid, signal.SIGINT)     # Ctrl+C gibi: komut temizlik yapabilsin
+                threading.Timer(2.0, self._kill_hard, args=(p,)).start()
+        except (OSError, ProcessLookupError):
+            pass
+
+    @staticmethod
+    def _kill_hard(p):
+        if p.poll() is None:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except (OSError, ProcessLookupError):
+                pass
+
+    def info(self, pos):
+        with self.lock:
+            text = "".join(self.out)
+        return {"id": self.id, "pos": len(text), "out": text[pos:], "done": self.done,
+                "results": list(self.results), "stoppable": self.stoppable,
+                "cancelled": self.cancelled}
+
+
+class Jobs:
+    KEEP = 20
+
+    def __init__(self):
+        self.jobs = {}
+        self.n = 0
+        self.lock = threading.Lock()
+
+    def start(self, steps, cfg_path, lang=None, title="", on_done=None):
+        with self.lock:
+            busy = [j for j in self.jobs.values() if not j.done]
+            if busy:
+                raise SetupError(T("Önceki komut hâlâ çalışıyor; önce bitmesini bekleyin ya da durdurun."))
+            self.n += 1
+            job = Job(str(self.n), steps, cfg_path, lang, title, on_done)
+            self.jobs[job.id] = job
+            for old in sorted(self.jobs, key=int)[:-self.KEEP]:
+                del self.jobs[old]
+            return job
+
+    def get(self, jid):
+        job = self.jobs.get(str(jid))
+        if job is None:
+            raise SetupError(T("komut bulunamadı"))
+        return job
+
+    def wait_update(self, limit=900):
+        """Sayfa kapatılsa da süren güncelleme yarıda kesilmez."""
+        for j in list(self.jobs.values()):
+            if not j.done and any(st["args"][:2] == ["update", "-y"] for st in j.steps):
+                j.thread.join(limit)
+
+    def stop_all(self):
+        for j in list(self.jobs.values()):
+            if not j.done:
+                j.cancel()
+
+
+def system_info(cfg_path):
+    """Ana sayfa ve Sistem sayfası için özet (komut çalıştırmadan, hızlı)."""
+    info = {"version": core.__version__, "os": default_os_name(), "config_path": cfg_path,
+            "shared_path": core.shared_path(cfg_path), "app_dir": os.path.dirname(HERE) if os.path.basename(HERE) == "scripts" else HERE,
+            "python": sys.version.split()[0]}
+    info["os_name"], info["os_build"] = os_detail()
+    try:
+        info["running"], info["pid"] = core.svc_running()
+    except Exception:
+        info["running"], info["pid"] = None, None
+    try:
+        info["enabled"] = core.svc_enabled()
+    except Exception:
+        info["enabled"] = None
+    info["paused"] = core.read_pause()     # 2.1-rc22: {"until": epoch | None} ya da None
+    info["log"] = core.win_log_path() if core.IS_WINDOWS else "journalctl --user -u kovmate"
+    info["logs_dir"] = core.logs_dir(os.path.dirname(os.path.abspath(cfg_path)))
+    info["log_file"] = core.IS_WINDOWS
+    try:
+        info["log_size"] = os.path.getsize(core.win_log_path()) if core.IS_WINDOWS else None
+    except OSError:
+        info["log_size"] = 0
+    info["log_days"] = core.log_days(os.path.dirname(os.path.abspath(cfg_path)))
+    d = os.path.dirname(os.path.abspath(cfg_path))
+    info["config_dir"] = d
+    info["settings_path"] = core.settings_path(d)
+    info["home_dir"] = core.home_of(d)
+    info["update"] = kovmate_update.info(d) if kovmate_update else None
+    info["activity_path"] = Activity(d).path
+    try:
+        h = kovmate_history.History(cfg_dir=d)
+        info["history_dir"] = h.dir
+        info["history_count"] = len(h.entries())
+    except Exception:
+        info["history_dir"], info["history_count"] = None, 0
+    try:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = core.config_check(cfg_path, quiet=True, history=False)
+        info["config_ok"] = rc == 0
+    except Exception:
+        info["config_ok"] = False
+    return info
+
+
+def history_list(cfg_dir=None):
+    h = kovmate_history.History(cfg_dir=cfg_dir)
+    out = []
+    for e in reversed(h.entries()):
+        out.append({"id": e["id"], "file": e.get("name") or e["kind"], "kind": e["kind"], "key": e.get("key"),
+                    "rev": e.get("rev") if e.get("stamped") else None,
+                    "writer": e.get("writer"), "date": e.get("date") or e.get("recorded"),
+                    "recorded": e.get("recorded"), "source": e.get("source"),
+                    "findings": e.get("findings", [])})
+    return {"dir": h.dir, "entries": out}
+
+
+def history_show(no, cfg_dir=None):
+    h = kovmate_history.History(cfg_dir=cfg_dir)
+    e = h.get(str(no))
+    if not e:
+        raise SetupError(T("Geçmişte {0} numaralı kayıt yok. Liste: kovmate history").format(no))
+    out = {"id": e["id"], "text": h.text(e), "name": e.get("name") or e["kind"]}
+    out.update(current_file_for(e, cfg_dir))
+    return out
+
+
+def current_file_for(e, cfg_dir):
+    """Geçmiş kaydının bugünkü karşılığı (karşılaştırma için): aynı adlı dosya; yoksa
+    config için aynı kanalın config_<Ad>.toml'u (bilgisayarın adı değişmiş olabilir)."""
+    d = cfg_dir or kovmate_history.config_dir()
+    name = os.path.basename(str(e.get("name") or ""))
+    cands = []
+    if e.get("kind") == "common":
+        cands = [core.SHARED_FILE, core.LEGACY_SHARED_FILE]
+    else:
+        if name and core.is_config_file(name):
+            cands.append(name)
+        ch = None
+        key = str(e.get("key") or "")
+        if key.startswith("config:"):
+            try:
+                ch = int(key.split(":", 1)[1])
+            except ValueError:
+                ch = None
+        cands += [n for n, c in core.list_configs(d) if ch is not None and c == ch and n not in cands]
+    for n in cands:
+        path = os.path.join(d, n)
+        if os.path.isfile(path):
+            try:
+                with open(path, encoding="utf-8-sig") as f:
+                    return {"current_name": n, "current": f.read().replace("\r\n", "\n")}
+            except OSError:
+                continue
+    return {"current_name": None, "current": None}
+
+
+# 2.1-rc28 (kullanıcı: "Kurulum->Klasorler menusundeki dosyalar oldugu frame de edit edilebilmeli. ayni configte
+# oldugu gibi. klasorler ise isletim sisteminin dosya gezgininde acilabilmeli"): Sistem → Dosya konumları.
+# Yalnız bilinen yerler (anahtarla); istemci yol göndermez.
+def known_paths(cfg_path):
+    i = system_info_paths(cfg_path)
+    return {"app": i["app_dir"], "home": i["home_dir"], "config": i["config_path"], "shared": i["shared_path"],
+            "settings": i["settings_path"], "log": i["log_path"], "activity": i["activity_path"],
+            "history": i["history_dir"], "logs": i["logs_dir"],
+            "configdir": os.path.dirname(os.path.abspath(i["config_path"])), "settingsdir": os.path.dirname(i["settings_path"])}
+
+
+def list_logs(cfg_path):
+    """2.1-rc29: logs/ klasöründeki dosyalar (ad, boyut, değişme zamanı), yeniden eskiye."""
+    d = known_paths(cfg_path)["logs"]
+    out = []
+    if d and os.path.isdir(d):
+        for n in os.listdir(d):
+            fp = os.path.join(d, n)
+            if os.path.isfile(fp):
+                st = os.stat(fp)
+                out.append({"name": n, "size": st.st_size, "mtime": st.st_mtime})
+    out.sort(key=lambda x: -x["mtime"])
+    return {"dir": d, "files": out}
+
+
+def delete_logs(cfg_path, names=None):
+    """2.1-rc32 (kullanıcı: "Gunlukler logs klasorunun sag tarafında da cop kutusu olsun ve tum logları silsin"): logs/
+    klasöründeki dosyaları siler; names None ise hepsini. Kullanımdaki dosya (Windows'ta servis günlüğü) silinemezse
+    "failed" listesinde döner."""
+    d = known_paths(cfg_path)["logs"]
+    if not d or not os.path.isdir(d):
+        return {"deleted": [], "failed": []}
+    if names is None:
+        names = [n for n in os.listdir(d) if os.path.isfile(os.path.join(d, n))]
+    deleted, failed = [], []
+    for n in names:
+        n = str(n)
+        if not n or n != os.path.basename(n) or n in (".", ".."):
+            raise SetupError(T("geçersiz dosya: {0}").format(n))
+        fp = os.path.join(d, n)
+        if not os.path.isfile(fp):
+            continue
+        try:
+            os.remove(fp)
+            deleted.append(n)
+        except OSError:
+            try:                         # kullanımdaki günlük: silinemiyorsa boşalt
+                open(fp, "w").close()
+                deleted.append(n)
+            except OSError:
+                failed.append(n)
+    return {"deleted": deleted, "failed": failed}
+
+
+def system_info_paths(cfg_path):
+    d = os.path.dirname(os.path.abspath(cfg_path))
+    try:
+        hdir = kovmate_history.History(cfg_dir=d).dir
+    except Exception:
+        hdir = None
+    return {"app_dir": os.path.dirname(HERE) if os.path.basename(HERE) == "scripts" else HERE,
+            "home_dir": core.home_of(d), "config_path": cfg_path, "shared_path": core.shared_path(cfg_path),
+            "settings_path": core.settings_path(d), "log_path": core.win_log_path() if core.IS_WINDOWS else None,
+            "activity_path": Activity(d).path, "history_dir": hdir, "logs_dir": core.logs_dir(d)}
+
+
+def open_in_file_manager(path):
+    """Klasörü (dosyaysa bulunduğu klasörü, Windows'ta dosya seçili) işletim sisteminin dosya gezgininde açar."""
+    if not path or not os.path.exists(path):
+        raise SetupError(T("bulunamadı: {0}").format(path or "–"))
+    if os.environ.get("KOVMATE_NO_OPEN"):           # testler
+        return path
+    folder = path if os.path.isdir(path) else os.path.dirname(path)
+    try:
+        _open_fm(path, folder)
+    except OSError as e:                             # ör. xdg-open kurulu değil
+        raise SetupError(T("dosya gezgini açılamadı: {0}").format(e))
+    return folder
+
+
+def _open_fm(path, folder):
+    if core.IS_WINDOWS:
+        if os.path.isfile(path):
+            subprocess.Popen(["explorer", "/select,", path])
+        else:
+            os.startfile(folder)                     # noqa: S606 (yerel, bilinen yol)
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", "-R", path] if os.path.isfile(path) else ["open", folder])
+    else:
+        subprocess.Popen(["xdg-open", folder], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def open_key_path(cfg_path, key):
+    """2.1-rc33 (kullanıcı: "dosya ismi olan her yerde o isme tıklandığında dosya gezgini ile dosyanın olduğu yer
+    açılsın"): dosya gezgininde açılacak yol. İstemci yol göndermez, yalnız anahtar: bilinen yerler (`known_paths`),
+    `logs/<ad>`, `cfg/<ad>` (config klasöründeki common_config.toml / config_*.toml / settings.json; dosya henüz yoksa
+    klasör), `hist/<no>` (Profil geçmişindeki kaydın kopyası)."""
+    kp = known_paths(cfg_path)
+    one = lambda n: bool(n) and n == os.path.basename(n) and n not in (".", "..")
+    if key.startswith("logs/"):
+        n = key[5:]
+        if not one(n) or not kp["logs"]:
+            raise SetupError(T("geçersiz dosya: {0}").format(key))
+        return os.path.join(kp["logs"], n)
+    if key.startswith("cfg/"):
+        n = key[4:]
+        if not one(n) or not (n == core.SHARED_FILE or core.is_config_file(n) or n == os.path.basename(kp["settings"] or "")):
+            raise SetupError(T("geçersiz dosya: {0}").format(key))
+        d = kp["settingsdir"] if n == os.path.basename(kp["settings"] or "") else kp["configdir"]
+        fp = os.path.join(d, n)
+        return fp if os.path.exists(fp) else d
+    if key.startswith("hist/"):
+        h = kovmate_history.History(cfg_dir=os.path.dirname(os.path.abspath(cfg_path)))
+        try:
+            e = h.get(key[5:])
+        except ValueError:
+            e = None
+        if not e or not one(str(e.get("file") or "")):
+            raise SetupError(T("geçersiz dosya: {0}").format(key))
+        fp = os.path.join(h.dir, e["file"])
+        return fp if os.path.exists(fp) else h.dir
+    if key not in kp:
+        raise SetupError(T("geçersiz dosya: {0}").format(key))
+    return kp[key]
+
+
+def view_known_file(cfg_path, key, limit=200_000):
+    kp = known_paths(cfg_path)
+    if key.startswith("logs/"):          # logs klasöründeki bir dosya (yalnız ad; alt klasör ya da .. yok)
+        n = key[5:]
+        if not n or n != os.path.basename(n) or n in (".", "..") or not kp["logs"]:
+            raise SetupError(T("geçersiz dosya: {0}").format(key))
+        p = os.path.join(kp["logs"], n)
+    else:
+        p = kp.get(key)
+    if not (key in ("settings", "log", "activity") or key.startswith("logs/")) or not p:
+        raise SetupError(T("geçersiz dosya: {0}").format(key))
+    if not os.path.exists(p):
+        return {"exists": False, "text": "", "path": p, "cut": False}
+    with open(p, "rb") as f:
+        f.seek(0, 2)
+        size = f.tell()
+        f.seek(max(0, size - limit))
+        data = f.read().decode("utf-8", "replace")
+    return {"exists": True, "text": data, "path": p, "cut": size > limit}
+
+
+def write_settings_file(cfg_path, text):
+    """settings.json'u elle düzenleme: geçerli JSON nesnesi olmalı; eski hâli .bak olarak kalır."""
+    p = known_paths(cfg_path)["settings"]
+    try:
+        data = json.loads(text)
+    except ValueError as e:
+        return {"ok": False, "check": T("HATA: geçersiz JSON: {0}").format(e)}
+    if not isinstance(data, dict):
+        return {"ok": False, "check": T("HATA: settings.json bir JSON nesnesi olmalı")}
+    if os.path.exists(p):
+        with open(p, "rb") as f:
+            old = f.read()
+        with open(p + ".bak", "wb") as f:
+            f.write(old)
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text if text.endswith("\n") else text + "\n")
+    os.replace(tmp, p)
+    return {"ok": True, "path": p}
+
+
+def write_file(cfg_path, name, text):
+    """Profil → elle düzenleme: dosyayı denetleyip olduğu gibi (açıklamalarıyla) yazar;
+    damgası yenilenir (rev+1, bu bilgisayar). Dönüş: {"ok", "check", "path"}."""
+    d = os.path.dirname(os.path.abspath(cfg_path))
+    name = os.path.basename(str(name or ""))
+    if name != core.SHARED_FILE and not core.is_config_file(name):
+        raise SetupError(T("geçersiz dosya adı: {0}").format(name))
+    path = os.path.join(d, name)
+    text = text.replace("\r\n", "\n")
+    try:
+        kind = "common" if name == core.SHARED_FILE else "config"
+        data = parse_config_text(text)
+        if kind == "config" and not isinstance((data.get("general") or {}).get("this_channel"), int):
+            raise SetupError(T("config'te [general] this_channel yok; hangi bilgisayara ait bilinmiyor"))
+    except SetupError as e:
+        return {"ok": False, "check": T('HATA: {0}').format(e)}
+    if kind == "common":
+        own = core.resolve_active_config(d)
+        ok, out = check_text(_read(own), text) if own and os.path.exists(own) else (True, "")
+    else:
+        sp = os.path.join(d, core.SHARED_FILE)
+        ok, out = check_text(text, _read(sp) if os.path.exists(sp) else None)
+    if not ok:
+        return {"ok": False, "check": out}
+    old = _read(path) if os.path.exists(path) else None
+    st = (kovmate_history.parse_stamp(old) if old else None) or kovmate_history.parse_stamp(text) or {}
+    this_ch = kovmate_history.text_channel(_read(cfg_path)) if os.path.exists(cfg_path) else None
+    new = kovmate_history.stamp(text, kind, st.get("rev", 0) + 1, this_ch, st.get("base") if kind == "config" else None)
+    hist = kovmate_history.History(cfg_dir=d)
+    if old is not None:
+        try:
+            hist.record(kind, old, T("elle düzenlemeden önce"), name=name)
+        except OSError:
+            pass
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        f.write(new)
+    os.replace(tmp, path)
+    try:
+        hist.record(kind, new, T("ayar uygulaması (elle düzenleme)"), name=name)
+    except OSError:
+        pass
+    return {"ok": True, "check": out, "path": path}
+
+
+class Activity:
+    """Ayar uygulamasından yapılan işlemlerin kaydı (config klasöründe activity_log.jsonl).
+    Her satır: {"time", "action", "detail", "ok", "output"}. Son KEEP kayıt tutulur."""
+    KEEP = 1000
+    OUT_MAX = 20000
+
+    def __init__(self, cfg_dir):
+        self.cfg_dir = cfg_dir
+        # 2.1-rc8: tüm günlüklerle birlikte logs/ klasöründe (eski yerdeki kayıt taşınır)
+        self.path = os.path.join(core.logs_dir(cfg_dir), core.ACTIVITY_LOG)
+        if os.path.exists(os.path.join(cfg_dir, core.ACTIVITY_LOG)):
+            try:
+                core.migrate_logs(cfg_dir)
+            except Exception:
+                pass
+
+    def add(self, action, detail="", ok=True, output=None):
+        # 2.1-rc24 (kullanıcı: "Gunluk kaydi ile ilgili ayarlardan islem kaydida etkilensin"): Sistem → Günlük
+        # kaydı işlem kaydına da uygulanır: "Günlük tutma" yazmaz, "Son N gün" eskileri siler.
+        days = core.log_days(self.cfg_dir)
+        if days == 0:
+            return
+        e = {"time": kovmate_history.now_text(), "host": core.machine_name(), "action": action,
+             "detail": detail, "ok": bool(ok)}
+        if output:
+            out = str(output)
+            e["output"] = out if len(out) <= self.OUT_MAX else "…" + out[-self.OUT_MAX:]
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        with open(self.path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(e, ensure_ascii=False) + "\n")
+        if days > 0:
+            self.prune(days)
+        try:
+            if os.path.getsize(self.path) > 4_000_000 or self._count() > self.KEEP * 1.2:
+                lines = open(self.path, encoding="utf-8").read().splitlines()[-self.KEEP:]
+                with open(self.path, "w", encoding="utf-8") as f:
+                    f.write("\n".join(lines) + "\n")
+        except OSError:
+            pass
+
+    def prune(self, days):
+        """days günden eski kayıtları siler (zamanı okunamayan satır kalır)."""
+        cut = datetime.datetime.now().astimezone() - datetime.timedelta(days=days)
+        try:
+            with open(self.path, encoding="utf-8") as f:
+                lines = f.read().splitlines()
+        except OSError:
+            return
+        keep = []
+        for l in lines:
+            try:
+                t = datetime.datetime.fromisoformat(json.loads(l)["time"])
+                if t.tzinfo is None:
+                    t = t.astimezone()
+                if t < cut:
+                    continue
+            except (ValueError, KeyError, TypeError):
+                pass
+            keep.append(l)
+        if len(keep) != len(lines):
+            with open(self.path, "w", encoding="utf-8") as f:
+                f.write("\n".join(keep) + ("\n" if keep else ""))
+
+    def _count(self):
+        with open(self.path, encoding="utf-8") as f:
+            return sum(1 for _ in f)
+
+    def entries(self, limit=500):
+        try:
+            with open(self.path, encoding="utf-8") as f:
+                lines = f.read().splitlines()
+        except OSError:
+            return []
+        out = []
+        for l in reversed(lines):
+            try:
+                out.append(json.loads(l))
+            except ValueError:
+                continue
+            if len(out) >= limit:
+                break
+        return out
+
+    def clear(self):
+        try:
+            os.remove(self.path)
+        except OSError:
+            pass
+
+
+class SetupServer:
+    IDLE_EXIT = 90          # sayfa kapanınca (yaşam sinyali gelmeyince) çık
+
+    def __init__(self, cfg_path, port=0):
+        self.cfg_path = cfg_path
+        self.token = secrets.token_urlsafe(18)
+        self.last_seen = time.monotonic()
+        self.seen_page = False
+        self.stop = threading.Event()
+        self.jobs = Jobs()
+        owner = self
+
+        class Handler(BaseHTTPRequestHandler):
+            server_version = "kovmate-setup"
+
+            def log_message(self, fmt, *a):
+                pass
+
+            def _host_ok(self):
+                host = (self.headers.get("Host") or "").split(":")[0]
+                return host in ("127.0.0.1", "localhost")
+
+            def _send(self, code, body, ctype="application/json; charset=utf-8"):
+                data = body if isinstance(body, bytes) else body.encode("utf-8")
+                self.send_response(code)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.end_headers()
+                self.wfile.write(data)
+
+            def _json(self, code, obj):
+                self._send(code, json.dumps(obj, ensure_ascii=False))
+
+            def do_GET(self):
+                if not self._host_ok():
+                    return self._send(403, "yasak", "text/plain; charset=utf-8")
+                u = urlparse(self.path)
+                if u.path in ("/", "/index.html"):
+                    if parse_qs(u.query).get("t", [""])[0] != owner.token:
+                        return self._send(403, T("Bu adres süresi geçmiş bir oturuma ait. "
+                                          "kovmate setup komutunu yeniden çalıştırın."),
+                                          "text/plain; charset=utf-8")
+                    with open(UI_FILE, "rb") as f:
+                        html = f.read().replace(b"__MX_TOKEN__", owner.token.encode())
+                    cat = kovmate_i18n.catalog() if kovmate_i18n else {}
+                    lang = kovmate_i18n.language() if kovmate_i18n else "tr"
+                    i18n = json.dumps({"lang": lang, "en": cat}, ensure_ascii=False)
+                    i18n = i18n.replace("</", "<\\/")      # </script> kaçışı
+                    html = html.replace(b"/*__MX_I18N__*/null", i18n.encode("utf-8"))
+                    owner.seen_page = True
+                    owner.last_seen = time.monotonic()
+                    return self._send(200, html, "text/html; charset=utf-8")
+                if u.path == "/api/drag":
+                    # 2.1-rc45 (kullanıcı: "Dosya isimlerinin oldugu dosyalarda surukle-bırak ozellği ile de dışarıya
+                    # kopyalabilelim"): sürüklenen dosya adı (Chrome/Edge DownloadURL) bu adresten indirilir. Yalnız
+                    # open_key_path'in bildiği dosyalar; adresteki t= oturum anahtarı.
+                    q = parse_qs(u.query)
+                    if q.get("t", [""])[0] != owner.token:
+                        return self._send(403, "yetkisiz", "text/plain; charset=utf-8")
+                    try:
+                        fp = open_key_path(owner.cfg_path, q.get("key", [""])[0])
+                    except SetupError as e:
+                        return self._send(404, str(e), "text/plain; charset=utf-8")
+                    if not os.path.isfile(fp):
+                        return self._send(404, T("yok"), "text/plain; charset=utf-8")
+                    with open(fp, "rb") as f:
+                        data = f.read()
+                    owner.last_seen = time.monotonic()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/octet-stream")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote(os.path.basename(fp)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return None
+                return self._send(404, T("yok"), "text/plain; charset=utf-8")
+
+            def do_POST(self):
+                if not self._host_ok() or self.headers.get("X-Kovmate-Token") != owner.token:
+                    return self._send(403, '{"error": "yetkisiz"}')
+                owner.last_seen = time.monotonic()
+                n = int(self.headers.get("Content-Length") or 0)
+                try:
+                    req = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+                except ValueError:
+                    return self._json(400, {"error": T("geçersiz istek")})
+                try:
+                    return self._json(200, owner.handle(urlparse(self.path).path, req))
+                except SetupError as e:
+                    return self._json(200, {"error": str(e)})
+                except Exception as e:  # beklenmeyen: sayfada gösterilsin
+                    return self._json(500, {"error": f"{type(e).__name__}: {e}"})
+
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        self.httpd.daemon_threads = True
+        self.port = self.httpd.server_address[1]
+
+    @property
+    def url(self):
+        return f"http://127.0.0.1:{self.port}/?t={self.token}"
+
+    @staticmethod
+    def _set_lang(model):
+        if kovmate_i18n and isinstance(model, dict):
+            core.i18n_set_language((model.get("shared_general") or {}).get("language", "tr"))
+
+    @property
+    def cfg_dir(self):
+        return os.path.dirname(os.path.abspath(self.cfg_path))
+
+    def log(self, action, detail="", ok=True, output=None):
+        try:
+            Activity(self.cfg_dir).add(action, detail, ok, output)
+        except OSError:
+            pass
+
+    def _job_done(self, job):
+        if any(st["args"][:1] == ["uninstall"] and "--purge" in st["args"] for st in job.steps):
+            return      # config klasörü (Windows'ta program klasörü) siliniyor: kayıt dosyası yeniden oluşmasın
+        res = job.results
+        ok = bool(res) and all(r["rc"] == 0 for r in res) and not job.cancelled
+        detail = job.title + "  (" + "; ".join(f"{r['cmd']} → {r['rc']}" for r in res) + ")"
+        if job.cancelled:
+            detail += " " + T("[durduruldu]")
+        self.log("command", detail, ok, job.text())
+
+    def handle(self, path, req):
+        self._set_lang(req.get("model"))
+        if path == "/api/state":
+            st = load_state(self.cfg_path)
+            self.cfg_path = st["config_path"]
+            self._set_lang(st.get("model"))
+            return st
+        if path == "/api/heartbeat":
+            return {"ok": True}
+        if path == "/api/quit":
+            self.stop.set()
+            return {"ok": True}
+        if path == "/api/update_check":
+            if kovmate_update is None:
+                raise SetupError(T("HATA: kovmate_update.py bulunamadı (programla aynı klasörde olmalı)"))
+            try:
+                kovmate_update.check(self.cfg_dir)
+            except kovmate_update.UpdateError:
+                pass                          # ileti info()["error"] içinde
+            return kovmate_update.info(self.cfg_dir)
+        if path == "/api/relaunch":
+            # güncellemeden sonra: yeni sürümün uygulaması açılır, bu (eski) sunucu kapanır
+            script = os.path.join(core.scripts_dir(), "kovmate.py")
+            if not os.path.exists(script):
+                raise SetupError(T("kovmate bu bilgisayarda kurulu değil; önce kurulum paketini çalıştırın."))
+            kw = {"creationflags": 0x00000200 | core.WIN_NO_WINDOW} if core.IS_WINDOWS else {"start_new_session": True}
+            subprocess.Popen([core.win_python_paths()[1] if core.IS_WINDOWS else sys.executable, script,
+                              "--config", self.cfg_dir, "setup"], cwd=os.path.expanduser("~"), close_fds=True,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)
+            self.stop.set()
+            return {"ok": True}
+        if path == "/api/preview":
+            res = fill_failed_from_disk(preview(req["model"], req.get("channel")), self.cfg_dir)
+            ch = req.get("channel")
+            r = res["computers"].get(str(ch)) if ch is not None else None
+            if r is not None and not r.get("skipped"):
+                try:
+                    cfg = core.load_config(self.cfg_path) if os.path.exists(self.cfg_path) \
+                        else dict(core.DEFAULTS)
+                    lw = live_warnings(req["model"], ch, live_desktop(cfg))
+                except Exception:
+                    lw = {"warnings": [], "notes": []}
+                seen = {w.get("zone") for w in r.get("warnings", [])}
+                r["warnings"] = r.get("warnings", []) + [w for w in lw["warnings"]
+                                                         if w.get("zone") not in seen]
+                r["notes"] = lw["notes"]
+            return res
+        if path == "/api/detect":
+            cfg = core.load_config(self.cfg_path) if os.path.exists(self.cfg_path) \
+                else dict(core.DEFAULTS)
+            self.log("detect", T("monitörler algılandı"))
+            return detect(cfg)
+        if path == "/api/inspect":
+            return inspect_file(req["text"])
+        if path == "/api/import":
+            ch = req.get("channel")
+            fname = req.get("filename") or ""
+            model, ch, notes, kind = import_config(req["model"], req["text"],
+                                                   os_name=req.get("os") or None,
+                                                   name=req.get("name") or name_from_file(fname),
+                                                   channel=int(ch) if ch is not None else None)
+            self.log("import", T("{0} içe aktarıldı ({1})").format(fname or "?", kind if ch is None else T("kanal {0}").format(ch)))
+            return {"model": model, "channel": ch, "notes": notes, "kind": kind}
+        if path == "/api/info":
+            return system_info(self.cfg_path)
+        if path == "/api/history":
+            return history_list(self.cfg_dir)
+        if path == "/api/history_show":
+            return history_show(req.get("id"), self.cfg_dir)
+        if path == "/api/history_delete":
+            ok = kovmate_history.History(cfg_dir=self.cfg_dir).delete(int(req.get("id")))
+            self.log("history", T("geçmiş kaydı silindi: {0}").format(req.get("id")), ok)
+            return {"ok": ok}
+        if path == "/api/history_clear":
+            kovmate_history.History(cfg_dir=self.cfg_dir).clear()
+            self.log("history", T("config geçmişinin tamamı silindi"))
+            return {"ok": True}
+        if path == "/api/run":
+            lang = ((req.get("model") or {}).get("shared_general") or {}).get("language")
+            steps = build_command(req.get("cmd"), req.get("params") or {})
+            return self.jobs.start(steps, self.cfg_dir, lang, title=req.get("title") or req.get("cmd"),
+                                   on_done=self._job_done).info(0)
+        if path == "/api/job":
+            return self.jobs.get(req.get("id")).info(int(req.get("pos") or 0))
+        if path == "/api/job_stop":
+            self.jobs.get(req.get("id")).cancel()
+            return {"ok": True}
+        if path == "/api/export":
+            r = export_files(req["model"], int(req["channel"]), int(req["this_channel"]), self.cfg_dir)
+            self.log("export", T("indirildi: {0}").format(req.get("which") or ""))
+            return r
+        if path == "/api/config_zip":
+            r = config_zip(req["model"], int(req["this_channel"]), self.cfg_dir)
+            self.log("export", T("indirildi: {0}").format(r["name"] + " (" + ", ".join(r["files"]) + ")"))
+            return r
+        if path == "/api/import_zip":
+            r = import_zip(req["model"], req.get("data"))
+            good = [i["file"] for i in r["items"] if "error" not in i]
+            self.log("import", T("{0} içe aktarıldı ({1})").format(req.get("filename") or "?", ", ".join(good) or "-"),
+                     len(good) == len(r["items"]))
+            return r
+        if path == "/api/save":
+            ch = req.get("channel")
+            if ch is None:
+                raise SetupError(T("bu bilgisayarın kanalı seçilmemiş"))
+            res = save_this(self.cfg_path, req["model"], int(ch), bool(req.get("restart")))
+            if res.get("ok"):
+                self.cfg_path = res["path"]
+                names = [os.path.basename(p) for p in res["written"]] + \
+                    [T("silindi: {0}").format(os.path.basename(p)) for p in res.get("removed", [])]
+                self.log("save", ", ".join(names) or T("değişiklik yoktu"),
+                         not res.get("restart") or res["restart"]["ok"],
+                         (res.get("restart") or {}).get("output"))
+            else:
+                self.log("save", T("denetimden geçmedi: {0}").format(res.get("file", "")), False, res.get("check"))
+            return res
+        if path == "/api/activation":
+            if not os.path.exists(self.cfg_path):
+                raise SetupError(T("bu bilgisayarın config'i yok"))
+            force = req.get("action") == "force"
+            a = core.activate(self.cfg_path, force=force)
+            self.log("activate", "{0}: {1}".format(a["config"], a["state"]), a["state"] != "blocked",
+                     "\n".join(a["problems"] + a["warnings"]) or None)
+            return a
+        if path == "/api/hardware":
+            cfg = core.load_config(self.cfg_path) if os.path.exists(self.cfg_path) \
+                else dict(core.DEFAULTS)
+            hw = core.hardware_summary(cfg, monitors=req.get("monitors", True) is not False)
+            # bu bilgisayarda bir kez görülen klavye/fare/monitör hatırlanır: cihaz o an diğer
+            # bilgisayardayken ayarlar kapalı görünmesin (2.1-rc8)
+            seen = dict(core.local_settings(self.cfg_dir).get("hw_seen") or {})
+            new = dict(seen)
+            for role in ("keyboard", "mouse"):
+                if hw.get(role):
+                    new[role] = hw[role]
+            # 2.1-rc30: farenin kanal düğmeleri ayrı mı (Fare sekmesi buna göre)
+            if isinstance(hw.get("mouse_buttons"), dict):
+                new["mouse_channels"] = bool(hw["mouse_buttons"].get("channels"))
+                new["mouse_host_switch"] = bool(hw["mouse_buttons"].get("host_switch"))
+                if isinstance(hw["mouse_buttons"].get("buttons"), list):
+                    new["mouse_buttons"] = [int(c) for c in hw["mouse_buttons"]["buttons"]][:16]
+            if hw["ready"]["monitors"]:
+                new["monitors"] = max(int(seen.get("monitors") or 0), hw["ready"]["monitors"])
+            if new != seen and os.path.exists(core.settings_path(self.cfg_dir)):
+                try:
+                    core.set_local_settings(self.cfg_dir, hw_seen=new)
+                except OSError:
+                    pass
+            hw["seen"] = new
+            # testler (KOVMATE_NO_ACTIVATION) donanımsız ortamda çalışır: ayarlar kapatılmaz
+            hw["gate"] = not os.environ.get("KOVMATE_NO_ACTIVATION")
+            return hw
+        if path == "/api/diagnostics_zip":
+            import base64
+            try:
+                core.write_diagnose(self.cfg_path)
+            except Exception as e:
+                logging.getLogger("kovmate").warning("tanı raporu yazılamadı: %s", e)
+            name, data = core.diagnostics_zip(self.cfg_dir)
+            self.log("diagnose", T("tanı paketi indirildi: {0}").format(name))
+            return {"name": name, "data": base64.b64encode(data).decode("ascii")}
+        if path == "/api/diagnostics_md":
+            mpath, name, text = core.write_diagnostics_markdown(self.cfg_path)
+            self.log("diagnose", T("tek dosyalık tanı (Markdown) hazırlandı: {0}").format(name))
+            return {"name": name, "path": mpath, "text": text}
+        if path == "/api/bundle_export":
+            r = bundle_export(self.cfg_dir)
+            self.log("export", T("tüm ayarlar dışa aktarıldı: {0}").format(r["name"]))
+            return r
+        if path == "/api/bundle_inspect":
+            text = bundle_from_zip(req["zip"]) if req.get("zip") else req.get("text") or ""
+            return dict(bundle_inspect(text), text=text)
+        if path == "/api/bundle_apply":
+            r = bundle_apply(self.cfg_dir, req.get("text") or "", req.get("file"), bool(req.get("force")))
+            self.cfg_path = r["path"]
+            self.log("import", T("ayar dosyası içe aktarıldı: {0} ({1})").format(
+                req.get("file"), r["activation"]["state"]), r["activation"]["state"] != "blocked")
+            return r
+        if path == "/api/read_file":
+            name = os.path.basename(str(req.get("name") or ""))
+            if name != core.SHARED_FILE and not core.is_config_file(name):
+                raise SetupError(T("geçersiz dosya adı: {0}").format(name))
+            fp = os.path.join(self.cfg_dir, name)
+            return {"exists": os.path.exists(fp), "text": _read(fp) if os.path.exists(fp) else ""}
+        if path == "/api/list_logs":
+            return list_logs(self.cfg_path)
+        if path == "/api/delete_logs":
+            res = delete_logs(self.cfg_path, None if req.get("all") else list(req.get("names") or []))
+            self.log("delete", T("günlükler silindi: {0}").format(", ".join(res["deleted"]) or "–"), not res["failed"],
+                     ", ".join(res["failed"]) or None)
+            return res
+        if path == "/api/open_folder":
+            return {"ok": True, "path": open_in_file_manager(open_key_path(self.cfg_path, str(req.get("key") or "")))}
+        if path == "/api/view_file":
+            return view_known_file(self.cfg_path, str(req.get("key") or ""))
+        if path == "/api/write_settings":
+            res = write_settings_file(self.cfg_path, req.get("text") or "")
+            self.log("edit", T("elle düzenlendi: {0}").format("settings.json"), res["ok"], None if res["ok"] else res.get("check"))
+            return res
+        if path == "/api/write_file":
+            res = write_file(self.cfg_path, req.get("name"), req.get("text") or "")
+            self.log("edit", T("elle düzenlendi: {0}").format(req.get("name")), res["ok"],
+                     None if res["ok"] else res.get("check"))
+            return res
+        if path == "/api/prefs":
+            prefs = {k: v for k, v in (req.get("prefs") or {}).items() if k in ("theme", "color_theme", "log_days", "ui_sizes", "ui_level", "keys_layout",
+                                                                               "update_source", "update_mode")}
+            if "ui_sizes" in prefs:
+                prefs["ui_sizes"] = clean_ui_sizes(prefs["ui_sizes"])
+            if prefs.get("theme") not in (None, "light", "dark", "system"):
+                raise SetupError(T("geçersiz değer: {0}").format(prefs["theme"]))
+            # 2.1-rc38: renk teması = palet, sonunda -tone varsa sol menü başlıkları temanın tonunda (mono yalnız gri)
+            if "color_theme" in prefs and not (prefs["color_theme"] is None or re.fullmatch(
+                    r"(?:lacivert|grafit|okyanus|orman)(?:-tone)?|mono", str(prefs["color_theme"]))):
+                raise SetupError(T("geçersiz değer: {0}").format(prefs["color_theme"]))
+            if prefs.get("ui_level") not in (None, "simple", "detailed", "developer"):
+                raise SetupError(T("geçersiz değer: {0}").format(prefs["ui_level"]))
+            if prefs.get("update_mode") not in (None, "manual", "auto"):
+                raise SetupError(T("geçersiz değer: {0}").format(prefs["update_mode"]))
+            if "update_source" in prefs and kovmate_update:
+                try:
+                    prefs["update_source"] = kovmate_update.clean_source(prefs["update_source"]) or None
+                except kovmate_update.UpdateError as e:
+                    raise SetupError(str(e))
+            if prefs.get("keys_layout") not in (None, "frames", "table"):
+                raise SetupError(T("geçersiz değer: {0}").format(prefs["keys_layout"]))
+            if "log_days" in prefs:
+                try:
+                    prefs["log_days"] = int(prefs["log_days"])
+                except (TypeError, ValueError):
+                    prefs["log_days"] = -2
+                if not -1 <= prefs["log_days"] <= 3650:
+                    raise SetupError(T("geçersiz değer: {0}").format(req["prefs"]["log_days"]))
+            core.set_local_settings(self.cfg_dir, **prefs)
+            if prefs.get("update_mode") == "auto" and kovmate_update:
+                kovmate_update.forget_check()
+            if "ui_sizes" in prefs and prefs["ui_sizes"] is not None:
+                pass  # boyut sürüklemeleri işlem kaydını doldurmasın; yalnız sıfırlama yazılır
+            elif prefs:
+                self.log("prefs", ", ".join(
+                    (f"{k} = {v}" if k != "ui_sizes" else T("pencere ve panel boyutları varsayılana döndü"))
+                    for k, v in prefs.items()))
+            return {"prefs": core.local_settings(self.cfg_dir)}
+        if path == "/api/activity":
+            return {"entries": Activity(self.cfg_dir).entries(), "path": Activity(self.cfg_dir).path}
+        if path == "/api/activity_clear":
+            Activity(self.cfg_dir).clear()
+            return {"ok": True}
+        raise SetupError(T('bilinmeyen istek: {0}').format(path))
+
+    def serve(self, open_browser=True, out=print, page=None):
+        th = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        th.start()
+        self.log("open", T("uygulama açıldı (v{0})").format(core.__version__))
+        out(T("kovmate ayarları açıldı:"))
+        url = self.url + ("#uninstall" if page == "uninstall" else "")
+        out(f"  {url}")
+        out(T("Tarayıcı açılmazsa bu adresi kopyalayıp açın. Kapatmak için sayfadaki 'Kapat'"))
+        out(T("düğmesini kullanın ya da bu pencereyi kapatın (Ctrl+C)."))
+        if open_browser:
+            try:
+                webbrowser.open(url)
+            except Exception:
+                pass
+        try:
+            while not self.stop.wait(1.0):
+                idle = time.monotonic() - self.last_seen
+                if self.seen_page and idle > self.IDLE_EXIT:
+                    out(T("Sayfa kapatıldı; ayar uygulaması sonlandı."))
+                    break
+        except KeyboardInterrupt:
+            pass
+        finally:
+            self.jobs.wait_update()
+            self.jobs.stop_all()
+            self.httpd.shutdown()
+            self.httpd.server_close()
+        return 0
+
+
+def run(cfg_path, open_browser=True, port=0, page=None):
+    """page = "uninstall": yalnız kaldırma penceresi (2.1-rc39, Başlat menüsündeki "Uninstall kovmate")."""
+    if not os.path.exists(UI_FILE):
+        print(T('HATA: arayüz dosyası yok: {0}').format(UI_FILE))
+        return 1
+    return SetupServer(cfg_path, port).serve(open_browser, page=page)
+
+
+if __name__ == "__main__":
+    sys.exit(run(core.default_config_path()))

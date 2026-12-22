@@ -1,0 +1,77 @@
+# kovmate — Ubuntu (kanal 2): BU BİLGİSAYARA ÖZEL ayarlar.
+# Ortak ayarlar (bilgisayarlar, monitörler, Easy-Switch, kısayollar) yandaki common_config.toml'da.
+# Ayar uygulamasıyla üretildi (kovmate setup); elle de
+# düzenlenebilir. Değişiklikten sonra:  kovmate check  ve  kovmate restart
+
+[general]
+this_channel = 2                          # bu bilgisayarın kanal numarası (klavyedeki 1/2/3)
+backend = "auto"                          # imleç kaynağı: auto | gnome | x11 | hyprland | windows
+poll_ms = 30                              # imleç sorgulama aralığı (ms)
+dwell_ms = 250                            # imleç bölgede bu kadar ms kalırsa geçiş (kazara geçişi önler)
+cooldown_ms = 1500                        # iki geçiş arası en az süre (ms)
+switch_when_locked = true                 # ekran kilitliyken bölge ve kısayollarla geçiş yapılsın mı
+follow_keyboard_target = 1                # klavye takibinde farenin önce gideceği kanal
+
+[devices]
+receiver = "auto"                         # auto | "bolt" | "unifying" | "/dev/hidraw3"
+keyboard = "auto"                         # auto | slot numarası (1..6) | ad parçası, ör. "MX Keys"
+mouse = "auto"                            # auto | slot numarası | ad parçası, ör. "MX Master"
+devices = ["keyboard", "mouse"]           # bölgelerde varsayılan olarak geçirilecek cihazlar
+
+# ---------------------------------------------------------------------------
+# EKRANLAR: bu bilgisayarın masaüstü düzeni (ayar uygulaması kullanır; servis
+# imleç konumunu işletim sisteminden okur).
+# ---------------------------------------------------------------------------
+
+[[screen]]
+monitor = "sol"
+x = 0
+y = 0
+w = 1920
+h = 1080
+primary = true
+
+[[screen]]
+monitor = "sag"
+x = 1920
+y = 0
+w = 1920
+h = 1080
+
+# ---------------------------------------------------------------------------
+# BÖLGELER: imleç bu alanda dwell_ms kadar kalınca geçiş olur.
+#   target_channel = bu bilgisayarın kendi kanalı ise klavye/fare geçmez, yalnız
+#   displays/layout uygulanır (monitörü bu bilgisayara almak için).
+# ---------------------------------------------------------------------------
+
+[[zone]]                                  # -> Windows (kanal 1)
+name = "Sağ üst köşe"
+type = "rect"
+x = 1915
+y = 0
+w = 6
+h = 6
+target_channel = 1
+displays = ["sag"]
+dwell_ms = 400
+
+[[zone]]                                  # -> Windows (kanal 1)
+name = "Üst kenar orta"
+type = "edge"
+edge = "top"
+span = [0.48, 0.53]
+monitor = "leftmost"
+target_channel = 1
+displays = ["sag"]
+dwell_ms = 400
+
+[[zone]]                                  # -> yalnız monitörler
+name = "Sağ monitörü Ubuntu'ya al"
+type = "rect"
+x = 1920
+y = 0
+w = 1920
+h = 1080
+target_channel = 2
+displays = ["sag"]
+dwell_ms = 400

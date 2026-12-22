@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Uninstall kovmate
+Comment=kovmate'i kaldır
+Comment[en]=Uninstall kovmate
+Exec=@BIN@ setup --uninstall
+Icon=@ICON@
+Terminal=false
+Categories=Settings;HardwareSettings;

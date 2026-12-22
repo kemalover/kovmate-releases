@@ -1,0 +1,5 @@
+# kovmate: ekran kartı I2C veriyolları (DDC/CI, monitör giriş kaynağı) için
+# oturum açmış (masa başındaki) kullanıcıya erişim. Yalnız ekran kartları
+# (PCI sınıfı 0x0300xx / 0x0380xx); anakart SMBus vb. hariç. ddcutil kuralıyla aynı.
+SUBSYSTEM=="i2c-dev", KERNEL=="i2c-[0-9]*", ATTRS{class}=="0x030000", TAG+="uaccess"
+SUBSYSTEM=="i2c-dev", KERNEL=="i2c-[0-9]*", ATTRS{class}=="0x038000", TAG+="uaccess"

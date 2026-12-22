@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=kovmate
+Comment=Klavye, fare ve monitör geçişleri: servis, komutlar ve ayarlar
+Comment[en]=Keyboard, mouse and monitor switching: service, commands and settings
+Exec=@BIN@ setup
+Icon=@ICON@
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=kovmate;logitech;keyboard;mouse;monitor;klavye;fare;monitör;
