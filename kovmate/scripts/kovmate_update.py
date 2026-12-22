@@ -1,6 +1,7 @@
 """kovmate güncelleme: yeni sürümü kullanıcının verdiği yerde arar, indirir, denetler ve kurar.
 
-Güncelleme kaynağı (settings.json `update_source`, yalnız bu bilgisayar) internet gerektirmez:
+Kaynak bilgisayara özeldir (settings.json `update_from`): "internet" (varsayılan, DEFAULT_SOURCE) ya da "own": `update_source`
+adresi, internet gerektirmez:
   - HTTP(S) sunucusu:   http://192.168.1.10:8000/kovmate/   (IP ya da ad)
   - dosya sunucusu ya da başka bir bilgisayarın paylaşılan klasörü: \\\\SUNUCU\\paylasim\\kovmate,
     smb://sunucu/paylasim/kovmate
@@ -53,6 +54,9 @@ IS_WINDOWS = os.name == "nt"
 WIN_NO_WINDOW = 0x08000000
 
 MODES = ("manual", "auto")
+ORIGINS = ("internet", "own")      # settings.json `update_from`
+# kovmate'in indirme sitesi (2.1-rc51): kaynak seçilmemişse buradan
+DEFAULT_SOURCE = "https://kemalover.github.io/kovmate-releases/"
 METHODS = ("zip", "files")
 MANIFEST = "update.json"
 MIN_VERSION = "2.1-rc49"    # güncelleyicisi olan ilk sürüm: daha eskisine geçilirse uygulamadan geri dönülemez
@@ -423,11 +427,23 @@ def _core():
     return kovmate
 
 
+def own_source(d):
+    """Kullanıcının yazdığı adres; internet seçiliyken de saklanır."""
+    return str(_core().local_settings(d).get("update_source") or "")
+
+
+def uses_internet(d):
+    """`update_from` yazılmamışsa: önceden adres yazmış olanın kaynağı korunur, yazmamış olanınki internettir."""
+    chosen, own = _core().local_settings(d).get("update_from"), own_source(d)
+    if chosen in ORIGINS:
+        return chosen == "internet"
+    return not own or own.rstrip("/").lower() == DEFAULT_SOURCE.rstrip("/")
+
+
 def settings(d):
     """(kaynak, kip) — config klasörü d'nin settings.json'ından, bu bilgisayar için."""
-    s = _core().local_settings(d)
-    mode = s.get("update_mode")
-    return str(s.get("update_source") or ""), mode if mode in MODES else "manual"
+    mode = _core().local_settings(d).get("update_mode")
+    return DEFAULT_SOURCE if uses_internet(d) else own_source(d), mode if mode in MODES else "manual"
 
 
 def state_path():
@@ -477,14 +493,15 @@ def info(d):
     st, cur = read_state(), current_version()
     same_src = st.get("source") == src
     latest = st.get("latest") if same_src else None
-    return {"source": src, "mode": mode, "current": cur, "running": _core().__version__,
+    return {"source": src, "internet": uses_internet(d), "own": own_source(d), "mode": mode, "current": cur, "running": _core().__version__,
             "installed": installed_version() is not None,
             "latest": latest, "newer": bool(latest and is_newer(latest, cur)),
             "notes": st.get("notes") if same_src else None,
             "checked": st.get("checked") if same_src else None,
             "versions": (st.get("versions") or []) if same_src else [],
             "chosen": bool(st.get("chosen") and st["chosen"] == [cur, latest]),
-            "error": st.get("error") if same_src else None, "failed": st.get("failed"),
+            "error": st.get("error") if same_src else None, "offline": bool(same_src and st.get("error") and st.get("offline")),
+            "failed": st.get("failed"),
             "needs_admin": st.get("needs_admin"), "last": st.get("last")}
 
 
@@ -495,9 +512,9 @@ def check(d):
     try:
         pkg = find_latest(src)
     except UpdateError as e:
-        write_state(source=src, tried=now, error=str(e))
+        write_state(source=src, tried=now, error=str(e), offline=True)      # kaynağa bakılamadı (kurulum hatası değil)
         raise
-    write_state(source=src, tried=now, checked=now, latest=pkg["version"], notes=pkg["notes"], error=None,
+    write_state(source=src, tried=now, checked=now, latest=pkg["version"], notes=pkg["notes"], error=None, offline=None,
                 versions=[{"version": e["version"], "date": e["date"]} for e in [pkg] + pkg["versions"]])
     return pkg
 
@@ -733,7 +750,7 @@ def install_version(d, pkg, version, cfg_path):
 def cmd_update(args, cfg_path):
     d = os.path.dirname(os.path.abspath(cfg_path))
     core = _core()
-    auto = bool(args.auto)
+    auto, before = bool(args.auto), None
     if auto:
         try:
             import kovmate_setup  # noqa: F401  (dosyalar değişmeden yüklensin; _record kullanır)
@@ -741,7 +758,10 @@ def cmd_update(args, cfg_path):
             pass
     try:
         if args.source is not None:
-            core.set_local_settings(d, update_source=clean_source(args.source) or None)
+            if args.source.strip().lower() in ("internet", ""):
+                core.set_local_settings(d, update_from="internet")
+            else:
+                core.set_local_settings(d, update_source=clean_source(args.source), update_from="own")
         if args.mode:
             core.set_local_settings(d, update_mode=args.mode)
             if args.mode == "auto":
@@ -753,6 +773,7 @@ def cmd_update(args, cfg_path):
             return 0
         if auto and not due(d):
             return 0
+        before = read_state().get("error")
         print(T("==> Yeni sürüm aranıyor: {0}").format(src or "–"), flush=True)
         pkg = check(d)
         cur = current_version()
@@ -791,9 +812,12 @@ def cmd_update(args, cfg_path):
         return 0
     except UpdateError as e:
         print("!! " + str(e))
+        if uses_internet(d) and read_state().get("offline"):
+            print(T("Bu bilgisayar internete çıkmıyorsa kendi kaynağınızı yazın: kovmate update --source ADRES"))
         if auto:
             write_state(error=str(e))          # bir saat sonra yeniden denenir
-            _record(d, str(e), False)
+            if str(e) != before:               # internetsiz bilgisayarda her saat aynı satır işlem kaydını doldurmasın
+                _record(d, str(e), False)
         return 1
 
 

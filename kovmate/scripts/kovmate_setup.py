@@ -2820,7 +2820,8 @@ class SetupServer:
                 kovmate_update.check(self.cfg_dir)
             except kovmate_update.UpdateError:
                 pass                          # ileti info()["error"] içinde
-            return kovmate_update.info(self.cfg_dir)
+            # sonuç /api/info'dan okunur: "error" alanı burada dönerse sayfa isteği başarısız sayıp ayrıca bildirim gösterir
+            return {"ok": True}
         if path == "/api/relaunch":
             # güncellemeden sonra: yeni sürümün uygulaması açılır, bu (eski) sunucu kapanır
             script = os.path.join(core.scripts_dir(), "kovmate.py")
@@ -3007,7 +3008,7 @@ class SetupServer:
             return res
         if path == "/api/prefs":
             prefs = {k: v for k, v in (req.get("prefs") or {}).items() if k in ("theme", "color_theme", "log_days", "ui_sizes", "ui_level", "keys_layout",
-                                                                               "update_source", "update_mode")}
+                                                                               "update_source", "update_from", "update_mode")}
             if "ui_sizes" in prefs:
                 prefs["ui_sizes"] = clean_ui_sizes(prefs["ui_sizes"])
             if prefs.get("theme") not in (None, "light", "dark", "system"):
@@ -3020,7 +3021,10 @@ class SetupServer:
                 raise SetupError(T("geçersiz değer: {0}").format(prefs["ui_level"]))
             if prefs.get("update_mode") not in (None, "manual", "auto"):
                 raise SetupError(T("geçersiz değer: {0}").format(prefs["update_mode"]))
+            if prefs.get("update_from") not in (None, "internet", "own"):
+                raise SetupError(T("geçersiz değer: {0}").format(prefs["update_from"]))
             if "update_source" in prefs and kovmate_update:
+                prefs.setdefault("update_from", "own")      # adres yazan kendi kaynağını kullanıyordur
                 try:
                     prefs["update_source"] = kovmate_update.clean_source(prefs["update_source"]) or None
                 except kovmate_update.UpdateError as e:

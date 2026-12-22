@@ -2694,7 +2694,9 @@ function aboutUpdate() {
   S.updAsk = true; openUpdateSettings();
 }
 function openUpdateSettings() {
-  go("prefs");
+  go("prefs"); focusUpdateSource();
+}
+function focusUpdateSource() {
   const card = document.getElementById("updatecard"), inp = document.getElementById("updsrc");
   if (card) card.scrollIntoView({ block: "center" });
   if (inp) inp.focus({ preventScroll: true });
@@ -2710,6 +2712,10 @@ function renderUpdNote() {
 // son denetimin sonucu (Ayarlar → Güncelleme ve Hakkında)
 function updateResult(u) {
   if (S.updChecking) return h("p", { class: "hint" }, T("Kaynağa bakılıyor…"));
+  if (u.internet && u.offline) return h("div", { class: "note info", id: "updoffline", style: { marginTop: "12px" } },
+    T("kovmate sitesine ulaşılamadı. Bu bilgisayar internete çıkmıyorsa güncellemeleri kendi ağınızdaki bir yerden alabilirsiniz."), " ",
+    h("button", { class: "btn small", id: "updgoown", onclick: () => setUpdateFrom("own") }, T("Kendi kaynağımı kullan")),
+    moreBox(h("p", { class: "hint" }, u.error)));
   if (u.source && u.error) return h("div", { class: "note warn", id: "upderr", style: { marginTop: "12px" } }, u.error);
   if (u.source && u.newer) return h("div", { class: "note info", style: { marginTop: "12px" } }, T("Yeni sürüm hazır: v{0}", u.latest), " ", h("span", { class: "hint" }, T("(kurulu: v{0})", u.current)),
     u.notes ? h("div", { style: { whiteSpace: "pre-wrap" } }, u.notes) : null,
@@ -2764,10 +2770,17 @@ function updateNote(u) {
   return h("div", { class: "note info" }, T("Yeni sürüm hazır: v{0}", u.latest), " ",
     h("button", { class: "btn small primary", disabled: jobBusy() ? "" : null, onclick: runUpdate }, T("Güncelle")));
 }
+// 2.1-rc51 (kullanıcı: "online güncelleme için bu adres girili olsun. Eğer bilgisayarlar kapalı bir ağda ise ... elle adres girme
+// secenegimiz olsun"): İnternet (kovmate sitesi) hazır seçili; "Kendi kaynağım" adres alanını açar, adres saklanır
+async function setUpdateFrom(v) {
+  S.updSrc = null; S.updPick = false;
+  if (!await saveUpdatePrefs({ update_from: v })) return;
+  if (v === "own") openUpdateSettings(); else renderPage();
+}
 function updateCard() {
   const u = (S.info || {}).update; const card = h("div", { class: "card", id: "updatecard" }, h("h2", {}, T("Güncelleme")));
   if (!u) return card;
-  const inp = h("input", { type: "text", id: "updsrc", value: S.updSrc != null ? S.updSrc : u.source, spellcheck: "false", style: { width: "100%" },
+  const inp = h("input", { type: "text", id: "updsrc", value: S.updSrc != null ? S.updSrc : u.own, spellcheck: "false", style: { width: "100%" },
     placeholder: S.os === "windows" ? "http://192.168.1.10/kovmate/   ·   \\\\SUNUCU\\paylasim\\kovmate" : "http://192.168.1.10/kovmate/   ·   smb://sunucu/paylasim/kovmate" });
   inp.addEventListener("input", () => { S.updSrc = inp.value; });
   // yazıp doğrudan bir düğmeye/seçeneğe tıklanınca sayfa tıklama ortasında yeniden çizilmesin: çizim biraz sonra
@@ -2775,14 +2788,19 @@ function updateCard() {
     try { await api("/api/prefs", { prefs: { update_source: inp.value } }); } catch (e) { toast(e.message, 5000); return; }
     setTimeout(async () => { if (document.activeElement && document.activeElement.id === "updsrc" || S.updChecking) return; S.updSrc = null; await refreshInfo(); }, 400);
   });
-  card.append(h("label", { class: "lbl", for: "updsrc" }, T("Güncellemeler nereden alınsın?")), inp,
-    h("p", { class: "hint", style: { margin: "6px 0 12px" } }, T("update.json dosyasının bulunduğu yer: HTTP sunucusu, dosya sunucusu ya da ağdaki bir bilgisayarın paylaşılan klasörü. İnternet gerekmez. kovmate buradan gelen programı çalıştırır; yalnız güvendiğiniz, başkalarının yazamadığı bir yer kullanın.")));
-  const opt = (v, label, hint) => {
-    const r = h("input", { type: "radio", name: "updmode", checked: u.mode === v });
-    r.addEventListener("change", () => saveUpdatePrefs({ update_mode: v }).then(renderPage));
-    return h("label", { class: "opt" + (u.mode === v ? " on" : "") }, r, h("span", {}, label, h("span", { class: "hint", style: { display: "block" } }, hint)));
+  const opts = (name, now, set) => (v, label, hint) => {
+    const r = h("input", { type: "radio", name, value: v, checked: now === v });
+    r.addEventListener("change", () => set(v));
+    return h("label", { class: "opt" + (now === v ? " on" : "") }, r, h("span", {}, label, h("span", { class: "hint", style: { display: "block" } }, hint)));
   };
-  card.append(h("div", { class: "opts", id: "updmodes" },
+  const from = opts("updfrom", u.internet ? "internet" : "own", setUpdateFrom);
+  card.append(h("div", { class: "lbl", style: { marginBottom: "4px" } }, T("Güncellemeler nereden alınsın?")), h("div", { class: "opts", id: "updfrom" },
+    from("internet", T("İnternet (kovmate sitesi)"), T("Hazır ayar; adres yazmanız gerekmez.")),
+    from("own", T("Kendi kaynağım"), T("İnternete çıkmayan bilgisayarlar için: kendi sunucunuz ya da ağdaki bir paylaşılan klasör."))));
+  if (!u.internet) card.append(h("div", { style: { margin: "8px 0 0 26px" } }, h("label", { class: "lbl", for: "updsrc" }, T("Adres ya da klasör")), inp,
+    h("p", { class: "hint", style: { margin: "6px 0 0" } }, T("update.json dosyasının bulunduğu yer. kovmate buradan gelen programı çalıştırır; yalnız güvendiğiniz, başkalarının yazamadığı bir yer kullanın."))));
+  const opt = opts("updmode", u.mode, (v) => saveUpdatePrefs({ update_mode: v }).then(renderPage));
+  card.append(h("div", { class: "lbl", style: { margin: "14px 0 4px" } }, T("Ne zaman güncellensin?")), h("div", { class: "opts", id: "updmodes" },
     opt("manual", T("Elle"), T("Yalnız siz isteyince denetlenir ve kurulur.")),
     opt("auto", T("Otomatik (günde bir)"), T("Servis günde bir yeni sürüme bakar, varsa kendiliğinden kurar. Kurulurken geçişler kısa süre durur."))));
   const busy = S.updChecking || jobBusy();

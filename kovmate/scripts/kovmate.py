@@ -63,7 +63,7 @@ try:
 except ImportError:  # pragma: no cover
     kovmate_update = None
 
-__version__ = "2.1-rc50"
+__version__ = "2.1-rc51"
 
 LOG = logging.getLogger("kovmate")
 IS_WINDOWS = os.name == "nt"
@@ -6476,12 +6476,12 @@ def main(argv=None):
     dgp.add_argument("--zip", action="store_true", help=T("logs/ ve config'i tek zip dosyasında topla"))
     dgp.add_argument("--md", action="store_true", help=T("raporu, günlükleri ve config'i tek Markdown (.md) dosyasında topla (logs/ klasörüne)"))
     sub.add_parser("hardware", help=T("bu bilgisayardaki alıcı, klavye, fare ve monitörler"))
-    upp = sub.add_parser("update", help=T("yeni sürümü denetle ve kur (kaynak: HTTP sunucusu ya da paylaşılan klasör)"))
+    upp = sub.add_parser("update", help=T("yeni sürümü denetle ve kur (kaynak: kovmate sitesi, HTTP sunucusu ya da paylaşılan klasör)"))
     upp.add_argument("--check", action="store_true", help=T("yalnız denetle, kurma"))
     upp.add_argument("-y", "--yes", action="store_true", help=T("onay sorma"))
     upp.add_argument("--list", action="store_true", help=T("kaynaktaki sürümleri listele"))
     upp.add_argument("--to", metavar=T("SÜRÜM"), help=T("son sürüm yerine kaynaktaki bu sürümü kur (eskisi de olabilir)"))
-    upp.add_argument("--source", metavar="URL|" + T("klasör"), help=T("güncelleme kaynağını ayarla (update.json'un bulunduğu yer)"))
+    upp.add_argument("--source", metavar="internet|URL|" + T("klasör"), help=T("güncelleme kaynağını ayarla: update.json'un bulunduğu yer ya da “internet” (kovmate sitesi)"))
     upp.add_argument("--mode", choices=["manual", "auto"], help=T("manual = elle, auto = günde bir denetle ve kendiliğinden kur"))
     upp.add_argument("--auto", action="store_true", help=argparse.SUPPRESS)      # servisin günlük denetimi
     ic = sub.add_parser("init-config", help="-")       # kurulum yardımcısı; yardımda gösterilmez

@@ -4,7 +4,7 @@
 
 # kovmate
 
-**Sürüm 2.1-rc50** · Linux + Windows · Ağ gerekmez · [English](README.en.md)
+**Sürüm 2.1-rc51** · Linux + Windows · Ağ gerekmez · [English](README.en.md)
 
 Klavye ve fareyi (Logitech MX cihazlarla uyumlu: MX Keys, MX Master), her bilgisayardaki **USB alıcısı (Unifying / Bolt)** ya da
 **Bluetooth** bağlantısı (karışık da olur) üzerinden Easy-Switch kanalları (1–3) arasında geçirir; isterseniz **monitörlerin girişini** de aynı anda
@@ -24,7 +24,8 @@ değiştirir. Bilgisayarların birbirini görmesine gerek yoktur.
 
 1. **Hazırlık:** klavye ve fare her bilgisayara eşlenmiş olsun (Easy-Switch 1, 2, 3 tuşlarının her biri bir bilgisayar;
    USB alıcısı ya da Bluetooth).
-2. **Kurun:** zip'i her bilgisayarda bir klasöre çıkarın; Windows'ta `Install-Windows.cmd`'ye çift tıklayın, Linux'ta
+2. **Kurun:** son sürümü [indirme sayfasından](https://kemalover.github.io/kovmate-releases/) alın, zip'i her
+   bilgisayarda bir klasöre çıkarın; Windows'ta `Install-Windows.cmd`'ye çift tıklayın, Linux'ta
    `Install-Linux.sh`'e sağ tıklayıp **Program Olarak Çalıştır**'ı seçin. Kurulum sayfası tarayıcıda açılır, **Kur**'a basın.
 3. **Ayarlayın:** kurulum bitince **kovmate** uygulaması açılır ve kurulum sihirbazı başlar: bu bilgisayar, diğer
    bilgisayarlar, monitörler, nasıl geçileceği (ekran kenarı, Easy-Switch tuşları, fare). Son adımda deneyip **Kaydet**'e basın.
@@ -105,7 +106,7 @@ DDC/CI ile değiştirilir; monitörlerin arkasındaki tuşlara gerek kalmaz. Bkz
 
 ## 2. Kurulum ve bakım
 
-Zip'i bir klasöre çıkarın (zip'in içinden çalışmaz) ve en üstteki başlatıcıyı çalıştırın:
+Son sürüm indirme sayfasında: **<https://kemalover.github.io/kovmate-releases/>**. Zip'i bir klasöre çıkarın (zip'in içinden çalışmaz) ve en üstteki başlatıcıyı çalıştırın:
 Windows'ta **`Install-Windows.cmd`**'ye çift tıklayın, Linux'ta **`Install-Linux.sh`**'e sağ tıklayıp
 **Program Olarak Çalıştır**'ı seçin. Kurulumun geri kalanı
 tarayıcıda açılan kurulum sayfasında ilerler. Paketin düzeni:
@@ -144,7 +145,7 @@ bu kullanıcıya ait geçici bir dosyada durur ve kurulum bitince silinir.
 **Terminalde:**
 
 ```bash
-unzip ~/İndirilenler/kovmate-v2.1-rc50.zip -d ~/kovmate-kurulum
+unzip ~/İndirilenler/kovmate-v2.1-rc51.zip -d ~/kovmate-kurulum
 cd ~/kovmate-kurulum/kovmate
 bash scripts/install-linux.sh            # terminalde kurulum
 bash scripts/install-linux.sh --web      # ya da tarayıcıda kurulum
@@ -247,20 +248,19 @@ Sürüm değişirken (güncelleme ya da eski sürüme geçiş) config dosyaları
 `common_config.toml`, eski geçmiş klasörü → `config_backup`, bu bilgisayarın config'i →
 `settings.json`. Eski dosyalardaki damgalar da okunur.
 
-Zip adındaki sürüm numarasını (`v2.1-rc50`) indirdiğiniz dosyaya göre değiştirin.
+Zip adındaki sürüm numarasını (`v2.1-rc51`) indirdiğiniz dosyaya göre değiştirin.
 
 #### Uygulamadan ve otomatik güncelleme
 
-**Sistem → Ayarlar → Güncelleme**: paketi elle açmadan güncellemek için güncellemelerin alınacağı yeri yazın.
-İnternet gerekmez; kapalı ağda da çalışır.
+**Sistem → Ayarlar → Güncelleme**: paketi elle indirip açmadan güncellersiniz. Güncellemelerin alınacağı yer iki seçenektir:
 
-| Kaynak | Örnek |
-|---|---|
-| HTTP sunucusu (IP ya da ad) | `http://192.168.1.10:8000/kovmate/` |
-| Dosya sunucusu ya da bir bilgisayarın paylaşılan klasörü | Windows: `\\SUNUCU\paylasim\kovmate` · Linux: `smb://sunucu/paylasim/kovmate` |
-| Bu bilgisayardan görünen klasör | `Z:\kovmate`, `/mnt/paylasim/kovmate` |
+- **İnternet (kovmate sitesi):** hazır seçilidir, adres yazmanız gerekmez. Güncellemeler `https://kemalover.github.io/kovmate-releases/` adresinden gelir.
+- **Kendi kaynağım:** internete çıkmayan bilgisayarlar için. Kendi sunucunuzun ya da ağdaki bir paylaşılan klasörün adresini
+  yazarsınız (aşağıda [Kapalı ağda güncelleme](#kapali-ag)).
 
-- **Elle:** yalnız siz **Şimdi denetle** deyince bakılır, **Güncelle** deyince kurulur.
+Ne zaman güncelleneceğini de siz seçersiniz:
+
+- **Elle** (varsayılan): yalnız siz **Şimdi denetle** deyince bakılır, **Güncelle** deyince kurulur.
 - **Otomatik (günde bir):** çalışan servis günde bir bakar, yeni sürüm varsa kendiliğinden kurar. Kaynağa ulaşamazsa bir
   saat sonra yeniden dener.
 
@@ -270,8 +270,22 @@ Ayar yalnız o bilgisayar içindir; her bilgisayarda bir kez yapılır.
 Eski bir sürüm de olabilir; config korunur ve önce yedeklenir. Son sürüm dışında bir sürüm seçerseniz otomatik güncelleme
 **Elle**'ye alınır, yoksa ertesi gün son sürüm yeniden kurulurdu. **Güncelle** düğmesi her zaman son sürüme götürür.
 
-**Kaynağa ne konur?** Güncelleme klasörünün (`kovmate-update-v….zip`) içeriği. Her yeni sürümde eskisinin üzerine
-kopyalayın; en son `update.json`'u kopyalayın, çünkü sürümler hep bu dosyadan okunur.
+<a id="kapali-ag"></a>
+
+**Kapalı ağda güncelleme:** bilgisayarlar internete çıkmıyorsa kaynağı kendi ağınızda bir kez kurun:
+
+1. İnternete çıkan bir bilgisayarda [kovmate-releases](https://github.com/kemalover/kovmate-releases) sayfasını açın, **Code → Download ZIP** deyin.
+2. Zip'i açıp içindekileri bir sunucuya ya da ağda paylaşılan bir klasöre kopyalayın. Yeni sürümde aynısını yapıp eskisinin üzerine
+   yazın; en son `update.json`'u kopyalayın, çünkü sürümler hep bu dosyadan okunur.
+3. Her bilgisayarda **Kendi kaynağım**'ı seçip o yerin adresini yazın.
+
+| Kaynak | Örnek |
+|---|---|
+| HTTP sunucusu (IP ya da ad) | `http://192.168.1.10:8000/kovmate/` |
+| Dosya sunucusu ya da bir bilgisayarın paylaşılan klasörü | Windows: `\\SUNUCU\paylasim\kovmate` · Linux: `smb://sunucu/paylasim/kovmate` |
+| Bu bilgisayardan görünen klasör | `Z:\kovmate`, `/mnt/paylasim/kovmate` |
+
+Klasörün içindekiler:
 
 | Dosya | İçeriği |
 |---|---|
@@ -288,7 +302,7 @@ Ağda bir klasörü HTTP ile sunmak için o klasörde `python3 -m http.server 80
 - Linux'ta aygıt izinleri de değişen bir sürüm yönetici şifresi ister; böyle bir sürüm otomatik kurulmaz, uygulamada
   **Güncelle** düğmesini bekler.
 - Paylaşım şifre istiyorsa önce bir kez Dosya Gezgini'nde (Linux: Dosyalar) açıp şifreyi kaydedin.
-- **Güvenlik:** kovmate bu yerden gelen programı çalıştırır. Oraya yalnız siz yazabilmelisiniz; güvenmediğiniz ağlarda
+- **Güvenlik:** kovmate kaynaktan gelen programı çalıştırır. Kendi kaynağınıza yalnız siz yazabilmelisiniz; güvenmediğiniz ağlarda
   `http://` yerine `https://` ya da şifreli paylaşım kullanın.
 
 **Kurulu sürüm** kovmate uygulamasında görünür: sol üstte logonun yanında ve **Sistem**

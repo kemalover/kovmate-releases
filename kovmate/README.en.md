@@ -4,7 +4,7 @@
 
 # kovmate
 
-**Version 2.1-rc50** · Linux + Windows · No network needed · [Türkçe](README.md)
+**Version 2.1-rc51** · Linux + Windows · No network needed · [Türkçe](README.md)
 
 Moves a keyboard and mouse (compatible with Logitech MX devices: MX Keys, MX Master) between Easy-Switch channels (1–3) through the
 **USB receiver (Unifying / Bolt)** or **Bluetooth** connection (mixed works too) on each computer; optionally it switches the **monitor
@@ -25,7 +25,8 @@ inputs** at the same time. The computers do not need to see each other.
 
 1. **Prepare:** pair the keyboard and mouse with every computer (each Easy-Switch key 1, 2, 3 is one computer; USB receiver or
    Bluetooth).
-2. **Install:** extract the zip into a folder on each computer; on Windows double-click `Install-Windows.cmd`, on Linux
+2. **Install:** get the latest version from the [download page](https://kemalover.github.io/kovmate-releases/), extract the
+   zip into a folder on each computer; on Windows double-click `Install-Windows.cmd`, on Linux
    right-click `Install-Linux.sh` and choose **Run as a Program**. The installation page opens in the browser; press **Install**.
 3. **Set up:** when installation finishes the **kovmate** app opens and the setup wizard starts: this computer, the other
    computers, monitors, how to switch (screen edge, Easy-Switch keys, mouse). Try it in the last step and press **Save**.
@@ -112,7 +113,8 @@ over DDC/CI; the buttons on the back of the monitors are no longer needed. See
 
 ## 2. Installation and maintenance
 
-Extract the zip into a folder (it does not run from inside the zip) and run the launcher at the top:
+The latest version is on the download page: **<https://kemalover.github.io/kovmate-releases/>**. Extract the zip into a folder
+(it does not run from inside the zip) and run the launcher at the top:
 double-click **`Install-Windows.cmd`** on Windows; on Linux right-click **`Install-Linux.sh`** and
 choose **Run as a Program**. The rest of the
 installation happens on the installation page that opens in the browser. Package layout:
@@ -152,7 +154,7 @@ when the installation ends.
 **In a terminal:**
 
 ```bash
-unzip ~/Downloads/kovmate-v2.1-rc50.zip -d ~/kovmate-install
+unzip ~/Downloads/kovmate-v2.1-rc51.zip -d ~/kovmate-install
 cd ~/kovmate-install/kovmate
 bash scripts/install-linux.sh --lang en          # install in the terminal
 bash scripts/install-linux.sh --lang en --web    # or install in the browser
@@ -257,20 +259,20 @@ automatically: `config.toml` → `config_<Name>.toml` (name from the computer na
 `ortak.toml` → `common_config.toml`, the old history folder → `config_backup`, this computer's config
 → `settings.json`. Stamps in old files are read too.
 
-Change the version number in the zip name (`v2.1-rc50`) to match the file you downloaded.
+Change the version number in the zip name (`v2.1-rc51`) to match the file you downloaded.
 
 #### Updating from the app and automatically
 
-**System → Settings → Update**: enter the place updates come from, so you don't have to unpack the package by hand. No
-internet needed; it works on a closed network too.
+**System → Settings → Update** updates kovmate without downloading and unpacking the package by hand. There are two places
+updates can come from:
 
-| Source | Example |
-|---|---|
-| HTTP server (IP or name) | `http://192.168.1.10:8000/kovmate/` |
-| File server or a folder shared by a computer | Windows: `\\SERVER\share\kovmate` · Linux: `smb://server/share/kovmate` |
-| A folder visible from this computer | `Z:\kovmate`, `/mnt/share/kovmate` |
+- **Internet (kovmate site):** already selected, no address needed. Updates come from `https://kemalover.github.io/kovmate-releases/`.
+- **My own source:** for computers without internet access. Enter the address of your own server or of a shared folder on the
+  network (see [Updating on a closed network](#closed-network) below).
 
-- **Manual:** checked only when you press **Check now**, installed when you press **Update**.
+You also choose when to update:
+
+- **Manual** (default): checked only when you press **Check now**, installed when you press **Update**.
 - **Automatic (once a day):** the running service checks once a day and installs a new version by itself. If the source
   can't be reached it tries again an hour later.
 
@@ -281,8 +283,22 @@ The setting is for that computer only; set it once on each computer.
 automatic updates are switched to **Manual**, otherwise the latest version would be installed again the next day. The
 **Update** button always takes you to the latest version.
 
-**What goes into the source?** The contents of the update folder (`kovmate-update-v….zip`). Copy each new release over the
-previous one, and copy `update.json` last, because versions are always read from this file.
+<a id="closed-network"></a>
+
+**Updating on a closed network:** if the computers have no internet access, set up the source once on your own network:
+
+1. On a computer with internet access open the [kovmate-releases](https://github.com/kemalover/kovmate-releases) page and choose **Code → Download ZIP**.
+2. Unpack the zip and copy its contents to a server or a shared folder on the network. For a new version do the same over the
+   previous one, and copy `update.json` last, because versions are always read from this file.
+3. On each computer select **My own source** and enter the address of that place.
+
+| Source | Example |
+|---|---|
+| HTTP server (IP or name) | `http://192.168.1.10:8000/kovmate/` |
+| File server or a folder shared by a computer | Windows: `\\SERVER\share\kovmate` · Linux: `smb://server/share/kovmate` |
+| A folder visible from this computer | `Z:\kovmate`, `/mnt/share/kovmate` |
+
+What the folder contains:
 
 | File | Contents |
 |---|---|
