@@ -1,0 +1,10 @@
+{
+ "2.1-rc50": {
+  "tr": ["Hakkında sayfasından tek düğmeyle güncelleme", "Önceki sürümlerden birine dönebilme", "Monitör seçimi küçük bir pencerede; çok monitörde sayfa kalabalıklaşmaz"],
+  "en": ["Update with one button from the About page", "Go back to an earlier version", "Monitors are picked in a small window, so the page stays tidy with many of them"]
+ },
+ "2.1-rc51": {
+  "tr": ["Güncelleme adresi hazır gelir, yazmanız gerekmez", "Kapalı ağlar için kendi güncelleme kaynağınızı seçebilirsiniz"],
+  "en": ["The update address is filled in for you", "Choose your own update source for closed networks"]
+ }
+}
