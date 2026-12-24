@@ -16,6 +16,7 @@ ortak olsun. json diye karar alalim"). tools/release.sh zip'in yanına yazar:
    "files": {"folder": "kovmate", "sha256": {"scripts/kovmate.py": "...", ...}},
    "built": "2026-12-24T16:20:05Z",       paketin çıkarıldığı an (UTC; pakette data/BUILD)
    "date": "2026-12-22", "notes": "isteğe bağlı kısa açıklama",
+   "changes": {"tr": ["…"], "en": ["…"]},   yenilikler (2.2): bildirimde sürüm adının üzerine gelince; geçmiş kayıtlarında da
    "versions": [{"version": "2.1-rc49", "date": "...", "zip": {...}}, ...]}
 Önce sürüm numarasına bakılır; numara aynıysa `built` karşılaştırılır (2.2): aynı numarayla yeniden çıkarılan paket de
 güncelleme sayılır. Bilgisayarların saati hiç kullanılmaz. En üstteki kayıt son sürümdür ("Güncelle" ve otomatik güncelleme hep onu kurar). "versions" (2.1-rc50) geçmiş
@@ -200,6 +201,17 @@ def _date(text):
     return text if isinstance(text, str) and re.match(r"^\d{4}-\d\d-\d\d$", text) else None
 
 
+def _changes(d):
+    """Sürümün yenilikleri: {"tr": [satırlar], "en": [satırlar]}; bozuk ya da boşsa None (güncellemeyi engellemez)."""
+    out = {}
+    for lang in ("tr", "en"):
+        rows = d.get(lang) if isinstance(d, dict) else None
+        rows = [x.strip()[:300] for x in rows if isinstance(x, str) and x.strip()][:12] if isinstance(rows, list) else []
+        if rows:
+            out[lang] = rows
+    return out or None
+
+
 def parse_manifest(raw):
     """update.json → {"version", "date", "ways": [{"kind": "zip"|"files", ...}], "notes", "versions": [geçmiş]}"""
     try:
@@ -249,7 +261,8 @@ def _parse_entry(d):
         raise ValueError("method")
     ways.sort(key=lambda w: w["kind"] != d.get("method", "zip"))
     built = d.get("built") if isinstance(d.get("built"), str) and BUILT.match(d["built"]) else None
-    return {"version": ver, "built": built, "date": _date(d.get("date")), "ways": ways, "notes": str(d.get("notes") or "").strip()[:2000] or None}
+    return {"version": ver, "built": built, "date": _date(d.get("date")), "ways": ways, "notes": str(d.get("notes") or "").strip()[:2000] or None,
+            "changes": _changes(d.get("changes"))}
 
 
 def _no_manifest():
@@ -607,6 +620,9 @@ def info(d):
     latest = st.get("latest") if same_src else None
     latest_built = st.get("latest_built") if latest else None
     waits = _label(latest, latest_built) if latest else ""
+    versions = (st.get("versions") or []) if same_src else []
+    # kurulu sürümden sonra çıkanların hepsi: arada sürüm atlayan kullanıcı onların yeniliklerini de görsün
+    changes = [e for e in versions if e.get("changes") and newer_package({"version": e["version"], "built": e.get("built")}, cur, built)]
     sh, sh_period = shared_settings(d)
     return {"source": src, "from": origin(d), "shared": sh, "shared_period": sh_period, "internet": uses_internet(d), "site": DEFAULT_SOURCE, "own": own_source(d), "mode": mode, "period": period(d), "current": cur, "running": _core().__version__,
             "current_built": built, "running_built": RUNNING_BUILD, "latest_built": latest_built,
@@ -614,7 +630,7 @@ def info(d):
             "latest": latest, "newer": bool(latest and newer_package({"version": latest, "built": latest_built}, cur, built)),
             "notes": st.get("notes") if same_src else None,
             "checked": st.get("checked") if same_src else None,
-            "versions": (st.get("versions") or []) if same_src else [],
+            "versions": versions, "changes": changes,
             "chosen": bool(st.get("chosen") and st["chosen"] == [cur, latest]),
             "error": st.get("error") if same_src else None, "offline": bool(same_src and st.get("error") and st.get("offline")),
             "failed": latest if waits and st.get("failed") == waits else None,
@@ -635,7 +651,7 @@ def check(d, auto=False):
     if not auto and st.get("error"):
         when = {"tried": None}                 # kaynağa yeniden ulaşıldı: otomatik denetim beklemesin
     write_state(source=src, checked=now, **when, latest=pkg["version"], latest_built=pkg["built"], notes=pkg["notes"], error=None, offline=None,
-                versions=[{"version": e["version"], "date": e["date"], "built": e["built"]} for e in [pkg] + pkg["versions"]])
+                versions=[{"version": e["version"], "date": e["date"], "built": e["built"], "changes": e.get("changes")} for e in [pkg] + pkg["versions"]])
     return pkg
 
 

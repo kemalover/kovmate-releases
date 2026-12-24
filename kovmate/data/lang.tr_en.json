@@ -1902,5 +1902,9 @@
  "fare klavyesiz gönderildi (kanal {0}'den)": "mouse sent without the keyboard (from channel {0})",
  "Fare yeniden bağlandı (bu bilgisayardaydı)": "The mouse reconnected (it was on this computer)",
  "%s kanal %d'ye gönderilemedi; bu bilgisayarda kaldı": "%s could not be sent to channel %d; it stayed on this computer",
- "%s kanal %d'ye geçmedi; yeniden gönderiliyor": "%s did not switch to channel %d; sending again"
+ "%s kanal %d'ye geçmedi; yeniden gönderiliyor": "%s did not switch to channel %d; sending again",
+ "{0}: yenilikleri göster": "{0}: show what's new",
+ "Yenilikler": "What's new",
+ "Kurulu sürümden sonraki yenilikler": "What's new since your version",
+ "v{0} yenilikleri": "What's new in v{0}"
 }

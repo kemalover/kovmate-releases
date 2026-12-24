@@ -127,6 +127,15 @@ body.resizing.vres, body.resizing.vres * { cursor: ns-resize !important; }
 .hastip:hover .tipi, .tipi:focus { color: var(--accent); outline: none; }
 .tipbox { position: fixed; z-index: 100; max-width: 380px; background: var(--text); color: var(--bg); font-size: 12.5px; line-height: 1.45;
   padding: 8px 11px; border-radius: 8px; box-shadow: var(--shadow); white-space: pre-line; pointer-events: none; display: none; }
+.chgver { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; font-weight: 600; text-decoration: underline dotted; text-underline-offset: 3px; }
+.chgver:hover, .chgver[aria-expanded="true"] { color: var(--accent); }
+.monpop.chgpop { max-height: min(420px, calc(100vh - 16px)); }
+.monpop.chgpop .mp-body { padding: 0 14px 12px; font-size: 13px; line-height: 1.45; }
+.monpop.chgpop .mp-head { padding: 12px 14px 6px; }
+.chgpop .chgv { font-weight: 600; margin: 8px 0 2px; }
+.chgpop .chgv .hint { display: inline; font-weight: 400; }
+.chgpop ul { margin: 0; padding-left: 18px; }
+.chgpop li { margin: 3px 0; }
 .clampwrap { display: flex; align-items: flex-start; gap: 6px; }
 .clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .clamp2.open { display: block; }
@@ -1316,6 +1325,7 @@ function renderPage() {
   initSplits(main);
   requestAnimationFrame(() => clampCheck(main));
   main.scrollTop = top;
+  { const p = document.getElementById("chgpop"); if (p && !p._anchor.isConnected) closeChanges(); }
   applyErrMark();
 }
 // 2.1-rc35 (kullanıcı: "Basit profilde iken ... aciklama ipucu vb. seyler tooltip olarak ilgili subtitle veya butonun, secim
@@ -1650,6 +1660,7 @@ document.addEventListener("keydown", (e) => {
   const c = document.querySelector(".card.win.maxed");
   if (c) { delete S.win[c.dataset.win]; applyWin(c, c.dataset.win); e.preventDefault(); return; }
   const menu = document.getElementById("undomenu"); if (menu) { menu.remove(); e.preventDefault(); return; }
+  if (document.getElementById("chgpop")) { closeChanges(); e.preventDefault(); return; }
   if (document.getElementById("monpop")) { closeMonPop(); e.preventDefault(); return; }
   if (S.deskPick) return;
   const list = [...document.querySelectorAll(".escable")].filter((x) => x.isConnected && x.offsetParent !== null);
@@ -2863,7 +2874,50 @@ function renderUpdNote() {
 // saat farki ile bu isi yonetebiliriz"): paketin çıkış zamanı (UTC), bu bilgisayarın saat dilimiyle gösterilir
 const buildText = (b) => b ? updTime(Date.parse(b) / 1000) : "";
 const verText = (v, b) => "v" + v + (b ? " · " + buildText(b) : "");
-const updReady = (u) => u.latest === u.current ? T("v{0} için daha yeni bir paket var: {1}", u.latest, buildText(u.latest_built)) : T("Yeni sürüm hazır: v{0}", u.latest);
+// 2.2 (kullanıcı: "Güncelleme bildiriminde yeni sürümde nelerin değiştiği de görünsün ama sürüm bilgisinin üzerine mouse ile
+// geldinde bir popup pencerisinde görnsn"): sürüm adı düğmedir; üzerine gelince açılır, tıklayınca (dokunmatik, klavye) açık kalır
+function updReady(u) {
+  const txt = u.latest === u.current ? T("v{0} için daha yeni bir paket var: {1}", u.latest, buildText(u.latest_built)) : T("Yeni sürüm hazır: v{0}", u.latest);
+  const name = "v" + u.latest, at = txt.indexOf(name);
+  if (!(u.changes || []).length || at < 0) return h("span", {}, txt);
+  const b = h("button", { type: "button", class: "chgver", "aria-haspopup": "dialog", "aria-expanded": "false", "aria-label": T("{0}: yenilikleri göster", name),
+    onmouseenter: () => { clearTimeout(chgTimer); chgTimer = setTimeout(() => { if (b.isConnected) openChanges(b, u.changes); }, 120); }, onmouseleave: closeChangesSoon,
+    onclick: () => { clearTimeout(chgTimer); const p = openChanges(b, u.changes); if (p._pinned) closeChanges(); else p._pinned = true; } }, name);
+  return h("span", {}, txt.slice(0, at), b, txt.slice(at + name.length));
+}
+let chgTimer = 0;
+function closeChanges() {
+  clearTimeout(chgTimer);
+  const p = document.getElementById("chgpop"); if (!p) return;
+  document.removeEventListener("mousedown", p._outside, true); p._anchor.setAttribute("aria-expanded", "false"); p.remove();
+}
+function closeChangesSoon() {      // fare pencerenin içine geçebilsin (uzun liste kaydırılır)
+  clearTimeout(chgTimer);
+  chgTimer = setTimeout(() => { const p = document.getElementById("chgpop"); if (p && !p._pinned) closeChanges(); }, 250);
+}
+function openChanges(anchor, list) {
+  const old = document.getElementById("chgpop");
+  if (old && old._anchor === anchor) return old;
+  closeChanges();
+  const body = h("div", { class: "mp-body", tabindex: "0" });
+  for (const v of list) {
+    const day = v.built ? buildText(v.built) : v.date ? new Date(v.date + "T12:00").toLocaleDateString(LANG === "en" ? "en-GB" : "tr-TR") : "";
+    if (list.length > 1) body.append(h("div", { class: "chgv" }, "v" + v.version, day ? h("span", { class: "hint" }, " · " + day) : null));
+    body.append(h("ul", {}, (v.changes[LANG === "en" ? "en" : "tr"] || v.changes.tr || v.changes.en).map((x) => h("li", {}, x))));
+  }
+  const pop = h("div", { class: "monpop chgpop", id: "chgpop", role: "dialog", "aria-label": T("Yenilikler"), onmouseenter: () => clearTimeout(chgTimer), onmouseleave: closeChangesSoon },
+    h("div", { class: "mp-head" }, list.length > 1 ? T("Kurulu sürümden sonraki yenilikler") : T("v{0} yenilikleri", list[0].version)), body);
+  pop._anchor = anchor; anchor.setAttribute("aria-expanded", "true");
+  document.body.append(pop);
+  const r = anchor.getBoundingClientRect(), w = Math.min(420, innerWidth - 16);
+  pop.style.width = w + "px"; pop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
+  const ht = pop.offsetHeight;
+  pop.style.top = (r.bottom + 6 + ht <= innerHeight - 8 ? r.bottom + 6 : r.top - 6 - ht >= 8 ? r.top - 6 - ht : Math.max(8, innerHeight - 8 - ht)) + "px";
+  pop._outside = (e) => { if (!pop.contains(e.target) && !anchor.contains(e.target)) closeChanges(); };
+  document.addEventListener("mousedown", pop._outside, true);
+  return pop;
+}
+document.addEventListener("scroll", (e) => { const p = document.getElementById("chgpop"); if (p && !p.contains(e.target)) closeChanges(); }, true);
 const updLabel = (u) => u.latest === u.current ? T("Yeni paketi kur") : T("v{0} sürümüne güncelle", u.latest);
 // son denetimin sonucu (Ayarlar → Güncelleme ve Hakkında)
 function updateResult(u) {

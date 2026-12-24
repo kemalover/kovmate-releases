@@ -271,7 +271,8 @@ updates can come from:
   network (see [Updating on a closed network](#closed-network) below).
 
 This source is checked every time the app page opens (or is refreshed); if there is a new version, the Home page shows an
-**Update** button. Nothing is checked if My own source is selected without an address.
+**Update** button.
+Point at (or click) the version in the note to see what is new. Nothing is checked if My own source is selected without an address.
 
 You choose when it is installed:
 

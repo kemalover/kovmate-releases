@@ -259,6 +259,7 @@ Zip adındaki sürüm numarasını (`v2.2`) indirdiğiniz dosyaya göre değişt
   yazarsınız (aşağıda [Kapalı ağda güncelleme](#kapali-ag)).
 
 Uygulama sayfası her açıldığında (yenileme dahil) bu kaynağa bakılır; yeni sürüm varsa Ana sayfada **Güncelle** düğmesi çıkar.
+Bildirimde sürümün üzerine gelince (ya da tıklayınca) yenilikler görünür.
 Kendi kaynağım seçili olup adres yazılmamışsa bakılmaz.
 
 Ne zaman kurulacağını siz seçersiniz:

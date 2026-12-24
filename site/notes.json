@@ -59,12 +59,14 @@
   "tr": [
    "Resmî sürüm: 2.1 adaylarındaki bütün yenilikler",
    "Klavye, fare ya da alıcı kapatılıp açılınca, uyuyunca geçişler şaşmıyor",
-   "Günlükler canlı yenileniyor; sayfa her açıldığında yeni sürüme bakılıyor"
+   "Günlükler canlı yenileniyor; sayfa her açıldığında yeni sürüme bakılıyor",
+   "Güncelleme bildiriminde sürümün üzerine gelince yenilikler görünür"
   ],
   "en": [
    "Official release: everything from the 2.1 candidates",
    "Switching stays correct after the keyboard, mouse or receiver sleeps or is turned off and on",
-   "Logs refresh live; a new version is looked for every time the page opens"
+   "Logs refresh live; a new version is looked for every time the page opens",
+   "Point at the version in the update note to see what is new"
   ]
  }
 }
