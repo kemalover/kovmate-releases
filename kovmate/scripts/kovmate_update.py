@@ -729,9 +729,6 @@ def install(pkg, cfg_path, auto=False):
             with _log_file() as log:
                 log.write("%s  v%s -> v%s (%s)\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), old, new,
                                                      "auto" if auto else "manual"))
-                # 2.1-rc53'te değişen config anahtarlarını eski sürüm okuyamaz: eski adlarla yazılır
-                cfgs = core.write_legacy_keys(os.path.dirname(os.path.abspath(cfg_path))) \
-                    if version_key(new) < version_key("2.1-rc53") else {}
                 rc, relogin = _run_installer(root, service, log, older=is_newer(old, new))
                 # yeni sürümde servis açılmıyorsa da eskisine dönülür: klavye/fare geçişsiz kalmasın
                 svc_ok = not running or core.svc_running()[0]
@@ -739,9 +736,6 @@ def install(pkg, cfg_path, auto=False):
                     log.write("FAILED rc=%s service=%s\n" % (rc, svc_ok))
                     write_state(failed=new)
                     _restore(backup)
-                    for p, raw in cfgs.items():
-                        with open(p, "wb") as f:
-                            f.write(raw)
                     if running and not core.svc_running()[0]:
                         core.svc_start(cfg_path)
                     raise UpdateError(T("v{0} kurulamadı; v{1} geri kondu. Ayrıntı: logs/update.log").format(new, old))

@@ -67,10 +67,10 @@ LOCAL_GENERAL_FIELDS = [
     ("follow_keyboard_target", None, "klavye takibinde farenin önce gideceği kanal"),
 ]
 SHARED_GENERAL_FIELDS = [
-    ("switch_key_mode", "control",
+    ("quick_switch_mode", "control",
      '"native": tuşlar klavyeyi kendisi geçirir; "control": servis yakalar, '
      'klavye + fare birlikte geçer'),
-    ("switch_key_devices", ["keyboard", "mouse"], "control modunda birlikte geçecek cihazlar"),
+    ("quick_switch_devices", ["keyboard", "mouse"], "control modunda birlikte geçecek cihazlar"),
     ("follow_keyboard", False, "Hızlı Geçiş tuşuyla klavye geçince fare de peşinden gitsin"),
     ("language", "tr", "arayüz, günlük ve config açıklamalarının dili: tr | en"),
     ("manual_switch_display", None, 'elle geçişte hedefte hiç monitör yoksa o bilgisayara '
@@ -86,7 +86,7 @@ SHARED_GENERAL_FIELDS = [
 ]
 GENERAL_FIELDS = LOCAL_GENERAL_FIELDS + SHARED_GENERAL_FIELDS
 DEVICE_FIELDS = [
-    ("receiver", "auto", 'auto | "c548" | "/dev/hidraw3"'),
+    ("receiver", "auto", 'auto | "bolt" | "unifying" | "/dev/hidraw3"'),
     ("keyboard", "auto", "auto | slot numarası (1..6) | ad parçası, ör. \"Keys\""),
     ("mouse", "auto", "auto | slot numarası | ad parçası, ör. \"Mouse\""),
     ("devices", ["keyboard", "mouse"], "bölgelerde varsayılan olarak geçirilecek cihazlar"),
@@ -96,7 +96,7 @@ SHARED_KEYS = set(core.SHARED_GENERAL)
 # 2.1-rc30: bilgisayara özel değeri olabilen ortak ayarlar (Davranış tablosu)
 SHARED_ONLY = SHARED_KEYS - set(core.OVERRIDABLE_GENERAL)
 DEVICE_KEYS = {k for k, _, _ in DEVICE_FIELDS}
-KNOWN_TABLES = {"general", "devices", "zone", "hotkey", "display", "layout", "switch_key",
+KNOWN_TABLES = {"general", "devices", "zone", "hotkey", "display", "layout", "quick_switch",
                 "computer", "screen"}
 
 CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
@@ -119,9 +119,9 @@ def new_model():
         "monitors": [],         # [{name, match, model, inputs {kanal: giriş}, force, desk {x,y,w,h}}]
         "layouts": [],          # [{name, displays {monitör: kanal}}]
         "hotkeys": [],          # [{keys, target, displays, layout, devices}]
-        "switch_key": {},      # {"1": {displays, layout, repeat_displays, repeat_layout}}
+        "quick_switch": {},      # {"1": {displays, layout, repeat_displays, repeat_layout}}
         "display_force": False,
-        "shared_general": {},   # switch_key_mode, switch_key_devices, follow_keyboard, ...
+        "shared_general": {},   # quick_switch_mode, quick_switch_devices, follow_keyboard, ...
         "shared_stamp": None,   # common_config.toml'un son kaydedilen/okunan damgası
         "shared_hash": None,    # ve içerik imzası
     }
@@ -274,7 +274,7 @@ def sem_hash(text):
     g = data.get("general")
     if isinstance(g, dict) and g.get("language", "tr") == "tr":
         g.pop("language", None)
-    raw = json.dumps(core.legacy_key_names(data), sort_keys=True, ensure_ascii=False, default=str)
+    raw = json.dumps(data, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12]
 
 
@@ -282,8 +282,8 @@ def parse_config_text(text):
     text = text.lstrip("﻿")
     try:
         if core.tomllib is not None:
-            return core.rename_legacy_keys(core.tomllib.loads(text))
-        return core.rename_legacy_keys(core._mini_toml_loads(text))
+            return core.tomllib.loads(text)
+        return core._mini_toml_loads(text)
     except Exception as e:
         raise SetupError(T('config okunamadı: {0}').format(e))
 
@@ -469,9 +469,9 @@ def import_shared(model, data, text=None):
                          "move_devices": l.get("move_devices", True) is not False}
                         for l in data.get("layout", []) if str(l.get("name", "")).strip()]
     model["hotkeys"] = [_hk_from_cfg(h) for h in data.get("hotkey", [])]
-    model["switch_key"] = {}
-    for k, e in (data.get("switch_key") or {}).items():
-        model["switch_key"][str(int(k))] = {
+    model["quick_switch"] = {}
+    for k, e in (data.get("quick_switch") or {}).items():
+        model["quick_switch"][str(int(k))] = {
             "displays": list(e.get("displays") or []), "layout": e.get("layout"),
             "repeat_displays": list(e.get("repeat_displays") or []),
             "repeat_layout": e.get("repeat_layout"),
@@ -517,9 +517,9 @@ def _import_legacy_shared(model, data, ch, notes):
         notes.append(T("kısayollar mevcut düzendekinden farklı; düzendekiler korundu"))
     # Hızlı Geçiş: N tuşunun "displays" ayarı N dışındaki bilgisayarlarda, "repeat_" ayarı
     # yalnız N bilgisayarında etkilidir; her biri etkili olduğu config'ten alınır.
-    for k, e in (data.get("switch_key") or {}).items():
+    for k, e in (data.get("quick_switch") or {}).items():
         n = str(int(k))
-        es = model["switch_key"].setdefault(n, _empty_es())
+        es = model["quick_switch"].setdefault(n, _empty_es())
         if int(n) == ch:
             es["repeat_displays"] = list(e.get("repeat_displays") or [])
             es["repeat_layout"] = e.get("repeat_layout")
@@ -571,7 +571,7 @@ def import_local(model, data, text=None, os_name=None, name=None, screens=None, 
         _set_enabled(model, channels)
     else:
         comp["local_hotkeys"] = [_hk_from_cfg(h) for h in data.get("hotkey", [])]
-        for t in ("display", "layout", "switch_key", "computer"):
+        for t in ("display", "layout", "quick_switch", "computer"):
             if data.get(t):
                 notes.append(T("config_<Ad>.toml [{0}] bölümü common_config.toml'da olmalı; yok sayıldı").format(t))
     comp = find_computer(model, ch)
@@ -604,7 +604,7 @@ def file_kind(text, data=None):
     data = data if data is not None else parse_config_text(text)
     if "this_channel" in data.get("general", {}):
         return "config"
-    if any(data.get(t) for t in ("display", "computer", "layout", "switch_key")) or \
+    if any(data.get(t) for t in ("display", "computer", "layout", "quick_switch")) or \
             "channels" in data.get("general", {}):
         return "common"
     return "config"
@@ -871,8 +871,8 @@ def generate_shared(model):
             if lay.get("move_devices", True) is False:
                 L.append(_line("move_devices", False, T("tüm monitörler tek bilgisayara geçse de klavye/fare geçmesin")))
     es_lines = []
-    for n in sorted(model.get("switch_key", {}), key=int):
-        e = model["switch_key"][n]
+    for n in sorted(model.get("quick_switch", {}), key=int):
+        e = model["quick_switch"][n]
         block = [(k, e.get(k)) for k in ("displays", "layout", "repeat_displays", "repeat_layout")
                  if e.get(k) and not (e.get("repeat_skip") and k.startswith("repeat_"))]
         if e.get("repeat_skip"):
@@ -881,10 +881,10 @@ def generate_shared(model):
                 and sorted(e["devices"]) != ["keyboard", "mouse"]:
             block.insert(0, ("devices", list(e["devices"])))
         if block:
-            es_lines += ["", f"[switch_key.{n}]".ljust(40) + T('  # {0} tuşu -> {1}').format(n, names.get(int(n), T('kanal ') + n))]
+            es_lines += ["", f"[quick_switch.{n}]".ljust(40) + T('  # {0} tuşu -> {1}').format(n, names.get(int(n), T('kanal ') + n))]
             es_lines += [_line(k, v) for k, v in block]
     if es_lines:
-        _sep(L, T('HIZLI GEÇİŞ TUŞLARI (switch_key_mode = "control" iken):'),
+        _sep(L, T('HIZLI GEÇİŞ TUŞLARI (quick_switch_mode = "control" iken):'),
              T("  displays / layout               : başka bilgisayardayken N'e basılınca"),
              T("  repeat_displays / repeat_layout : N bilgisayarındayken N'e tekrar basılınca"),
              T("  devices = [] : yalnız monitörler; repeat_skip = true : tekrar basınca bir şey yapma"))
@@ -1058,7 +1058,7 @@ _ERR_SECTIONS = [  # (ileti başı, tablo, ad anahtarı, sayfa, seçim türü)
     (r"\[\[zone\]\] '(.+?)':", "zone", "name", "zones", None),
     (r"(?:bölge|zone) '(.+?)':", "zone", "name", "zones", None),
     (r"\[\[hotkey\]\] '(.+?)':", "hotkey", "keys", "hotkeys", None),
-    (r"\[switch_key\.(\d)\]", "switch_key.", None, "easy", None),
+    (r"\[quick_switch\.(\d)\]", "quick_switch.", None, "quickkeys", None),
 ]
 
 
@@ -1075,7 +1075,7 @@ def _find_block(text, table, key, value):
     for i in heads:
         hd = lines[i].split("#")[0].strip()
         if key is None:
-            if hd in (f"[{table}{value}]", f"[{table}{value}]".replace(core.KEY_TABLE, core.LEGACY_TABLE)):
+            if hd == f"[{table}{value}]":
                 return i, end_of(i)
             continue
         if hd != f"[[{table}]]":
@@ -1106,7 +1106,7 @@ _ERR_FIELD_MAP = [
     ("zone", r"display|layout|monitör", "displays"),
     ("hotkey", r"tuş|keys|kısayol", "keys"),
     ("hotkey", r"", "what"),
-    ("switch_key.", r"", "what"),
+    ("quick_switch.", r"", "what"),
 ]
 
 
@@ -1149,12 +1149,11 @@ def locate_errors(check, local_text, shared_text):
         else:
             m = re.match(r"([a-z_]+)\s*=", msg)
             if m:
-                keys = "|".join([m.group(1)] + [o for o, n in core.LEGACY_KEYS.items() if n == m.group(1)])
                 e["page"] = "settings"
                 e["field"] = {"t": "setting", "name": m.group(1), "f": m.group(1)}
                 for f, text in (("local", local_text), ("common", shared_text)):
                     i = next((i for i, l in enumerate((text or "").split("\n"))
-                              if re.match(rf"\s*(?:{keys})\s*=", l)), None)
+                              if re.match(rf"\s*{m.group(1)}\s*=", l)), None)
                     if i is not None:
                         e["file"], e["from"], e["to"] = f, i, i
                         break
@@ -1333,6 +1332,27 @@ def fill_failed_from_disk(res, cfg_dir):
     return res
 
 
+def fill_unchanged_from_disk(res, cfg_dir):
+    """Değişmemiş dosya kaydedilmez; Profil de onu diskteki hâliyle gösterir (yalnız açıklamaları farklı
+    olabilir). Böylece görünüm, "Elle düzenle" ve dosyanın kendisi aynı metindir. Hatalı config'te üretilen metin
+    kalır: hatanın satırları ona göre."""
+    comps = [r for r in res.get("computers", {}).values() if not r.get("skipped")]
+    items = [r for r in comps if r.get("ok")]
+    if len(items) == len(comps):
+        items.append(res.get("shared") or {})
+    for r in items:
+        if r.get("changed") or r.get("from_disk") or not r.get("text") or not r.get("file"):
+            continue
+        try:
+            text = _read(os.path.join(cfg_dir, os.path.basename(r["file"])))
+        except (OSError, UnicodeDecodeError):
+            continue
+        sem = sem_hash(text)
+        if sem is not None and sem == sem_hash(r["text"]):
+            r["text"] = text
+    return res
+
+
 def preview(model, this_ch=None):
     this_ch = this_ch or next((c["channel"] for c in model["computers"]), 1)
     result = {}
@@ -1480,7 +1500,8 @@ def _read(path):
 
 def _migrate_model(model):
     """v1.8 düzen dosyası: ortak [general] anahtarları bilgisayarlardan ortak kısma taşınır."""
-    core.rename_legacy_keys(model)            # 2.1-rc52'ye kadarki anahtar adları
+    if "quick_switch" not in model:             # başka adla kaydedilmiş düzen: ortak ayarlar dosyadan yeniden okunur
+        model["quick_switch"], model["shared_hash"] = {}, None
     model.setdefault("shared_general", {})
     model.setdefault("shared_stamp", None)
     model.setdefault("shared_hash", None)
@@ -1490,7 +1511,7 @@ def _migrate_model(model):
             c.setdefault(k, [])
         for k in ("stamp", "base_hash", "base_sem", "export_stamp"):
             c.setdefault(k, None)
-        g = core.rename_legacy_keys(c).setdefault("general", {})
+        g = c.setdefault("general", {})
         for k in list(g):
             if k in SHARED_ONLY:
                 v = g.pop(k)
@@ -1604,6 +1625,12 @@ def load_state(cfg_path):
             t = _read(os.path.join(d, f))
             if kovmate_history.body_hash(t) == c.get("base_hash"):
                 c["base_sem"] = sem_hash(t)
+    if sh_text is not None:
+        try:
+            warnings += [T("common_config.toml: {0} tanınmıyor, yok sayıldı").format(t)
+                         for t in core.unknown_shared(parse_config_text(sh_text))]
+        except SetupError:
+            pass
     try:
         for lv, msg in kovmate_history.check_files(cfg_path):
             if lv == "uyari":
@@ -2008,7 +2035,7 @@ STOPPABLE = ("where", "log")
 
 
 TERMINAL_ALLOW = ("status", "start", "stop", "restart", "enable", "disable", "log", "check", "list",
-                  "switch", "key", "where", "check-follow", "check-switch-keys", "cookies", "release-keys", "display", "pause", "resume",
+                  "switch", "key", "where", "check-follow", "check-quick-switch", "cookies", "release-keys", "display", "pause", "resume",
                   "history", "restore", "activate", "diagnose", "hardware", "update")
 TERMINAL_DENY = ("run", "setup", "init-config", "uninstall")
 
@@ -2063,7 +2090,7 @@ def build_command(cmd, p):
         if p.get("what") in ("all", "devices", "monitors"):
             a += ["--what", p["what"]]
         return [step(*a)]
-    if cmd in ("check-switch-keys", "check-follow", "cookies"):
+    if cmd in ("check-quick-switch", "check-follow", "cookies"):
         # testler servisle aynı anda çalışmamalı: gerekirse servis durdurulup sonra başlatılır
         running = False
         if p.get("stop_service", True):
@@ -2872,6 +2899,7 @@ class SetupServer:
             return {"ok": True, "url": self.next_url}
         if path == "/api/preview":
             res = fill_failed_from_disk(preview(req["model"], req.get("channel")), self.cfg_dir)
+            res = fill_unchanged_from_disk(res, self.cfg_dir)
             ch = req.get("channel")
             r = res["computers"].get(str(ch)) if ch is not None else None
             if r is not None and not r.get("skipped"):

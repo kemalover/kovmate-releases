@@ -63,7 +63,7 @@ try:
 except ImportError:  # pragma: no cover
     kovmate_update = None
 
-__version__ = "2.1-rc53"
+__version__ = "2.1-rc54"
 
 LOG = logging.getLogger("kovmate")
 IS_WINDOWS = os.name == "nt"
@@ -100,7 +100,7 @@ FEAT_CHANGE_HOST = 0x1814
 FEAT_REPROG_V4 = 0x1B04   # tuş yönlendirme (divert)
 
 # Hızlı Geçiş (Host Switch Channel 1/2/3) tuşlarının kontrol kimlikleri
-SWITCH_KEY_CIDS = [0x00D1, 0x00D2, 0x00D3]
+QUICK_SWITCH_CIDS = [0x00D1, 0x00D2, 0x00D3]
 # Tek düğmeyle sıradaki kanala geçen farelerin alttaki düğmesi (Host Switch Channel; MX Master 3'te
 # yönlendirilebilir listede, kullanıcının tanısı 2026-12-21: 0x00D7:A0*)
 HOST_SWITCH_CID = 0x00D7
@@ -1662,11 +1662,11 @@ DEFAULTS = {
     "switch_when_locked": True,
     # Hızlı Geçiş tuşları: "native" = klavye kendisi geçer, "control" = servis yakalar
     # ve klavye + fareyi (+ monitörü) birlikte basılan kanala geçirir. 2.1-rc14'ten beri
-    # varsayılan "control" (kullanıcı: "easy switch tusu ve trigger arasinda kullanim farki
+    # varsayılan "control" (kullanıcı: "Hızlı Geçiş tuşu ve trigger arasinda kullanim farki
     # olmamasi beklenir"); klavye tuş yakalamayı desteklemiyorsa tuşlar kendi işini görür.
-    "switch_key_mode": "control",
-    "switch_key_devices": ["keyboard", "mouse"],
-    "switch_key_cids": SWITCH_KEY_CIDS,
+    "quick_switch_mode": "control",
+    "quick_switch_devices": ["keyboard", "mouse"],
+    "quick_switch_cids": QUICK_SWITCH_CIDS,
     # Kullanılan kanallar. Bir bilgisayar kaldırılınca listeden çıkarılır; o kanala giden
     # bölge, kısayol, Hızlı Geçiş tuşu ve klavye takibi yönlendirmesi devre dışı kalır.
     "channels": [1, 2, 3],
@@ -2477,82 +2477,23 @@ def _mini_toml_loads(text):
     return _TomlParser(text).parse()
 
 
-# 2.1-rc52'ye kadarki anahtar adları (2.1-rc53'te markadan bağımsız oldu). Eski config okunurken yeni ada
-# çevrilir; ikisi birden yazılıysa yeni ad geçerlidir. Dosya ilk kaydetmede yeni adlarla yazılır.
-LEGACY_KEYS = {"easy_switch_mode": "switch_key_mode", "easy_switch_devices": "switch_key_devices",
-               "easy_switch_cids": "switch_key_cids"}
-LEGACY_TABLE, KEY_TABLE = "easy_switch", "switch_key"
-
-
-def _rename(d, pairs):
-    if isinstance(d, dict):
-        for old, new in pairs:
-            if old in d:
-                v = d.pop(old)
-                d.setdefault(new, v)
-
-
-def rename_legacy_keys(data):
-    """Okunan config'te (ya da setup.json modelinde) eski anahtar adlarını yenisine çevirir."""
-    _rename(data, [(LEGACY_TABLE, KEY_TABLE)])
-    for part in ("general", "shared_general"):
-        _rename(data.get(part), LEGACY_KEYS.items())
-    return data
-
-
-def legacy_key_names(data):
-    """rename_legacy_keys'in tersi. Kayıtlı içerik özetleri (sem_hash) eski adlarla hesaplanmıştı; özet
-    değişmesin ki güncellemeden sonra dosyalar "değişmiş" görünmesin."""
-    _rename(data, [(KEY_TABLE, LEGACY_TABLE)])
-    _rename(data.get("general"), [(n, o) for o, n in LEGACY_KEYS.items()])
-    return data
-
-
-def write_legacy_keys(d):
-    """2.1-rc53'ten eski bir sürüme geçmeden önce config klasöründeki dosyaları o sürümün okuduğu adlarla
-    yazar. Dönüş: {yol: önceki içerik} (geçiş başarısız olursa geri yazılır)."""
-    paths = [os.path.join(d, f) for f in sorted(os.listdir(d))
-             if f == SHARED_FILE or (f.startswith("config_") and f.endswith(".toml"))] if os.path.isdir(d) else []
-    old = {}
-    for p in paths + [setup_json_path(d)]:
-        if not os.path.isfile(p):
-            continue
-        with open(p, "rb") as f:
-            raw = f.read()
-        text = raw.decode("utf-8-sig")
-        if p.endswith(".json"):
-            new = re.sub(r'"switch_key(_mode|_devices|_cids)?"(\s*:)', r'"easy_switch\1"\2', text)
-        else:
-            new = re.sub(r"(?m)^(\s*)switch_key(_mode|_devices|_cids)(\s*=)", r"\1easy_switch\2\3", text)
-            new = re.sub(r"(?m)^(\s*\[\s*)switch_key(\s*[.\]])", r"\1easy_switch\2", new)
-            if new != text and kovmate_history is not None:      # damgadaki özet de yeni içeriğe uysun
-                st, edited = kovmate_history.verify(text)
-                if st and not edited:
-                    new = new.replace("sig=" + st["sig"], "sig=" + kovmate_history.body_hash(new), 1)
-        if new != text:
-            old[p] = raw
-            with open(p, "wb") as f:
-                f.write(new.encode("utf-8"))
-    return old
-
-
 def toml_load(path):
     with open(path, "rb") as f:
         text = f.read().decode("utf-8-sig")   # Not Defteri'nin eklediği BOM'u da kabul et
-    return rename_legacy_keys(tomllib.loads(text) if tomllib is not None else _mini_toml_loads(text))
+    return tomllib.loads(text) if tomllib is not None else _mini_toml_loads(text)
 
 
 # Ortak ayarlar dosyası: config_<Ad>.toml ile aynı klasörde. Tüm bilgisayarlarda aynı olan
 # ayarlar (bilgisayarlar, monitörler, durumlar, Hızlı Geçiş, kısayollar) buradadır; config_<Ad>.toml
 # yalnız o bilgisayara özel ayarları (kanal, bölgeler, süreler, cihaz seçimi) taşır.
 SHARED_FILE = "common_config.toml"
-SHARED_GENERAL = ("channels", "display_force", "switch_key_mode", "switch_key_devices",
-                  "switch_key_cids", "follow_keyboard", "language", "manual_switch_display",
+SHARED_GENERAL = ("channels", "display_force", "quick_switch_mode", "quick_switch_devices",
+                  "quick_switch_cids", "follow_keyboard", "language", "manual_switch_display",
                   "devices_follow_displays", "follow_mouse", "mouse_switch_button", "safe_targets")
 # 2.1-rc30 (kullanıcı: Davranış tablosu, "her bilgisayarin altindaki kutu"): bu ortak ayarlar
 # config_<Ad>.toml'da yazılırsa o bilgisayar için ortak değerin yerine geçer
 OVERRIDABLE_GENERAL = ("devices_follow_displays", "manual_switch_display", "safe_targets", "follow_mouse")
-SHARED_TABLES = ("computer", "display", "layout", "switch_key")
+SHARED_TABLES = ("computer", "display", "layout", "quick_switch")
 LOCAL_ONLY_TABLES = ("zone", "devices", "screen")
 
 
@@ -2565,6 +2506,14 @@ def shared_path(cfg_path):
 
 def _hk_norm(keys):
     return frozenset(t.strip().lower() for t in str(keys).split("+") if t.strip())
+
+
+def unknown_shared(shared):
+    """common_config.toml'daki tanınmayan bölümler ve [general] ayarları (ör. yazım hatası): yok sayılırlar."""
+    known = SHARED_TABLES + LOCAL_ONLY_TABLES + ("general", "hotkey")
+    g = shared.get("general")
+    return ["[general] " + k for k in (g if isinstance(g, dict) else {}) if k not in SHARED_GENERAL and k not in DEFAULTS] \
+        + ["[%s]" % t for t in shared if t not in known]
 
 
 def merge_config_data(local, shared):
@@ -2584,7 +2533,7 @@ def merge_config_data(local, shared):
             if k in g and g[k] != v:
                 notes.append(T("config_<Ad>.toml [general] {0}: common_config.toml'daki değer ({1!r}) geçerli, buradaki ({2!r}) yok sayıldı").format(k, v, g[k]))
             g[k] = v
-        else:
+        elif k in DEFAULTS:
             notes.append(T("common_config.toml [general] {0}: bilgisayara özel bir ayar, ortak dosyada yok sayıldı (config_<Ad>.toml'a yazın)").format(k))
     data["general"] = g
     for t in SHARED_TABLES:
@@ -2594,6 +2543,8 @@ def merge_config_data(local, shared):
             data[t] = shared[t]
         elif t in local:
             data[t] = local[t]
+    for t in unknown_shared(shared):
+        notes.append(T("common_config.toml: {0} tanınmıyor, yok sayıldı").format(t))
     for t in LOCAL_ONLY_TABLES:
         if t in shared:
             notes.append(T("common_config.toml [{0}] bölümü: bilgisayara özel, ortak dosyada yok sayıldı (config_<Ad>.toml'a yazın)").format(t))
@@ -2662,7 +2613,7 @@ def load_config(path):
         hotkeys = data.get("hotkey", [])
         cfg["display_defs"] = data.get("display", [])
         cfg["layout_defs"] = data.get("layout", [])
-        cfg["switch_key_cfg"] = data.get("switch_key", {})
+        cfg["quick_switch_cfg"] = data.get("quick_switch", {})
         cfg["computer_defs"] = data.get("computer", [])
         cfg["screen_defs"] = data.get("screen", [])
         i18n_set_language(cfg.get("language"))
@@ -2690,7 +2641,7 @@ def load_config(path):
     cfg["shared_path"] = sp
     cfg.setdefault("display_defs", [])
     cfg.setdefault("layout_defs", [])
-    cfg.setdefault("switch_key_cfg", {})
+    cfg.setdefault("quick_switch_cfg", {})
     return cfg
 
 
@@ -2709,11 +2660,11 @@ def _channel_key(k, where):
 
 
 def parse_display_config(cfg):
-    """[[display]], [[layout]] ve [switch_key.N] bölümlerini doğrular.
+    """[[display]], [[layout]] ve [quick_switch.N] bölümlerini doğrular.
     Döner: displays {ad: {"match", "inputs": {kanal: değer}}},
            layouts  {ad: {ekran adı: kanal}},
-           easy     {kanal: {"displays", "layout", "repeat_displays", "repeat_layout"}}"""
-    displays, layouts, easy = {}, {}, {}
+           quick     {kanal: {"displays", "layout", "repeat_displays", "repeat_layout"}}"""
+    displays, layouts, quick = {}, {}, {}
     if not isinstance(cfg.get("display_force", False), bool):
         raise ValueError(T('display_force = {0!r} geçersiz; true veya false olmalı').format(cfg.get('display_force')))
     defs = cfg.get("display_defs", [])
@@ -2782,10 +2733,10 @@ def parse_display_config(cfg):
             raise ValueError(T("{0}: '{1}' adında [[layout]] yok").format(where, name))
         return name
 
-    for k, v in (cfg.get("switch_key_cfg") or {}).items():
-        ch = _channel_key(k, "[switch_key]")
-        where = f"[switch_key.{ch}]"
-        easy[ch] = {"displays": check_names(v.get("displays"), where),
+    for k, v in (cfg.get("quick_switch_cfg") or {}).items():
+        ch = _channel_key(k, "[quick_switch]")
+        where = f"[quick_switch.{ch}]"
+        quick[ch] = {"displays": check_names(v.get("displays"), where),
                     "layout": check_layout(v.get("layout"), where),
                     "repeat_displays": check_names(v.get("repeat_displays"), where),
                     "repeat_layout": check_layout(v.get("repeat_layout"), where),
@@ -2795,9 +2746,9 @@ def parse_display_config(cfg):
             devs = v.get("devices")
             if not isinstance(devs, list) or any(d not in ("keyboard", "mouse") for d in devs):
                 raise ValueError(T('{0}: devices = {1!r} geçersiz; "keyboard" ve/veya "mouse" olmalı').format(where, devs))
-            if not devs and not (easy[ch]["displays"] or easy[ch]["layout"]):
+            if not devs and not (quick[ch]["displays"] or quick[ch]["layout"]):
                 raise ValueError(T("{0}: devices = [] ise monitör ya da hazır monitör ayarı (layout) verilmeli").format(where))
-            easy[ch]["devices"] = list(devs)
+            quick[ch]["devices"] = list(devs)
     if mouse_button_cid(cfg) == -1:
         raise ValueError(T('mouse_switch_button = {0!r} geçersiz; "none", "gesture" ya da tuş kodu (ör. 0x00C3) olmalı').format(
             cfg.get("mouse_switch_button")))
@@ -2819,7 +2770,7 @@ def parse_display_config(cfg):
         where = f"[[hotkey]] '{h.get('keys', i + 1)}'"
         check_names(h.get("displays"), where)
         check_layout(h.get("layout"), where)
-    return displays, layouts, easy
+    return displays, layouts, quick
 
 
 class DisplayManager:
@@ -3041,7 +2992,7 @@ class App:
         self.cfg = cfg
         try:
             self.active = active_channels(cfg)
-            disp, layouts, self.easy_cfg = parse_display_config(cfg)
+            disp, layouts, self.quick_cfg = parse_display_config(cfg)
         except ValueError as e:
             raise SystemExit(T('Config hatası: {0}').format(e))
         self.displays = DisplayManager(disp, layouts, self.active) if disp else None
@@ -3123,7 +3074,7 @@ class App:
     def _on_conn(self, slot, linked):
         self.events.put(("conn", slot, linked))
 
-    # --- Hızlı Geçiş tuşlarını yakalama (switch_key_mode = "control") ---
+    # --- Hızlı Geçiş tuşlarını yakalama (quick_switch_mode = "control") ---
     def _on_event(self, slot, fidx, func, data):
         """Okuyucu iş parçacığından: yönlendirilmiş tuş olayı (REPROG_V4, olay 0)."""
         mb = self._mb
@@ -3141,7 +3092,7 @@ class App:
             for cid in pressed - self._mch_pressed:
                 ch = mch["cids"].get(cid)
                 if ch:
-                    self.events.put(("easy", ch))
+                    self.events.put(("quick", ch))
             self._mch_pressed = pressed
             return
         es = self._es
@@ -3153,11 +3104,11 @@ class App:
         for cid in new:
             ch = es["cids"].get(cid)
             if ch:
-                self.events.put(("easy", ch))
+                self.events.put(("quick", ch))
 
-    def switch_key_attach(self, kb, quiet=False):
+    def quick_switch_attach(self, kb, quiet=False):
         """Klavyenin Hızlı Geçiş tuşlarını servise yönlendir (geçici yönlendirme)."""
-        cids = [int(c) for c in self.cfg.get("switch_key_cids", SWITCH_KEY_CIDS)][:3]
+        cids = [int(c) for c in self.cfg.get("quick_switch_cids", QUICK_SWITCH_CIDS)][:3]
         warn = (lambda *a: None) if (quiet or self._es_warned) else LOG.warning
         try:
             if kb.name in self._es_cache:
@@ -3187,7 +3138,7 @@ class App:
             self._es_warned = True
             return False
         if not mapping:
-            warn(T("%s: Hızlı Geçiş tuşları (%s) yönlendirilemiyor; 'check-switch-keys' "
+            warn(T("%s: Hızlı Geçiş tuşları (%s) yönlendirilemiyor; 'check-quick-switch' "
                  "komutuyla kontrol edin"), kb.name, ", ".join(f"0x{c:04X}" for c in cids))
             self._es_warned = True
             self._es_capable[kb.name] = False
@@ -3199,7 +3150,7 @@ class App:
                  ", ".join(str(c) for c in sorted(mapping.values())))
         return True
 
-    def switch_key_release(self):
+    def quick_switch_release(self):
         """Yönlendirmeyi kaldır: klavye tuşları yeniden kendi işlevini görsün."""
         es, self._es = self._es, None
         if not es or not self.rx:
@@ -3215,13 +3166,13 @@ class App:
         (Host Switch Channel 0x00D1..0x00D3) klavyedeki Hızlı Geçiş tuşları gibi yakalanır
         (2.1-rc30, kullanıcı: "o tuslara erisebildiginde, klavyedeki ayni davranis olmali").
         Tek düğmeyle sıradakine geçen farelerde bu düğmeler listede yoktur."""
-        if ms is None or str(self.cfg.get("switch_key_mode", "control")).lower() != "control":
+        if ms is None or str(self.cfg.get("quick_switch_mode", "control")).lower() != "control":
             return False
         try:
             fi = self.rx.feature_index(ms.slot, FEAT_REPROG_V4) or 0
             ctrls = dict(self.rx.list_controls(ms.slot, fi) or []) if fi else {}
             mapping = {}
-            for ch, cid in enumerate(SWITCH_KEY_CIDS, start=1):
+            for ch, cid in enumerate(QUICK_SWITCH_CIDS, start=1):
                 flags = ctrls.get(cid)
                 if flags is not None and flags & 0x20 and self.rx.set_divert(ms.slot, fi, cid, True) is not None:
                     mapping[cid] = ch
@@ -3245,7 +3196,7 @@ class App:
         cid = mouse_button_cid(self.cfg)
         auto = False
         if not cid and not has_ch and \
-                str(self.cfg.get("switch_key_mode", "control")).lower() == "control":
+                str(self.cfg.get("quick_switch_mode", "control")).lower() == "control":
             # 2.1-rc48: farenin alttaki kanal düğmesi yakalanabiliyorsa Hızlı Geçiş tuşu gibi
             # (sıradaki bilgisayar) servis geçirir; yakalanamazsa fare takibi devam eder
             cid, auto, quiet = HOST_SWITCH_CID, True, True
@@ -3303,7 +3254,7 @@ class App:
     def shutdown(self):
         if self.rx:
             self.mouse_button_release()
-            self.switch_key_release()
+            self.quick_switch_release()
             self.rx.close()
         if self.displays:
             self.displays.close()
@@ -3327,18 +3278,18 @@ class App:
             return [d]
         return displays
 
-    def easy_first_stage(self, ch, es_devices=("keyboard", "mouse"), ecfg=None):
-        """Hızlı Geçiş N tuşu (başka bilgisayardayken): [switch_key.N] ayarındaki cihazlar ve monitörler.
+    def quick_first_stage(self, ch, es_devices=("keyboard", "mouse"), ecfg=None):
+        """Hızlı Geçiş N tuşu (başka bilgisayardayken): [quick_switch.N] ayarındaki cihazlar ve monitörler.
         Servis tuşa basılınca, `kovmate key N` (Ana sayfa › Hemen geçir, 2.1-rc44) aynı işi yapar."""
-        ecfg = self.easy_cfg.get(ch, {}) if ecfg is None else ecfg
-        # 2.1-rc30: tuşa özel cihazlar ([switch_key.N] devices; [] = yalnız monitörler)
+        ecfg = self.quick_cfg.get(ch, {}) if ecfg is None else ecfg
+        # 2.1-rc30: tuşa özel cihazlar ([quick_switch.N] devices; [] = yalnız monitörler)
         k_devs = tuple(ecfg["devices"]) if ecfg.get("devices") is not None else tuple(es_devices)
         if "keyboard" in k_devs:
-            self.switch_key_release()
+            self.quick_switch_release()
         ok = True
         if k_devs:
             ok = bool(self.switch(ch, roles=k_devs))
-        # [switch_key.N] monitör yazmıyorsa: hedefte ekran yoksa varsayılan
+        # [quick_switch.N] monitör yazmıyorsa: hedefte ekran yoksa varsayılan
         # monitör de geçer, varsa yalnız klavye/fare (kural 5a/6b)
         es_disp = self.screen_for(ch, ecfg.get("displays"), ecfg.get("layout")) \
             if k_devs else ecfg.get("displays")
@@ -3632,9 +3583,9 @@ class App:
             ch = self.displays.none_here_target(this_ch)
         if ch is None or ch not in self.active or ch == this_ch:
             return None
-        devs = (getattr(self, "easy_cfg", None) or {}).get(ch, {}).get("devices")
+        devs = (getattr(self, "quick_cfg", None) or {}).get(ch, {}).get("devices")
         if devs is not None and "keyboard" not in devs:
-            return None                   # [switch_key.N] klavyeyi götürmüyor: fare tuşu da götürmez
+            return None                   # [quick_switch.N] klavyeyi götürmüyor: fare tuşu da götürmez
         LOG.info(T("Fare kendi düğmesiyle ayrıldı, monitör kanal %d'ye geçti; klavye de gönderiliyor"), ch)
         if not self.switch(ch, roles=("keyboard",), auto=True):
             return None
@@ -3644,7 +3595,7 @@ class App:
         """B tarafı: fare geldi, klavye gelmedi. Fare kendi kanal düğmesiyle geldiyse bu,
         klavyede bu bilgisayarın Hızlı Geçiş tuşuna basmakla aynı sayılır (2.1-rc48, kullanıcı:
         "Mouse'un altinda bulunan kanal gecis dugmesi ile gecildiginde monitorler hatali gecis
-        yapiyor ... Klavye easy-switch tuslarinda bir sikinti olmuyor"): [switch_key.<bu kanal>]
+        yapiyor ... Klavye Hızlı Geçiş tuşlarında bir sikinti olmuyor"): [quick_switch.<bu kanal>]
         monitör ya da hazır ayar yazıyorsa onlar buraya alınır. Yazmıyorsa (ya da hepsi zaten
         buradaysa) bu bilgisayara girişi olan ve başka bilgisayarı gösteren bir monitör (önce
         varsayılan monitör) çekilir. Önceki bilgisayar monitör değişimini görüp klavyeyi gönderir.
@@ -3653,7 +3604,7 @@ class App:
         if not dm or this_ch is None or self.resolve("keyboard") is not None:
             return None
         cur = self.monitor_channels()
-        ecfg = (getattr(self, "easy_cfg", None) or {}).get(this_ch, {})
+        ecfg = (getattr(self, "quick_cfg", None) or {}).get(this_ch, {})
         if ecfg.get("displays") or ecfg.get("layout"):
             mp = dm.mapping(this_ch, ecfg.get("displays"), ecfg.get("layout"))
             todo = [n for n, c in mp.items() if n in cur and cur[n] != c]
@@ -3758,8 +3709,8 @@ class App:
         this_ch = cfg.get("this_channel")
         follow = bool(cfg.get("follow_keyboard"))
         follow_target = cfg.get("follow_keyboard_target")
-        es_on = str(cfg.get("switch_key_mode", "control")).lower() == "control"
-        es_devices = tuple(cfg.get("switch_key_devices", ["keyboard", "mouse"]))
+        es_on = str(cfg.get("quick_switch_mode", "control")).lower() == "control"
+        es_devices = tuple(cfg.get("quick_switch_devices", ["keyboard", "mouse"]))
         if es_on:
             LOG.info(T("Hızlı Geçiş modu: control (tuşlar yakalanır, klavye + fare birlikte geçer)"))
             if follow:
@@ -3795,7 +3746,7 @@ class App:
         if es_on:
             kb = next((d for d in self.devices.values() if d.kind == 0), None)
             if kb:
-                self.switch_key_attach(kb)
+                self.quick_switch_attach(kb)
         # 2.1-rc30: kanal düğmeli fareler için Servis yönetsin modunda da fare bağlanınca bakılır
         mb_on = bool(mouse_button_cid(cfg)) or es_on
         # yalnız kanal düğmeleri için taranmış fareye bakılır (resolve yeniden sorgular, geç yanıtta önbelleği değiştirir)
@@ -3857,7 +3808,7 @@ class App:
                 if es_on:
                     kb = next((d for d in self.devices.values() if d.kind == 0), None)
                     if kb:
-                        self.switch_key_attach(kb, quiet=True)
+                        self.quick_switch_attach(kb, quiet=True)
 
             # duraklatma (2.1-rc22): servis açık kalır, otomatik geçiş yapılmaz, tuşlar serbest
             if now >= next_pause:
@@ -3867,7 +3818,7 @@ class App:
                     paused = True
                     LOG.info(T("Otomatik geçişler duraklatıldı%s"), T(" (saat %s'e kadar)") % time.strftime(
                         "%H:%M", time.localtime(p["until"])) if p["until"] else "")
-                    self.switch_key_release()
+                    self.quick_switch_release()
                     self.mouse_button_release()
                 elif not p and paused:
                     paused = False
@@ -3880,7 +3831,7 @@ class App:
                     if es_on:
                         kb = next((d for d in self.devices.values() if d.kind == 0), None)
                         if kb:
-                            self.switch_key_attach(kb, quiet=True)
+                            self.quick_switch_attach(kb, quiet=True)
                     if mb_on:
                         self.mouse_button_attach(mb_dev(), quiet=True)
             if paused:
@@ -3908,7 +3859,7 @@ class App:
                         if es_on and not self._es:
                             kb = next((d for d in self.devices.values() if d.kind == 0), None)
                             if kb:
-                                self.switch_key_attach(kb, quiet=True)
+                                self.quick_switch_attach(kb, quiet=True)
                     else:
                         self.events.put(("conn", a, True))
 
@@ -3966,10 +3917,10 @@ class App:
                         if nxt is None:
                             continue
                         LOG.info(T("Fare geçiş düğmesi -> kanal %d"), nxt)
-                        ev = ("easy", nxt)
-                    if ev[0] == "easy":
+                        ev = ("quick", nxt)
+                    if ev[0] == "quick":
                         ch = ev[1]
-                        ecfg = self.easy_cfg.get(ch, {})
+                        ecfg = self.quick_cfg.get(ch, {})
                         if ch == this_ch:
                             # zaten bu bilgisayardayken tekrar basıldı: yalnız ekranlar
                             if ecfg.get("repeat_skip"):
@@ -3996,7 +3947,7 @@ class App:
                         # Klavye diğer bilgisayara yönlendirilmemiş (doğal) hâlde varsın;
                         # oradaki servis tuşları yeniden yakalar. Servis yoksa tuşlar
                         # orada normal çalışmaya devam eder.
-                        self.easy_first_stage(ch, es_devices)
+                        self.quick_first_stage(ch, es_devices)
                         if engine:
                             engine.disarm(time.monotonic())
                         continue
@@ -4007,7 +3958,7 @@ class App:
                         self.scan([slot], tries=3 if is_direct_slot(slot) else 1)
                         d = self.devices.get(slot)
                         if d is not None and es_on and d.kind == 0:
-                            self.switch_key_attach(d)
+                            self.quick_switch_attach(d)
                         if d is not None and not (follow and d.kind in POINTER_KINDS):
                             self.mark_seen(d, this_ch)   # takip işaretini read_follow_mark okur
                         if d is not None and d.kind == 0:
@@ -4954,17 +4905,17 @@ def config_check(cfg_path, quiet=False, history=True):
         return 1
     try:
         active = active_channels(cfg)
-        disp, layouts, easy = parse_display_config(cfg)
+        disp, layouts, quick = parse_display_config(cfg)
     except ValueError as e:
         print(T('HATA: {0}').format(e))
         return 1
-    mode = str(cfg.get("switch_key_mode", "control")).lower()
+    mode = str(cfg.get("quick_switch_mode", "control")).lower()
     if mode not in ("native", "control"):
-        print(T('HATA: switch_key_mode = {0!r} geçersiz; "native" veya "control" olmalı').format(mode))
+        print(T('HATA: quick_switch_mode = {0!r} geçersiz; "native" veya "control" olmalı').format(mode))
         return 1
-    bad = [d for d in cfg.get("switch_key_devices", []) if d not in ("keyboard", "mouse")]
+    bad = [d for d in cfg.get("quick_switch_devices", []) if d not in ("keyboard", "mouse")]
     if bad:
-        print(T('HATA: switch_key_devices içinde geçersiz değer: {0}').format(bad))
+        print(T('HATA: quick_switch_devices içinde geçersiz değer: {0}').format(bad))
         return 1
     this_ch = cfg.get("this_channel")
     out(T('Config geçerli ({0}): {1} bölge, {2} kısayol, bu bilgisayar kanal {3}').format(cfg_path, len(zones), len(hks), this_ch))
@@ -5027,12 +4978,12 @@ def config_check(cfg_path, quiet=False, history=True):
             out(f"    {name} ({d['match']}): {ins}{note}")
         for name, l in layouts.items():
             out(T("  yerleşim '{0}': ").format(name) + ", ".join(T('{0} -> kanal {1}').format(d, c) for d, c in l.items()))
-    for ch, e in sorted(easy.items()):
+    for ch, e in sorted(quick.items()):
         a = disp_note(ch, e["displays"], e["layout"])
         r = disp_note(ch, e["repeat_displays"], e["repeat_layout"])
         out(f"  Hızlı Geçiş {ch}:{a or T(' ekran yok')}" + (T('; bu bilgisayardayken tekrar:{0}').format(r) if r else ""))
-    if easy and mode != "control":
-        out(T("  UYARI: [switch_key.N] ekran ayarları yalnız switch_key_mode = \"control\" iken çalışır"))
+    if quick and mode != "control":
+        out(T("  UYARI: [quick_switch.N] ekran ayarları yalnız quick_switch_mode = \"control\" iken çalışır"))
     for z in zones:
         if z.target is not None and z.target not in active:
             out(T("  bölge '{0}' -> kanal {1}  (kanal kapalı, kullanılmayacak)").format(z.name, z.target))
@@ -5040,7 +4991,7 @@ def config_check(cfg_path, quiet=False, history=True):
     if cfg.get("follow_keyboard") and ft and int(ft) not in active:
         out(T('  UYARI: follow_keyboard_target = {0} kapalı; etkin kanallardan biri kullanılacak').format(ft))
     out(T("  Hızlı Geçiş modu: {0}").format(mode)
-        + (T(' ({0} birlikte geçer)').format(', '.join(cfg.get('switch_key_devices', [])))
+        + (T(' ({0} birlikte geçer)').format(', '.join(cfg.get('quick_switch_devices', [])))
            if mode == "control" else ""))
     if mode == "control" and cfg.get("follow_keyboard"):
         out(T("  (follow_keyboard yalnızca tuşlar yakalanamazsa yedek olarak çalışır)"))
@@ -5654,9 +5605,9 @@ def mouse_buttons_of(app, ms):
     ok = lambda cid: bool((ctrls.get(cid) or 0) & 0x20)
     # 2.1-rc32: geçiş için seçilebilecek gerçek düğmeler (yönlendirilebilir, sanal olmayan, kanal düğmeleri dışında)
     # (MX Anywhere 3: 0x52 orta, 0x53 geri, 0x56 ileri, 0xC4 SmartShift; 0xD7 sanal hareket düğmesi)
-    usable = sorted(c for c, f in ctrls.items() if f & 0x20 and not f & 0x80 and c not in SWITCH_KEY_CIDS)
+    usable = sorted(c for c, f in ctrls.items() if f & 0x20 and not f & 0x80 and c not in QUICK_SWITCH_CIDS)
     # 2.1-rc49: "host_switch" = alttaki tek kanal düğmesi (0x00D7) yönlendirilebilir; servis 2.1-rc48'den beri yakalar
-    return {"channels": any(ok(c) for c in SWITCH_KEY_CIDS), "gesture": ok(MOUSE_BUTTON_CIDS["gesture"]),
+    return {"channels": any(ok(c) for c in QUICK_SWITCH_CIDS), "gesture": ok(MOUSE_BUTTON_CIDS["gesture"]),
             "host_switch": ok(HOST_SWITCH_CID), "buttons": usable}
 
 
@@ -6159,7 +6110,7 @@ def print_mouse_controls(app):
     print("  " + " ".join(f"0x{c:04X}:{f:02X}" + ("*" if f & 0x20 else "") for c, f in ctrls))
 
 
-def cmd_check_switch_keys(app, args):
+def cmd_check_quick_switch(app, args):
     """Klavyenin Hızlı Geçiş tuşlarının yakalanıp yakalanamadığını dener."""
     if not app.open_receiver():
         return 1
@@ -6182,9 +6133,9 @@ def cmd_check_switch_keys(app, args):
         print(T('{0}: tuş listesi okunamadı ({1})').format(kb.name, e))
         return 2
     if not fi or not ctrls:
-        print(T('{0}: tuş yönlendirme özelliği (0x1B04) yok; switch_key_mode = "control" kullanılamaz.').format(kb.name))
+        print(T('{0}: tuş yönlendirme özelliği (0x1B04) yok; quick_switch_mode = "control" kullanılamaz.').format(kb.name))
         return 2
-    want = [int(c) for c in app.cfg.get("switch_key_cids", SWITCH_KEY_CIDS)][:3]
+    want = [int(c) for c in app.cfg.get("quick_switch_cids", QUICK_SWITCH_CIDS)][:3]
     avail = dict(ctrls)
     print(T('{0}: {1} tuş/kontrol. Yönlendirilebilenler (cid):').format(kb.name, len(ctrls)))
     print("  " + " ".join(f"0x{c:04X}" for c, f in ctrls if f & 0x20))
@@ -6195,11 +6146,11 @@ def cmd_check_switch_keys(app, args):
         ok_all &= f is not None and bool(f & 0x20)
         print(T('  Hızlı Geçiş {0} (0x{1:04X}): {2}').format(ch, cid, state))
     if not ok_all:
-        print(T("\nHızlı Geçiş tuşlarının hepsi yakalanamıyor; switch_key_mode = \"control\" "
+        print(T("\nHızlı Geçiş tuşlarının hepsi yakalanamıyor; quick_switch_mode = \"control\" "
               "bu klavyede çalışmaz.\n(Kodlar farklıysa yukarıdaki listeden bulup "
-              "switch_key_cids ayarına yazabilirsiniz.)"))
+              "quick_switch_cids ayarına yazabilirsiniz.)"))
         return 2
-    if not app.switch_key_attach(kb):
+    if not app.quick_switch_attach(kb):
         print(T("Yönlendirme komutu başarısız oldu."))
         return 2
     here = kb.cur_host + 1
@@ -6213,13 +6164,13 @@ def cmd_check_switch_keys(app, args):
                 ev = app.events.get(timeout=0.2)
             except queue.Empty:
                 continue
-            if ev[0] == "easy":
+            if ev[0] == "quick":
                 seen.add(ev[1])
                 print(T('  Hızlı Geçiş {0} algılandı (klavye yerinde kaldı)').format(ev[1]))
     finally:
-        app.switch_key_release()
+        app.quick_switch_release()
     if seen:
-        print(T('\nBAŞARILI: {0} tuşları yakalandı. Config\'de switch_key_mode = "control" kullanabilirsiniz.').format(sorted(seen)))
+        print(T('\nBAŞARILI: {0} tuşları yakalandı. Config\'de quick_switch_mode = "control" kullanabilirsiniz.').format(sorted(seen)))
         return 0
     print(T("\nHiçbir tuş algılanmadı."))
     return 2
@@ -6242,7 +6193,7 @@ def cmd_release_keys(app, args):
     if not fi:
         print(T('{0}: tuş yönlendirme özelliği yok; yapılacak bir şey yok.').format(kb.name))
         return 0
-    cids = [int(c) for c in app.cfg.get("switch_key_cids", SWITCH_KEY_CIDS)][:3]
+    cids = [int(c) for c in app.cfg.get("quick_switch_cids", QUICK_SWITCH_CIDS)][:3]
     done = 0
     for cid in cids:
         try:
@@ -6361,7 +6312,7 @@ def cmd_key(app, args):
     if not app.open_receiver():
         return 1
     app.scan()
-    ecfg = dict(app.easy_cfg.get(ch, {}))
+    ecfg = dict(app.quick_cfg.get(ch, {}))
     what = getattr(args, "what", None)
     if what:
         mons = [n for n, d in app.displays.defs.items() if ch in d["inputs"]] if app.displays else []
@@ -6370,8 +6321,8 @@ def cmd_key(app, args):
         if what == "monitors" and not mons:
             print(T("Kanal {0} bilgisayarına bağlı monitör tanımlı değil.").format(ch))
             return 2
-    es_devices = tuple(app.cfg.get("switch_key_devices", ["keyboard", "mouse"]))
-    ok, k_devs, done = app.easy_first_stage(ch, es_devices, ecfg)
+    es_devices = tuple(app.cfg.get("quick_switch_devices", ["keyboard", "mouse"]))
+    ok, k_devs, done = app.quick_first_stage(ch, es_devices, ecfg)
     if done:
         print(T("Monitörler geçirildi: {0}").format(", ".join(done)))
     if k_devs and not ok:
@@ -6514,7 +6465,7 @@ def main(argv=None):
     sub.add_parser("where", help=T("imleç konumu, bölgeler ve kısayollar"))
     sub.add_parser("check-follow", help=T("farenin klavye takibi için not (çerez) desteğini dene"))
     sub.add_parser("cookies", help=T("klavye ve farenin hafızasını (kanal işaretleri) yalnız okur"))
-    sub.add_parser("check-switch-keys", help=T("klavyenin Hızlı Geçiş tuşları yakalanabiliyor mu?"))
+    sub.add_parser("check-quick-switch", help=T("klavyenin Hızlı Geçiş tuşları yakalanabiliyor mu?"))
     sub.add_parser("release-keys", help=T("Hızlı Geçiş tuşlarını serbest bırak"))
     pp = sub.add_parser("pause", help=T("otomatik geçişleri duraklat: pause [dakika] (0 = devam ettirene kadar)"))
     pp.add_argument("minutes", type=int, nargs="?", default=0)
@@ -6555,7 +6506,7 @@ def main(argv=None):
     # --pause komuttan önce ya da sonra yazılabilsin (Başlat menüsü kısayolu ve Uygulamalar
     # listesindeki kaldırma kaydı "restart --pause" / "uninstall --pause" biçiminde çağırır)
     pause = "--pause" in argv
-    argv = ["check-switch-keys" if a == "check-easyswitch" else a for a in argv if a != "--pause"]   # eski komut adı
+    argv = [a for a in argv if a != "--pause"]
     try:
         args = ap.parse_args(argv)
     except SystemExit:
@@ -6759,8 +6710,8 @@ def _device_command(cmd, args, cfg_path):
             return cmd_check_follow(app, args)
         if cmd == "cookies":
             return cmd_cookies(app, args)
-        if cmd == "check-switch-keys":
-            return cmd_check_switch_keys(app, args)
+        if cmd == "check-quick-switch":
+            return cmd_check_quick_switch(app, args)
         if cmd == "release-keys":
             return cmd_release_keys(app, args)
         # --- run: servisin kendisi ---

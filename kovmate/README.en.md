@@ -4,7 +4,7 @@
 
 # kovmate
 
-**Version 2.1-rc53** · Linux + Windows · No network needed · [Türkçe](README.md)
+**Version 2.1-rc54** · Linux + Windows · No network needed · [Türkçe](README.md)
 
 Moves a keyboard and mouse that can switch channels between channels 1–3 through the
 **USB receiver** or **Bluetooth** connection (mixed works too) on each computer; optionally it switches the **monitor
@@ -154,7 +154,7 @@ when the installation ends.
 **In a terminal:**
 
 ```bash
-unzip ~/Downloads/kovmate-v2.1-rc53.zip -d ~/kovmate-install
+unzip ~/Downloads/kovmate-v2.1-rc54.zip -d ~/kovmate-install
 cd ~/kovmate-install/kovmate
 bash scripts/install-linux.sh --lang en          # install in the terminal
 bash scripts/install-linux.sh --lang en --web    # or install in the browser
@@ -259,7 +259,7 @@ automatically: `config.toml` → `config_<Name>.toml` (name from the computer na
 `ortak.toml` → `common_config.toml`, the old history folder → `config_backup`, this computer's config
 → `settings.json`. Stamps in old files are read too.
 
-Change the version number in the zip name (`v2.1-rc53`) to match the file you downloaded.
+Change the version number in the zip name (`v2.1-rc54`) to match the file you downloaded.
 
 #### Updating from the app and automatically
 
@@ -530,12 +530,12 @@ Only one service can run at a time. A second copy exits saying "the service is a
 | `kovmate list` | Receiver, paired devices and this computer's channel |
 | `kovmate where` | Monitors, zones, hotkeys and the live pointer position |
 | `kovmate switch 1` | Manual switch (`--only mouse` / `--only keyboard`; if that computer has no monitor the default monitor moves too, `--display NAME\|none`) |
-| `kovmate check-switch-keys` | Can the keyboard's Quick Switch keys be captured? (live test) |
+| `kovmate check-quick-switch` | Can the keyboard's Quick Switch keys be captured? (live test) |
 | `kovmate check-follow` | Does the mouse support the redirect used by keyboard follow? |
 | `kovmate release-keys` | Releases Quick Switch keys that stayed captured |
 | `kovmate -v run` | Runs the service in the foreground with a verbose log (`stop` first) |
 
-Before the `check-*` tests stop the service (`kovmate stop`) or set `switch_key_mode`
+Before the `check-*` tests stop the service (`kovmate stop`) or set `quick_switch_mode`
 to `"native"`; otherwise the service and the test react at the same time.
 
 <a id="monitor-komutlari"></a>
@@ -670,7 +670,7 @@ this computer's entry (`activation`). Only a definite mismatch blocks:
 - the config is for a computer with another operating system;
 - the monitors can be read but none of the monitors (serial numbers) in the config is there;
 - there is neither a USB receiver nor a compatible keyboard or mouse connected over Bluetooth;
-- the config asks for a specific receiver type (`receiver = "c548"`, the receiver's USB ID) and this computer has another.
+- the config asks for a specific receiver type (`receiver = "bolt"` or `"unifying"`) and this computer has another.
 
 If the monitors cannot be read (e.g. they show the other computer at that moment) or some are
 missing, there is only a warning. With a blocked config the service does not switch (`kovmate start`
@@ -688,7 +688,7 @@ Sections:
 | `[devices]` | config | Selection by name if several keyboards/mice are paired | [Troubleshooting](#sorun-giderme) |
 | `[[zone]]` | config | Switching with a screen edge / corner / area | [Zones](#bolgeler) |
 | `[[hotkey]]` | shared (local additions) | Switching with a hotkey | [Hotkeys](#kisayollar) |
-| `[switch_key.N]` | shared | Monitors to switch on Quick Switch key N | [Quick Switch keys](#switch-keys), [Monitors](#monitorler) |
+| `[quick_switch.N]` | shared | Monitors to switch on Quick Switch key N | [Quick Switch keys](#switch-keys), [Monitors](#monitorler) |
 | `[[display]]` | shared | Monitor definition: serial number, channel → input, `force` | [Monitors](#monitorler) |
 | `[[layout]]` | shared | Named monitor placement | [Monitors](#monitorler) |
 
@@ -727,7 +727,7 @@ kovmate restore 12           # restore (the current version is added to the hist
 
 ### General settings (`[general]`)
 
-`channels`, `display_force`, `switch_key_mode`, `switch_key_devices`, `switch_key_cids`,
+`channels`, `display_force`, `quick_switch_mode`, `quick_switch_devices`, `quick_switch_cids`,
 `follow_keyboard` and `language` are in **`common_config.toml`** (the same on all computers); the others
 are in `config_<Name>.toml`. In the single-file layout they are all in `config_<Name>.toml`.
 
@@ -740,7 +740,7 @@ are in `config_<Name>.toml`. In the single-file layout they are all in `config_<
 | `switch_when_locked` | `true` | Linux: edge and hotkey switching on the lock screen. `false` = off. |
 | `backend` | `auto` | Pointer source: `gnome`, `x11`, `hyprland`, `windows`. |
 | `display_force` | `false` | Monitor input: `false` = read first, no command if already right; `true` = always sent. See [Monitors](#monitorler). |
-| `switch_key_mode` | `control` | See [Quick Switch keys](#switch-keys). |
+| `quick_switch_mode` | `control` | See [Quick Switch keys](#switch-keys). |
 | `follow_keyboard` | `false` | See [Quick Switch keys](#switch-keys). |
 | `follow_mouse` | `true` | When the mouse switches with its own channel button, the monitor and keyboard follow. See [Switching with the mouse](#fare-gecis). |
 | `mouse_switch_button` | `"none"` | `"gesture"` = the mouse's thumb (gesture) button switches to the next computer; a control code also works (e.g. `"0x00C3"`). See [Switching with the mouse](#fare-gecis). |
@@ -857,7 +857,7 @@ target_channel = 1
 
 ### Quick Switch keys
 
-#### `switch_key_mode = "control"`
+#### `quick_switch_mode = "control"`
 
 When the 1/2/3 keys on the keyboard are pressed, the keyboard does not switch by itself. The key
 is diverted to the service with HID++ `REPROG_CONTROLS_V4` (`0x1B04`); the service moves
@@ -865,7 +865,7 @@ is diverted to the service with HID++ `REPROG_CONTROLS_V4` (`0x1B04`); the servi
 the switch is instant, and the keyboard going to sleep does not move the mouse. Keys, edges and
 hotkeys follow the same rule:
 
-- If the trigger names monitors (`[switch_key.N]`, or the zone's or hotkey's `displays` /
+- If the trigger names monitors (`[quick_switch.N]`, or the zone's or hotkey's `displays` /
   `layout`), those monitors switch.
 - If it names none and the target computer has no screen at that moment, the default monitor
   switches too (`manual_switch_display`; if empty, the first monitor with an input for N). If the
@@ -881,17 +881,17 @@ hotkeys follow the same rule:
 
 ```toml
 [general]
-switch_key_mode = "control"                  # "control" (default) | "native"
-switch_key_devices = ["keyboard", "mouse"]   # devices that switch on a key press
-# switch_key_cids = [0x00D1, 0x00D2, 0x00D3] # if the key codes differ
+quick_switch_mode = "control"                  # "control" (default) | "native"
+quick_switch_devices = ["keyboard", "mouse"]   # devices that switch on a key press
+# quick_switch_cids = [0x00D1, 0x00D2, 0x00D3] # if the key codes differ
 ```
 
 To check it:
 
-1. While the keyboard is on a computer, run `check-switch-keys` there. The command says whether
+1. While the keyboard is on a computer, run `check-quick-switch` there. The command says whether
    the keys can be captured and runs a 20-second live test. First press that computer's own
    channel key; the keyboard must not switch during the test.
-2. If the test fails (the keyboard does not support it), you can set `switch_key_mode = "native"`
+2. If the test fails (the keyboard does not support it), you can set `quick_switch_mode = "native"`
    on **all computers** and restart the services.
 
 Things to know:
@@ -972,7 +972,7 @@ monitors that showed A. The service must be running on both computers.
 keyboard, mouse and monitor to the next computer, like a Quick Switch key. While on, the button's own
 function (assignments made in the mouse's own software) does not work. Another button can be given by its control code; the
 mouse's divertable controls are marked with `*` in the full diagnostics and in
-`kovmate check-switch-keys`. If newer models list the channel button as divertable, it can be used
+`kovmate check-quick-switch`. If newer models list the channel button as divertable, it can be used
 the same way.
 
 <a id="monitorler"></a>
@@ -1031,19 +1031,19 @@ each monitor is connected to.
 | Duplicate mode | — (detected automatically) | If a computer's monitors are in **duplicate** mode (Windows: "Duplicate these displays"; Linux: same image in GNOME/X11), that computer counts them as one screen. Switches still move only the monitors named in the trigger; the other one keeps showing this computer. Zones defined at another screen position never trigger in duplicate mode; the service log and the app (Edges and corners, Detect) warn about them. |
 | Manual switch | `manual_switch_display = "sag"` (`common_config.toml` `[general]`) | On a manual switch (the “Keyboard and mouse →” button on the Home page or `switch N`), if no defined monitor is on the target computer this monitor moves there too (so the keyboard and mouse don't end up on a computer with no screen). Empty = the first monitor with an input for the target channel, `"none"` = none. In the app: Behavior. |
 | `[[hotkey]]`, `[[zone]]` | `target_channel` = this computer + `displays` | Pulls the monitors to this computer; keyboard/mouse stay |
-| `[switch_key.N]` | `displays`, `layout` | When Quick Switch N is pressed |
-| `[switch_key.N]` | `repeat_displays`, `repeat_layout` | When N is pressed again while already on channel N |
+| `[quick_switch.N]` | `displays`, `layout` | When Quick Switch N is pressed |
+| `[quick_switch.N]` | `repeat_displays`, `repeat_layout` | When N is pressed again while already on channel N |
 
-The `[switch_key.N]` settings work when `switch_key_mode = "control"` (only then do we know
+The `[quick_switch.N]` settings work when `quick_switch_mode = "control"` (only then do we know
 which channel's key was pressed).
 
 Example: Ubuntu on both monitors, Windows only on the right one.
 
 ```toml
-[switch_key.1]              # 1: keyboard/mouse and the right monitor to Windows; left stays on Ubuntu
+[quick_switch.1]              # 1: keyboard/mouse and the right monitor to Windows; left stays on Ubuntu
 displays = ["right"]
 
-[switch_key.2]              # 2: keyboard/mouse to Ubuntu; the right monitor stays on Windows
+[quick_switch.2]              # 2: keyboard/mouse to Ubuntu; the right monitor stays on Windows
 displays = []
 repeat_displays = ["right"]  # pressing 2 again while on Ubuntu brings the right monitor to Ubuntu too
 ```
@@ -1250,7 +1250,7 @@ Stop the service (`kovmate stop`) and test the parts separately with these comma
 | `kovmate list` | Is the receiver found, are the keyboard/mouse visible, this computer's channel |
 | `kovmate where` | Monitor coordinates, zones and the live pointer position |
 | `kovmate switch 1` | Keyboard/mouse channel change (independent of the service) |
-| `kovmate check-switch-keys` | Can the Quick Switch keys be captured |
+| `kovmate check-quick-switch` | Can the Quick Switch keys be captured |
 | `kovmate check-follow` | Does the mouse support the redirect used by keyboard follow |
 | `kovmate display list` | Are the monitors visible over DDC/CI, their current inputs |
 | `kovmate display set SERIAL-RIGHT hdmi1` | Does a single monitor's input change |

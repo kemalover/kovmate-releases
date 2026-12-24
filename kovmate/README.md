@@ -4,7 +4,7 @@
 
 # kovmate
 
-**Sürüm 2.1-rc53** · Linux + Windows · Ağ gerekmez · [English](README.en.md)
+**Sürüm 2.1-rc54** · Linux + Windows · Ağ gerekmez · [English](README.en.md)
 
 Kanal geçişi yapabilen klavye ve fareyi, her bilgisayardaki **USB alıcısı** ya da
 **Bluetooth** bağlantısı (karışık da olur) üzerinden kanallar (1–3) arasında geçirir; isterseniz **monitörlerin girişini** de aynı anda
@@ -145,7 +145,7 @@ bu kullanıcıya ait geçici bir dosyada durur ve kurulum bitince silinir.
 **Terminalde:**
 
 ```bash
-unzip ~/İndirilenler/kovmate-v2.1-rc53.zip -d ~/kovmate-kurulum
+unzip ~/İndirilenler/kovmate-v2.1-rc54.zip -d ~/kovmate-kurulum
 cd ~/kovmate-kurulum/kovmate
 bash scripts/install-linux.sh            # terminalde kurulum
 bash scripts/install-linux.sh --web      # ya da tarayıcıda kurulum
@@ -248,7 +248,7 @@ Sürüm değişirken (güncelleme ya da eski sürüme geçiş) config dosyaları
 `common_config.toml`, eski geçmiş klasörü → `config_backup`, bu bilgisayarın config'i →
 `settings.json`. Eski dosyalardaki damgalar da okunur.
 
-Zip adındaki sürüm numarasını (`v2.1-rc53`) indirdiğiniz dosyaya göre değiştirin.
+Zip adındaki sürüm numarasını (`v2.1-rc54`) indirdiğiniz dosyaya göre değiştirin.
 
 #### Uygulamadan ve otomatik güncelleme
 
@@ -517,12 +517,12 @@ Aynı anda yalnızca bir servis çalışabilir. İkinci bir kopya başlatılırs
 | `kovmate list` | Alıcı, eşli cihazlar ve bu bilgisayarın kanalı |
 | `kovmate where` | Monitörler, bölgeler, kısayollar ve canlı imleç konumu |
 | `kovmate switch 1` | Elle geçiş (`--only mouse` / `--only keyboard`; o bilgisayarda hiç monitör yoksa varsayılan monitör de geçer, `--display AD\|none`) |
-| `kovmate check-switch-keys` | Klavyenin Hızlı Geçiş tuşları yakalanabiliyor mu? (canlı test) |
+| `kovmate check-quick-switch` | Klavyenin Hızlı Geçiş tuşları yakalanabiliyor mu? (canlı test) |
 | `kovmate check-follow` | Fare, klavye takibindeki yönlendirmeyi destekliyor mu? |
 | `kovmate release-keys` | Yakalı kalan Hızlı Geçiş tuşlarını serbest bırakır |
 | `kovmate -v run` | Servisi ayrıntılı günlükle ön planda çalıştırır (önce `stop`) |
 
-`check-*` testlerinden önce servisi durdurun (`kovmate stop`) ya da `switch_key_mode`
+`check-*` testlerinden önce servisi durdurun (`kovmate stop`) ya da `quick_switch_mode`
 ayarını `"native"` yapın; aksi hâlde servis ile test aynı anda tepki verir.
 
 <a id="monitor-komutlari"></a>
@@ -656,7 +656,7 @@ bilgisayarın kaydında (`activation`) saklanır. Yalnız kesin uyuşmazlık eng
 - config başka işletim sisteminin bilgisayarı için;
 - monitörler okunabildiği hâlde config'teki monitörlerin (seri numarası) hiçbiri yok;
 - USB alıcısı da Bluetooth'a bağlı uyumlu klavye/fare de yok;
-- config belirli bir alıcı türü istiyor (`receiver = "c548"`, alıcının USB kimliği), bu bilgisayardaki başka tür.
+- config belirli bir alıcı türü istiyor (`receiver = "bolt"` ya da `"unifying"`), bu bilgisayardaki başka tür.
 
 Monitörler okunamıyorsa (ör. o an diğer bilgisayarı gösteriyorlar) ya da bir kısmı eksikse yalnız
 uyarılır. Engellenen config'te servis geçiş yapmaz (`kovmate start` başlatmaz, servis açılışta
@@ -674,7 +674,7 @@ Bölümler:
 | `[devices]` | config | Birden çok klavye/fare eşliyse adla seçim | [Sorun giderme](#sorun-giderme) |
 | `[[zone]]` | config | Ekran kenarı / köşesi / alanı ile geçiş | [Bölgeler](#bolgeler) |
 | `[[hotkey]]` | ortak (yerel ek) | Kısayol tuşu ile geçiş | [Kısayollar](#kisayollar) |
-| `[switch_key.N]` | ortak | Hızlı Geçiş N tuşunda geçecek monitörler | [Hızlı Geçiş tuşları](#switch-keys), [Monitörler](#monitorler) |
+| `[quick_switch.N]` | ortak | Hızlı Geçiş N tuşunda geçecek monitörler | [Hızlı Geçiş tuşları](#switch-keys), [Monitörler](#monitorler) |
 | `[[display]]` | ortak | Monitör tanımı: seri numarası, kanal → giriş, `force` | [Monitörler](#monitorler) |
 | `[[layout]]` | ortak | Adlandırılmış monitör yerleşimi | [Monitörler](#monitorler) |
 
@@ -713,7 +713,7 @@ kovmate restore 12           # geri yükle (mevcut hâl de geçmişe eklenir), s
 
 ### Genel ayarlar (`[general]`)
 
-`channels`, `display_force`, `switch_key_mode`, `switch_key_devices`, `switch_key_cids`,
+`channels`, `display_force`, `quick_switch_mode`, `quick_switch_devices`, `quick_switch_cids`,
 `follow_keyboard` ve `language` **`common_config.toml`**'dadır (tüm bilgisayarlarda aynı); diğerleri `config_<Ad>.toml`'da.
 Tek dosya düzeninde hepsi `config_<Ad>.toml`'dadır.
 
@@ -726,7 +726,7 @@ Tek dosya düzeninde hepsi `config_<Ad>.toml`'dadır.
 | `switch_when_locked` | `true` | Linux: kilit ekranında kenar ve kısayol geçişi. `false` = kapalı. |
 | `backend` | `auto` | İmleç kaynağı: `gnome`, `x11`, `hyprland`, `windows`. |
 | `display_force` | `false` | Monitör girişi: `false` = önce okunur, zaten doğruysa komut gönderilmez; `true` = her seferinde gönderilir. Bkz. [Monitörler](#monitorler). |
-| `switch_key_mode` | `control` | Bkz. [Hızlı Geçiş tuşları](#switch-keys). |
+| `quick_switch_mode` | `control` | Bkz. [Hızlı Geçiş tuşları](#switch-keys). |
 | `follow_keyboard` | `false` | Bkz. [Hızlı Geçiş tuşları](#switch-keys). |
 | `follow_mouse` | `true` | Fare kendi kanal düğmesiyle geçince monitör ve klavye de izler. Bkz. [Fareyle geçiş](#fare-gecis). |
 | `mouse_switch_button` | `"none"` | `"gesture"` = farenin başparmak (hareket) düğmesi sıradaki bilgisayara geçirir; tuş kodu da verilebilir (ör. `"0x00C3"`). Bkz. [Fareyle geçiş](#fare-gecis). |
@@ -841,14 +841,14 @@ target_channel = 1
 
 ### Hızlı Geçiş tuşları
 
-#### `switch_key_mode = "control"` (varsayılan)
+#### `quick_switch_mode = "control"` (varsayılan)
 
 Klavyedeki 1/2/3 tuşlarına basıldığında klavye kendisi geçmez. Tuş HID++
 `REPROG_CONTROLS_V4` (`0x1B04`) ile servise yönlendirilir; servis **klavye ile fareyi
 birlikte** basılan kanala geçirir. Hedef kesin bilinir, geçiş anında olur ve klavyenin
 uykuya geçmesi fareyi taşımaz. Tuş, kenar ve kısayol aynı kurala uyar:
 
-- Tetikleyicide monitör yazılıysa (`[switch_key.N]`, bölgenin ya da kısayolun `displays` /
+- Tetikleyicide monitör yazılıysa (`[quick_switch.N]`, bölgenin ya da kısayolun `displays` /
   `layout`'u) o monitörler geçer.
 - Monitör yazılı değilse ve hedef bilgisayarda o an hiç ekran yoksa varsayılan monitör de geçer
   (`manual_switch_display`; boşsa N girişi tanımlı ilk monitör). Hedefte zaten bir ekran varsa
@@ -863,17 +863,17 @@ klavyenin kendi işini görür (yalnız klavye geçer) ve günlüğe uyarı yaz�
 
 ```toml
 [general]
-switch_key_mode = "control"                  # "control" (varsayılan) | "native"
-switch_key_devices = ["keyboard", "mouse"]   # basılınca geçecek cihazlar
-# switch_key_cids = [0x00D1, 0x00D2, 0x00D3] # tuş kodları farklıysa
+quick_switch_mode = "control"                  # "control" (varsayılan) | "native"
+quick_switch_devices = ["keyboard", "mouse"]   # basılınca geçecek cihazlar
+# quick_switch_cids = [0x00D1, 0x00D2, 0x00D3] # tuş kodları farklıysa
 ```
 
 Denetlemek için:
 
-1. Klavye bir bilgisayardayken orada `check-switch-keys` çalıştırın. Komut tuşların
+1. Klavye bir bilgisayardayken orada `check-quick-switch` çalıştırın. Komut tuşların
    yakalanıp yakalanamadığını söyler ve 20 saniyelik canlı test yapar. Önce o bilgisayarın
    kendi kanal tuşuna basın; test sırasında klavye geçmemeli.
-2. Test başarısızsa (klavye desteklemiyorsa) **tüm bilgisayarlarda** `switch_key_mode = "native"`
+2. Test başarısızsa (klavye desteklemiyorsa) **tüm bilgisayarlarda** `quick_switch_mode = "native"`
    yapıp servisleri yeniden başlatabilirsiniz.
 
 Bilmeniz gerekenler:
@@ -947,7 +947,7 @@ değişikliğine bakar. İki bilgisayarda da servis çalışmalıdır.
 **Başparmak (hareket) düğmesi** (`mouse_switch_button = "gesture"`, varsayılan kapalı): düğmeye basınca
 klavye, fare ve monitör sıradaki bilgisayara geçer, Hızlı Geçiş tuşu gibi. Açıkken düğmenin kendi
 işi (farenin kendi yazılımındaki atamalar) çalışmaz. Başka bir düğme için tuş kodu yazılabilir; farenin
-yönlendirilebilir tuşları tam tanıda ve `kovmate check-switch-keys` çıktısında `*` ile görünür.
+yönlendirilebilir tuşları tam tanıda ve `kovmate check-quick-switch` çıktısında `*` ile görünür.
 Yeni modellerde kanal düğmesi yönlendirilebilir olarak görünürse aynı yolla kullanılabilir.
 
 <a id="monitorler"></a>
@@ -1005,19 +1005,19 @@ olduğu kanallar yazılır.
 | Çoğalt modu | — (kendiliğinden algılanır) | Bir bilgisayarda monitörler **çoğalt** modundaysa (Windows: "Bu ekranları çoğalt"; Linux: GNOME/X11'de aynı görüntü) o bilgisayar onları tek ekran sayar. Geçişlerde yine yalnız tetikleyicide yazan monitörler geçer; diğeri bu bilgisayarın görüntüsünü göstermeye devam eder. Başka bir ekran konumuna tanımlı bölgeler çoğalt modunda tetiklenmez; servis günlüğü ve uygulama (Kenar ve köşeler, Algıla) bunu uyarır. |
 | Elle geçiş | `manual_switch_display = "sag"` (`common_config.toml` `[general]`) | Ana sayfadaki “Klavye ve fare →” düğmesiyle ya da `switch N` ile elle geçişte, hedef bilgisayarda hiç monitör yoksa bu monitör de oraya geçer (klavye/fare ekransız bir bilgisayarda kalmasın). Boşsa hedef kanala girişi tanımlı ilk monitör, `"none"` ise hiçbiri. Uygulamada: Davranış. |
 | `[[hotkey]]`, `[[zone]]` | `target_channel` = bu bilgisayar + `displays` | Monitörleri bu bilgisayara çeker; klavye/fare yerinde kalır |
-| `[switch_key.N]` | `displays`, `layout` | Hızlı Geçiş N'e basınca |
-| `[switch_key.N]` | `repeat_displays`, `repeat_layout` | Zaten kanal N'deyken N'e tekrar basınca |
+| `[quick_switch.N]` | `displays`, `layout` | Hızlı Geçiş N'e basınca |
+| `[quick_switch.N]` | `repeat_displays`, `repeat_layout` | Zaten kanal N'deyken N'e tekrar basınca |
 
-`[switch_key.N]` ayarları `switch_key_mode = "control"` iken çalışır (tuşun hangi kanala
+`[quick_switch.N]` ayarları `quick_switch_mode = "control"` iken çalışır (tuşun hangi kanala
 basıldığını ancak o zaman biliriz).
 
 Örnek: Ubuntu iki monitörde, Windows yalnız sağda.
 
 ```toml
-[switch_key.1]              # 1: klavye/fare ve sağ monitör Windows'a; sol Ubuntu'da kalır
+[quick_switch.1]              # 1: klavye/fare ve sağ monitör Windows'a; sol Ubuntu'da kalır
 displays = ["sag"]
 
-[switch_key.2]              # 2: klavye/fare Ubuntu'ya; sağ monitör Windows'ta kalır
+[quick_switch.2]              # 2: klavye/fare Ubuntu'ya; sağ monitör Windows'ta kalır
 displays = []
 repeat_displays = ["sag"]    # Ubuntu'dayken 2'ye tekrar basınca sağ monitör de Ubuntu'ya
 ```
@@ -1222,7 +1222,7 @@ Servisi durdurup (`kovmate stop`) şu komutlarla parçaları ayrı ayrı deneyin
 | `kovmate list` | Alıcı bulunuyor mu, klavye/fare görünüyor mu, bu bilgisayarın kanalı |
 | `kovmate where` | Monitör koordinatları, bölgeler ve canlı imleç konumu |
 | `kovmate switch 1` | Klavye/fare kanal değişimi (servisten bağımsız) |
-| `kovmate check-switch-keys` | Hızlı Geçiş tuşları yakalanabiliyor mu |
+| `kovmate check-quick-switch` | Hızlı Geçiş tuşları yakalanabiliyor mu |
 | `kovmate check-follow` | Fare, klavye takibindeki yönlendirmeyi destekliyor mu |
 | `kovmate display list` | Monitörler DDC/CI ile görünüyor mu, şu anki girişleri |
 | `kovmate display set SERIAL-RIGHT hdmi1` | Tek monitörün girişi değişiyor mu |

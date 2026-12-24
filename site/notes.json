@@ -14,5 +14,9 @@
  "2.1-rc53": {
   "tr": ["Klavyedeki 1, 2, 3 tuşlarının adı artık “Hızlı Geçiş”", "Hakkında sayfasında sürüm sayfası ve GitHub adresi", "Ayar dosyalarını kopyalamadan önce bütün bilgisayarları rc53'e güncelleyin"],
   "en": ["Keys 1, 2 and 3 on the keyboard are now called “Quick Switch”", "The About page shows the release page and the GitHub address", "Update every computer to rc53 before you copy settings files between them"]
+ },
+ "2.1-rc54": {
+  "tr": ["Hızlı Geçiş ayarlarının dosyadaki adı “quick_switch” oldu; eski adlar okunmaz, common_config.toml elle düzeltilmeli", "Ayar dosyasında tanınmayan adlar uyarı olarak gösterilir", "Bütün bilgisayarları rc54'e güncelleyin"],
+  "en": ["Quick Switch settings are now named “quick_switch” in the file; old names are not read, so edit common_config.toml by hand", "Names that are not recognised in a settings file are shown as a warning", "Update every computer to rc54"]
  }
 }

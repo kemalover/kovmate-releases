@@ -13,7 +13,7 @@ switch_when_locked = true                 # switch via zones and hotkeys while t
 follow_keyboard_target = 1                # channel the mouse goes to first with keyboard follow
 
 [devices]
-receiver = "auto"                         # auto | "c548" | "/dev/hidraw3"
+receiver = "auto"                         # auto | "bolt" | "unifying" | "/dev/hidraw3"
 keyboard = "auto"                         # auto | slot number (1..6) | part of the name, e.g. "Keys"
 mouse = "auto"                            # auto | slot number | part of the name, e.g. "Mouse"
 devices = ["keyboard", "mouse"]           # devices switched by zones by default

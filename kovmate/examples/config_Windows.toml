@@ -13,7 +13,7 @@ switch_when_locked = true                 # ekran kilitliyken bölge ve kısayol
 follow_keyboard_target = 2                # klavye takibinde farenin önce gideceği kanal
 
 [devices]
-receiver = "auto"                         # auto | "c548" | "/dev/hidraw3"
+receiver = "auto"                         # auto | "bolt" | "unifying" | "/dev/hidraw3"
 keyboard = "auto"                         # auto | slot numarası (1..6) | ad parçası, ör. "Keys"
 mouse = "auto"                            # auto | slot numarası | ad parçası, ör. "Mouse"
 devices = ["keyboard", "mouse"]           # bölgelerde varsayılan olarak geçirilecek cihazlar
