@@ -1,8 +1,7 @@
 """kovmate güncelleme: yeni sürümü kullanıcının verdiği yerde arar, indirir, denetler ve kurar.
 
-Kaynak bilgisayara özeldir (settings.json `update_from`): "internet" (varsayılan, DEFAULT_SOURCE), "own": `update_source`
-adresi ya da "shared" (2.2): common_config.toml'daki `update_source` ve `update_period`; bu bilgisayarda seçim yapılmamışsa ortak
-ayar kullanılır. Adres, internet gerektirmez:
+Kaynak bilgisayara özeldir (settings.json `update_from`): "internet" (varsayılan, DEFAULT_SOURCE) ya da "own": `update_source`
+adresi, internet gerektirmez:
   - HTTP(S) sunucusu:   http://192.168.1.10:8000/kovmate/   (IP ya da ad)
   - dosya sunucusu ya da başka bir bilgisayarın paylaşılan klasörü: \\\\SUNUCU\\paylasim\\kovmate,
     smb://sunucu/paylasim/kovmate
@@ -21,9 +20,8 @@ sürümlerdir; kullanıcı "Belirli bir sürüm" ile seçer. Bu listeyi 2.1-rc49
 Yollar update.json'un bulunduğu yere göredir. "zip" ve "files"tan biri yeter; ikisi de yazılıysa ve ilki
 yerinde yoksa diğeri kullanılır (zip'i koymak ya da açıp kovmate/ klasörünü koymak yeterli).
 
-`update_mode`: "manual" (varsayılan; yalnız kullanıcı isteyince) | "auto" (çalışan servis `update_period`
-dakikada bir, varsayılan günde bir denetler, yeni sürüm varsa kurar). Uygulama sayfası her açıldığında ayrıca yalnız
-bakılır (check_on_open); bu, otomatik denetimin zamanını değiştirmez. Kurulumu yeni paketin kendi betiği yapar (KOVMATE_UPDATE=1);
+`update_mode`: "manual" (varsayılan; yalnız kullanıcı isteyince) | "auto" (çalışan servis günde bir
+denetler, yeni sürüm varsa kurar). Kurulumu yeni paketin kendi betiği yapar (KOVMATE_UPDATE=1);
 başarısız olursa eski program dosyaları geri konur.
 """
 import hashlib
@@ -56,7 +54,7 @@ IS_WINDOWS = os.name == "nt"
 WIN_NO_WINDOW = 0x08000000
 
 MODES = ("manual", "auto")
-ORIGINS = ("internet", "own", "shared")      # settings.json `update_from`
+ORIGINS = ("internet", "own")      # settings.json `update_from`
 # kovmate'in indirme sitesi (2.1-rc51): kaynak seçilmemişse buradan
 DEFAULT_SOURCE = "https://kemalover.github.io/kovmate-releases/"
 METHODS = ("zip", "files")
@@ -68,14 +66,10 @@ MAX_ZIP = 200 * 1024 * 1024
 MAX_UNPACKED = 500 * 1024 * 1024
 MAX_MANIFEST = 1024 * 1024
 MAX_FILES = 2000
-PERIOD = 24 * 60            # otomatik denetim aralığı, dakika (settings.json `update_period`)
-MAX_PERIOD = 365 * 24 * 60
+DAY = 24 * 3600
 RETRY = 3600                # kaynağa ulaşılamazsa bir sonraki deneme
 FIRST_DELAY = 120           # servis (oturum) açıldıktan sonra ilk denetim
 FOLDER_TIMEOUT = 45         # kapalı bir bilgisayarın paylaşımı uzun süre yanıt vermeyebilir
-
-
-_STATE_LOCK = threading.Lock()
 
 
 class UpdateError(Exception):
@@ -438,47 +432,18 @@ def own_source(d):
     return str(_core().local_settings(d).get("update_source") or "")
 
 
-def _period(v):
-    return v if isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= MAX_PERIOD else None
-
-
-def shared_settings(d):
-    """common_config.toml'daki (kaynak, aralık); yazılmamışsa None. Dosyayla bütün bilgisayarlara taşınır."""
-    core = _core()
-    try:
-        g = core.toml_load(os.path.join(d, core.SHARED_FILE)).get("general") or {}
-        src = str(g.get("update_source") or "").strip()
-        src = DEFAULT_SOURCE if src.lower() == "internet" else clean_source(src)
-        return src or None, _period(g.get("update_period"))
-    except (OSError, ValueError, AttributeError, UpdateError):      # dosya yok ya da bozuk: hatayı config denetimi gösterir
-        return None, None
-
-
-def origin(d):
-    """Kaynak nereden: internet | own | shared. `update_from` yazılmamışsa: önceden adres yazmış olanınki korunur,
-    yoksa ortak ayar, o da yoksa internet."""
+def uses_internet(d):
+    """`update_from` yazılmamışsa: önceden adres yazmış olanın kaynağı korunur, yazmamış olanınki internettir."""
     chosen, own = _core().local_settings(d).get("update_from"), own_source(d)
-    if chosen in ("internet", "own"):
-        return chosen
-    if chosen != "shared" and own:
-        return "internet" if own.rstrip("/").lower() == DEFAULT_SOURCE.rstrip("/") else "own"
-    return "shared" if shared_settings(d)[0] else "internet"
+    if chosen in ORIGINS:
+        return chosen == "internet"
+    return not own or own.rstrip("/").lower() == DEFAULT_SOURCE.rstrip("/")
 
 
 def settings(d):
-    """(kaynak, kip) — config klasörü d'nin settings.json'ından, bu bilgisayar için. Kip hep bilgisayara özeldir."""
-    mode, where = _core().local_settings(d).get("update_mode"), origin(d)
-    src = own_source(d) if where == "own" else shared_settings(d)[0] if where == "shared" else DEFAULT_SOURCE
-    return src or "", mode if mode in MODES else "manual"
-
-
-def uses_internet(d):
-    return settings(d)[0] == DEFAULT_SOURCE
-
-
-def period(d):
-    """Otomatik denetim aralığı (dakika): bilgisayara özel, yoksa ortak, yoksa günde bir."""
-    return _period(_core().local_settings(d).get("update_period")) or shared_settings(d)[1] or PERIOD
+    """(kaynak, kip) — config klasörü d'nin settings.json'ından, bu bilgisayar için."""
+    mode = _core().local_settings(d).get("update_mode")
+    return DEFAULT_SOURCE if uses_internet(d) else own_source(d), mode if mode in MODES else "manual"
 
 
 def state_path():
@@ -495,11 +460,6 @@ def read_state():
 
 
 def write_state(**kw):
-    with _STATE_LOCK:          # aynı anda açılan iki sayfa
-        return _write_state(kw)
-
-
-def _write_state(kw):
     d = read_state()
     d.update(kw)
     d = {k: v for k, v in d.items() if v is not None}
@@ -555,8 +515,7 @@ def info(d):
     st, cur = read_state(), current_version()
     same_src = st.get("source") == src
     latest = st.get("latest") if same_src else None
-    sh, sh_period = shared_settings(d)
-    return {"source": src, "from": origin(d), "shared": sh, "shared_period": sh_period, "internet": uses_internet(d), "site": DEFAULT_SOURCE, "own": own_source(d), "mode": mode, "period": period(d), "current": cur, "running": _core().__version__,
+    return {"source": src, "internet": uses_internet(d), "site": DEFAULT_SOURCE, "own": own_source(d), "mode": mode, "current": cur, "running": _core().__version__,
             "installed": installed_version() is not None, "ready": ready_version(),
             "latest": latest, "newer": bool(latest and is_newer(latest, cur)),
             "notes": st.get("notes") if same_src else None,
@@ -568,42 +527,27 @@ def info(d):
             "needs_admin": st.get("needs_admin"), "last": st.get("last")}
 
 
-def check(d, auto=False):
-    """Kaynağa bakar, sonucu durum dosyasına yazar; paketi döndürür. `tried` yalnız otomatik denetimin zamanıdır:
-    sayfa açılışı ya da "Şimdi denetle" sıradaki otomatik güncellemeyi geciktirmez."""
+def check(d):
+    """Kaynağa bakar, sonucu durum dosyasına yazar; paketi döndürür."""
     src, _ = settings(d)
-    now, st = time.time(), read_state()
-    when = {"tried": now} if auto else {"tried": None} if st.get("source") != src else {}
+    now = time.time()
     try:
         pkg = find_latest(src)
     except UpdateError as e:
-        write_state(source=src, error=str(e), offline=True, **when)      # kaynağa bakılamadı (kurulum hatası değil)
+        write_state(source=src, tried=now, error=str(e), offline=True)      # kaynağa bakılamadı (kurulum hatası değil)
         raise
-    if not auto and st.get("error"):
-        when = {"tried": None}                 # kaynağa yeniden ulaşıldı: otomatik denetim beklemesin
-    write_state(source=src, checked=now, **when, latest=pkg["version"], notes=pkg["notes"], error=None, offline=None,
+    write_state(source=src, tried=now, checked=now, latest=pkg["version"], notes=pkg["notes"], error=None, offline=None,
                 versions=[{"version": e["version"], "date": e["date"]} for e in [pkg] + pkg["versions"]])
     return pkg
 
 
-def check_on_open(d):
-    """Uygulama sayfası açılınca ya da yenilenince: kaynak yazılıysa yeni sürüm var mı diye yalnız bakar, kurmaz."""
-    if os.environ.get("KOVMATE_NO_OPEN_CHECK") or not settings(d)[0] or in_progress():      # testler ağa çıkmasın
-        return False
-    try:
-        check(d)
-    except UpdateError as e:
-        LOG.info("update: %s", e)
-    return True
-
-
 def forget_check():
-    """Otomatik kip açılınca servis ilk denetimi bir aralık beklemeden (birkaç dakika içinde) yapar."""
+    """Otomatik kip açılınca servis ilk denetimi bir gün beklemeden (birkaç dakika içinde) yapar."""
     write_state(tried=None, checked=None)
 
 
 def due(d, now=None):
-    """Otomatik kipte denetim zamanı geldi mi?"""
+    """Otomatik kipte günlük denetim zamanı geldi mi?"""
     src, mode = settings(d)
     if mode != "auto" or not src:
         return False
@@ -614,8 +558,7 @@ def due(d, now=None):
     tried, checked = float(st.get("tried") or 0), float(st.get("checked") or 0)
     if tried > now or checked > now:         # saat geri alınmış
         return True
-    every = period(d) * 60
-    return now - tried >= (min(RETRY, every) if st.get("error") else every)
+    return now - tried >= (RETRY if st.get("error") else DAY)
 
 
 # ---------------------------------------------------------------------------
@@ -837,8 +780,8 @@ def cmd_update(args, cfg_path):
             pass
     try:
         if args.source is not None:
-            if args.source.strip().lower() in ("internet", "shared", ""):
-                core.set_local_settings(d, update_from=args.source.strip().lower() or "internet")
+            if args.source.strip().lower() in ("internet", ""):
+                core.set_local_settings(d, update_from="internet")
             else:
                 core.set_local_settings(d, update_source=clean_source(args.source), update_from="own")
         if args.mode:
@@ -848,13 +791,13 @@ def cmd_update(args, cfg_path):
         src, mode = settings(d)
         if args.source is not None or args.mode:
             print(T("Güncelleme kaynağı: {0}").format(src or "–"))
-            print(T("Güncelleme: {0}").format(T("{0} dakikada bir denetle ve kendiliğinden kur").format(period(d)) if mode == "auto" else T("elle")))
+            print(T("Güncelleme: {0}").format(T("günde bir denetle ve kendiliğinden kur") if mode == "auto" else T("elle")))
             return 0
         if auto and not due(d):
             return 0
         before = read_state().get("error")
         print(T("==> Yeni sürüm aranıyor: {0}").format(src or "–"), flush=True)
-        pkg = check(d, auto=auto)
+        pkg = check(d)
         cur = current_version()
         if args.list:
             for e in [pkg] + pkg["versions"]:
@@ -894,7 +837,7 @@ def cmd_update(args, cfg_path):
         if uses_internet(d) and read_state().get("offline"):
             print(T("Bu bilgisayar internete çıkmıyorsa kendi kaynağınızı yazın: kovmate update --source ADRES"))
         if auto:
-            write_state(error=str(e))          # en geç bir saat sonra yeniden denenir
+            write_state(error=str(e))          # bir saat sonra yeniden denenir
             if str(e) != before:               # internetsiz bilgisayarda her saat aynı satır işlem kaydını doldurmasın
                 _record(d, str(e), False)
         return 1
@@ -910,7 +853,7 @@ def _record(d, detail, ok):
 
 
 # ---------------------------------------------------------------------------
-# düzenli denetim (servis)
+# günlük denetim (servis)
 # ---------------------------------------------------------------------------
 
 def spawn_auto(cfg_path):
@@ -936,7 +879,7 @@ def spawn_auto(cfg_path):
     return True
 
 
-def start_daily(cfg_path, first=FIRST_DELAY, every=30):
+def start_daily(cfg_path, first=FIRST_DELAY, every=600):
     """Servisin arka plan iş parçacığı. Ayar her seferinde yeniden okunur: servisi yeniden başlatmak gerekmez."""
     d = os.path.dirname(os.path.abspath(cfg_path))
 
@@ -945,7 +888,7 @@ def start_daily(cfg_path, first=FIRST_DELAY, every=30):
         while True:
             try:
                 if due(d):
-                    LOG.info(T("Güncelleme denetimi başlatılıyor"))
+                    LOG.info(T("Günlük güncelleme denetimi başlatılıyor"))
                     spawn_auto(cfg_path)
             except Exception as e:           # güncelleme servisi hiçbir durumda durdurmasın
                 LOG.warning(T("Güncelleme denetimi başlatılamadı: %s"), e)

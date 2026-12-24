@@ -18,9 +18,5 @@
  "2.1-rc54": {
   "tr": ["Hızlı Geçiş ayarlarının dosyadaki adı “quick_switch” oldu; eski adlar okunmaz, common_config.toml elle düzeltilmeli", "Ayar dosyasında tanınmayan adlar uyarı olarak gösterilir", "Bütün bilgisayarları rc54'e güncelleyin"],
   "en": ["Quick Switch settings are now named “quick_switch” in the file; old names are not read, so edit common_config.toml by hand", "Names that are not recognised in a settings file are shown as a warning", "Update every computer to rc54"]
- },
- "2.2": {
-  "tr": ["Resmî sürüm: 2.1 adaylarındaki bütün yenilikler", "Sayfa her açıldığında yeni sürüme bakılır; otomatik güncellemenin aralığı ayarlanabilir", "Güncelleme kaynağı common_config.toml ile bütün bilgisayarlara taşınabilir"],
-  "en": ["Official release: everything from the 2.1 candidates", "Looks for a new version every time the page opens; the automatic update interval can be set", "The update source can be carried to all computers with common_config.toml"]
  }
 }

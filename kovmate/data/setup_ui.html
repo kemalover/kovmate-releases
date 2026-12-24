@@ -2682,28 +2682,6 @@ async function saveUpdatePrefs(prefs) {
   try { await api("/api/prefs", { prefs }); } catch (e) { toast(e.message, 5000); return false; }
   await refreshInfo(); return true;
 }
-// 2.2 (kullanıcı: "kovmate sayfasi her acildiginda(refresh dahil) yeni uygulama var mi diye otomatik sorgulasin eger
-// adresler tanimlanmis ise"): arka planda, sayfayı bekletmeden; sonuç Ana sayfadaki "Yeni sürüm hazır" notunda
-function checkOnOpen() {
-  api("/api/update_check", { open: true }).then((r) => { if (r.checked && !S.updChecking) return refreshInfo(); }).catch(() => {});
-}
-// 2.2 (kullanıcı: "otomatik guncelleme periyou gelistirici modunda set edilebilsin. gun/saat/dakika cozunurlugunde")
-const UPD_UNITS = () => [[1440, T("gün"), T("günde bir"), (n) => T("{0} günde bir", n)], [60, T("saat"), T("saatte bir"), (n) => T("{0} saatte bir", n)], [1, T("dakika"), T("dakikada bir"), (n) => T("{0} dakikada bir", n)]];
-const updUnit = (min) => UPD_UNITS().find((x) => min % x[0] === 0);
-function updEvery(min) { const x = updUnit(min), n = min / x[0]; return n === 1 ? x[2] : x[3](n); }
-function periodRow(u) {
-  const e = S.updEvery || (S.updEvery = { n: u.period / updUnit(u.period)[0], unit: updUnit(u.period)[0] });
-  const n = h("input", { type: "number", id: "updevery", min: 1, step: 1, value: e.n, "aria-label": T("Denetim aralığı"), style: { width: "80px" } });
-  const unit = h("select", { id: "updunit", "aria-label": T("Birim") }, UPD_UNITS().map((x) => h("option", { value: x[0], selected: x[0] === e.unit ? "" : null }, x[1])));
-  const val = () => e.n * e.unit, good = () => Number.isInteger(e.n) && e.n >= 1 && val() <= 365 * 1440;
-  const btn = h("button", { class: "btn small", id: "updeverysave", onclick: async () => {
-    if (await saveUpdatePrefs({ update_period: val() === (u.shared_period || 1440) ? null : val() })) { S.updEvery = null; renderPage(); toast(T("Kaydedildi")); } } }, T("Uygula"));
-  const sync = () => { btn.disabled = !good() || val() === u.period; };
-  n.addEventListener("input", () => { e.n = Number(n.value); sync(); });
-  unit.addEventListener("change", () => { e.unit = Number(unit.value); sync(); });
-  sync();
-  return h("div", { class: "row", id: "updperiod", style: { margin: "8px 0 0 26px" } }, h("span", { class: "lbl" }, T("Denetim aralığı")), n, unit, btn);
-}
 async function checkUpdate() {
   if (S.updChecking) return;
   const inp = document.getElementById("updsrc");
@@ -2829,38 +2807,14 @@ function updateNote(u) {
 }
 // 2.1-rc51 (kullanıcı: "online güncelleme için bu adres girili olsun. Eğer bilgisayarlar kapalı bir ağda ise ... elle adres girme
 // secenegimiz olsun"): İnternet hazır seçili, altında tam adresi yazar; "Kendi kaynağım" adres alanını açar, adres saklanır
-// 2.2 (kullanıcı: "guncelleme kaynagi common configte de olsa ve tum bilgisayarlara tasiyabilsek"): kaynak ve aralık ortak
-// ayara yazılır (Kaydet ile); kaydedilince bu bilgisayar da ortak ayarı kullanır. Elle/otomatik seçimi bilgisayara özel kalır
-function shareUpdate(u) {
-  const g = shared();
-  g.update_source = u.internet ? "internet" : u.source;
-  if (u.period !== 1440) g.update_period = u.period; else delete g.update_period;
-  S.updShare = true; changed(); renderPage();
-}
-async function sharedUpdateSaved() {
-  if (!S.updShare) return;
-  S.updShare = false;
-  if (shared().update_source) await saveUpdatePrefs({ update_from: "shared", update_period: null });
-}
-function shareRow(u) {
-  if (!lvl("detailed") || !u.source || u.shared === undefined || fresh()) return null;
-  const g = shared(), want = g.update_source ? (g.update_source === "internet" ? u.site : g.update_source) : null;
-  if (S.updShare && want) return h("div", { class: "note info", id: "updsharing", style: { marginTop: "12px" } },
-    T("Kaydet'e basınca kaynak ve denetim aralığı common_config.toml'a yazılır. Diğer bilgisayarlara bu dosyayla taşınır (Profil sayfası)."),
-    /^(https?|smb):|^\\\\/i.test(u.source) ? null : h("div", {}, T("Bu klasör yolu diğer bilgisayarlarda da açılabilmeli: {0}", u.source)));
-  if (u.shared === u.source && (u.shared_period || 1440) === u.period) return null;
-  return h("div", { class: "row", style: { marginTop: "12px" } }, h("button", { class: "btn small", id: "updshare", onclick: () => shareUpdate(u) }, T("Bütün bilgisayarlarda kullan")),
-    h("span", { class: "hint" }, T("Kaynağı ve denetim aralığını ortak ayara yazar.")));
-}
 async function setUpdateFrom(v) {
   S.updSrc = null; S.updPick = false;
-  if (!await saveUpdatePrefs(v === "shared" ? { update_from: v, update_period: null } : { update_from: v })) return;
+  if (!await saveUpdatePrefs({ update_from: v })) return;
   if (v === "own") openUpdateSettings(); else renderPage();
 }
 function updateCard() {
   const u = (S.info || {}).update; const card = h("div", { class: "card", id: "updatecard" }, h("h2", {}, T("Güncelleme")));
   if (!u) return card;
-  u.period = u.period || 1440;                  // sayfası yenilenmiş eski sunucu
   const inp = h("input", { type: "text", id: "updsrc", value: S.updSrc != null ? S.updSrc : u.own, spellcheck: "false", style: { width: "100%" },
     placeholder: S.os === "windows" ? "http://192.168.1.10/kovmate/   ·   \\\\SUNUCU\\paylasim\\kovmate" : "http://192.168.1.10/kovmate/   ·   smb://sunucu/paylasim/kovmate" });
   inp.addEventListener("input", () => { S.updSrc = inp.value; });
@@ -2874,19 +2828,16 @@ function updateCard() {
     r.addEventListener("change", () => set(v));
     return h("label", { class: "opt" + (now === v ? " on" : "") }, r, h("span", {}, label, h("span", { class: "hint", style: { display: "block" } }, hint)));
   };
-  const from = opts("updfrom", u.from || (u.internet ? "internet" : "own"), setUpdateFrom);
+  const from = opts("updfrom", u.internet ? "internet" : "own", setUpdateFrom);
   card.append(h("div", { class: "lbl", style: { marginBottom: "4px" } }, T("Güncellemeler nereden alınsın?")), h("div", { class: "opts", id: "updfrom" },
     from("internet", T("İnternet"), h("a", { href: u.site, target: "_blank", rel: "noopener" }, u.site)),
-    from("own", T("Kendi kaynağım"), T("İnternete çıkmayan bilgisayarlar için: kendi sunucunuz ya da ağdaki bir paylaşılan klasör.")),
-    u.shared ? from("shared", T("Ortak ayar"), [T("Bütün bilgisayarlarda aynı (common_config.toml): "), u.shared]) : null));
-  if (u.from ? u.from === "own" : !u.internet) card.append(h("div", { style: { margin: "8px 0 0 26px" } }, h("label", { class: "lbl", for: "updsrc" }, T("Adres ya da klasör")), inp,
+    from("own", T("Kendi kaynağım"), T("İnternete çıkmayan bilgisayarlar için: kendi sunucunuz ya da ağdaki bir paylaşılan klasör."))));
+  if (!u.internet) card.append(h("div", { style: { margin: "8px 0 0 26px" } }, h("label", { class: "lbl", for: "updsrc" }, T("Adres ya da klasör")), inp,
     h("p", { class: "hint", style: { margin: "6px 0 0" } }, T("update.json dosyasının bulunduğu yer. kovmate buradan gelen programı çalıştırır; yalnız güvendiğiniz, başkalarının yazamadığı bir yer kullanın."))));
   const opt = opts("updmode", u.mode, (v) => saveUpdatePrefs({ update_mode: v }).then(renderPage));
   card.append(h("div", { class: "lbl", style: { margin: "14px 0 4px" } }, T("Ne zaman güncellensin?")), h("div", { class: "opts", id: "updmodes" },
-    opt("manual", T("Elle"), T("Sayfa açılınca yeni sürüm varsa haber verilir; yalnız siz isteyince kurulur.")),
-    opt("auto", T("Otomatik ({0})", updEvery(u.period)), T("Servis bu aralıkla yeni sürüme bakar, varsa kendiliğinden kurar. Kurulurken geçişler kısa süre durur."))));
-  if (u.mode === "auto" && dev()) card.append(periodRow(u));
-  const sr = shareRow(u); if (sr) card.append(sr);
+    opt("manual", T("Elle"), T("Yalnız siz isteyince denetlenir ve kurulur.")),
+    opt("auto", T("Otomatik (günde bir)"), T("Servis günde bir yeni sürüme bakar, varsa kendiliğinden kurar. Kurulurken geçişler kısa süre durur."))));
   const busy = S.updChecking || jobBusy();
   card.append(h("div", { class: "row", style: { marginTop: "12px" } },
     h("button", { class: "btn" + (u.newer ? "" : " primary"), id: "updcheck", onmousedown: (e) => e.preventDefault(), disabled: busy || !(S.updSrc != null ? S.updSrc : u.source).trim() ? "" : null, onclick: checkUpdate }, S.updChecking ? T("Denetleniyor…") : T("Şimdi denetle")),
@@ -5006,7 +4957,6 @@ async function saveThis() {
     }
     S.saving = false;
     S.model = r.model; S.snap = snapshot(); S.savedSnap = S.snap; S.dirty = false; S.forceDirty = false; S.everSaved = true; S.split = true; S.warnings = [];
-    await sharedUpdateSaved();
     S.cfgPath = r.path; S.cfgExists = true;
     if (r.activation) S.activation = r.activation;
     const base = (p) => p.split(/[\\/]/).pop();
@@ -5597,7 +5547,7 @@ async function init() {
   migrateSplitPrefs(); initNavSplit();
   try { history.replaceState({ page: S.page, prev: null }, ""); } catch (e) { /* yok */ }
   setTimeout(() => { S.booted = true; }, 0);
-  render(); runPreview(); refreshInfo(); loadHistory(); loadHw(); checkOnOpen();
+  render(); runPreview(); refreshInfo(); loadHistory(); loadHw();
   if (!S.cfgExists && !comps().length) {          // yeni bilgisayar: kurulum sihirbazı (2.1-rc5)
     if (S.prefs.language && I18N && S.prefs.language !== LANG) { shared().language = S.prefs.language; syncLang(); S.snap = snapshot(); }
     if (!S.prefs.ui_level) setLevel("simple");     // yeni bilgisayar Basit görünümle açılır (2.1-rc10)

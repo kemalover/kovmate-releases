@@ -4,7 +4,7 @@
 
 # kovmate
 
-**Sürüm 2.2** · Linux + Windows · Ağ gerekmez · [English](README.en.md)
+**Sürüm 2.1-rc54** · Linux + Windows · Ağ gerekmez · [English](README.en.md)
 
 Kanal geçişi yapabilen klavye ve fareyi, her bilgisayardaki **USB alıcısı** ya da
 **Bluetooth** bağlantısı (karışık da olur) üzerinden kanallar (1–3) arasında geçirir; isterseniz **monitörlerin girişini** de aynı anda
@@ -145,7 +145,7 @@ bu kullanıcıya ait geçici bir dosyada durur ve kurulum bitince silinir.
 **Terminalde:**
 
 ```bash
-unzip ~/İndirilenler/kovmate-v2.2.zip -d ~/kovmate-kurulum
+unzip ~/İndirilenler/kovmate-v2.1-rc54.zip -d ~/kovmate-kurulum
 cd ~/kovmate-kurulum/kovmate
 bash scripts/install-linux.sh            # terminalde kurulum
 bash scripts/install-linux.sh --web      # ya da tarayıcıda kurulum
@@ -248,7 +248,7 @@ Sürüm değişirken (güncelleme ya da eski sürüme geçiş) config dosyaları
 `common_config.toml`, eski geçmiş klasörü → `config_backup`, bu bilgisayarın config'i →
 `settings.json`. Eski dosyalardaki damgalar da okunur.
 
-Zip adındaki sürüm numarasını (`v2.2`) indirdiğiniz dosyaya göre değiştirin.
+Zip adındaki sürüm numarasını (`v2.1-rc54`) indirdiğiniz dosyaya göre değiştirin.
 
 #### Uygulamadan ve otomatik güncelleme
 
@@ -258,29 +258,20 @@ Zip adındaki sürüm numarasını (`v2.2`) indirdiğiniz dosyaya göre değişt
 - **Kendi kaynağım:** internete çıkmayan bilgisayarlar için. Kendi sunucunuzun ya da ağdaki bir paylaşılan klasörün adresini
   yazarsınız (aşağıda [Kapalı ağda güncelleme](#kapali-ag)).
 
-Uygulama sayfası her açıldığında (yenileme dahil) bu kaynağa bakılır; yeni sürüm varsa Ana sayfada **Güncelle** düğmesi çıkar.
-Kendi kaynağım seçili olup adres yazılmamışsa bakılmaz.
+Ne zaman güncelleneceğini de siz seçersiniz:
 
-Ne zaman kurulacağını siz seçersiniz:
+- **Elle** (varsayılan): yalnız siz **Şimdi denetle** deyince bakılır, **Güncelle** deyince kurulur.
+- **Otomatik (günde bir):** çalışan servis günde bir bakar, yeni sürüm varsa kendiliğinden kurar. Kaynağa ulaşamazsa bir
+  saat sonra yeniden dener.
 
-- **Elle** (varsayılan): yalnız siz **Güncelle** deyince kurulur.
-- **Otomatik (günde bir):** sayfa kapalıyken de çalışan servis günde bir bakar, yeni sürüm varsa kendiliğinden kurar. Kaynağa
-  ulaşamazsa en geç bir saat sonra yeniden dener. **Geliştirici** görünümünde **Denetim aralığı** değiştirilebilir: bir sayı ve
-  gün, saat ya da dakika (ör. 7 gün, 2 saat, 30 dakika).
-
-**Bütün bilgisayarlarda kullan** (Detaylı ve Geliştirici görünümü) kaynağı ve denetim aralığını ortak ayara yazar. **Kaydet**
-deyip `common_config.toml` dosyasını diğer bilgisayarlara taşıyınca orada ayrıca adres yazmanız gerekmez. Bir bilgisayar başka
-bir yer kullanacaksa orada **İnternet** ya da **Kendi kaynağım** seçilir; **Ortak ayar** ile geri dönülür. Ağdaki bir klasörün
-adresi (`\\SUNUCU\paylasim\kovmate` ya da `smb://sunucu/paylasim/kovmate`) Windows'ta da Linux'ta da çalışır.
-
-**Elle / Otomatik** seçimi her bilgisayarda ayrıca yapılır.
+Ayar yalnız o bilgisayar içindir; her bilgisayarda bir kez yapılır.
 
 Kurulum bitince açık olan sayfa aynı sekmede yeni sürümle açılır. Kaydedilmemiş değişikliğiniz varsa önce kaydetmeniz
 beklenir.
 
 **Başka bir sürüme geçmek:** **Belirli bir sürüm…** düğmesi kaynaktaki sürümleri listeler; birini seçip **Yükle** deyin.
 Eski bir sürüm de olabilir; config korunur ve önce yedeklenir. Son sürüm dışında bir sürüm seçerseniz otomatik güncelleme
-**Elle**'ye alınır, yoksa sonraki denetimde son sürüm yeniden kurulurdu. **Güncelle** düğmesi her zaman son sürüme götürür.
+**Elle**'ye alınır, yoksa ertesi gün son sürüm yeniden kurulurdu. **Güncelle** düğmesi her zaman son sürüme götürür.
 
 <a id="kapali-ag"></a>
 
@@ -391,7 +382,7 @@ bulunur. Grup başlıkları da ▸/▾ ile açılıp kapanır; menü, altındaki
 | Gelişmiş › Geçiş tetikleyicileri | Kenar ve köşeler, Klavye ve fare | Aşağıdaki ayar sayfaları |
 | Sistem | Servis | Durum; başlat, durdur, yeniden başlat; açılışta başlatmayı aç/kapat; günlük (son N satır ya da canlı) |
 | Sistem | Tanılama | Gruplar: **Rapor ve donanım**, **Klavye ve fare testleri**, Geliştirici görünümünde **Geliştirici araçları**. **Tam tanı** (her şeyi denetleyip raporu günlük klasörüne yazar) ve **Tanı paketini indir (zip)** / **Tek dosya olarak indir (.md)** / **Panoya kopyala (.md)**, bkz. [Günlük klasörü ve tam tanı](#tani); bu bilgisayarın donanımı; Hızlı Geçiş testi ve klavye takibi testi (isteğe bağlı olarak servis test süresince durdurulup sonra başlatılır). Geliştirici görünümünde ayrıca: config denetimi, cihazları ve monitörleri listele, bir monitörün girişini değiştir, monitör tanısı (Linux), canlı imleç konumu, tuşları serbest bırak, **Terminal** (kovmate komutlarını art arda yazıp çalıştırma, ↑/↓ önceki komutlar, Ctrl+C / Durdur) |
-| Sistem | Ayarlar | **Görünüm ve dil** (dil, açık/koyu/sistem tema, görünüm Basit/Detaylı/Geliştirici), **Renk teması**, **Güncelleme** (kaynak, elle / otomatik; bkz. [Güncelleme](#guncelleme)), **Tüm ayarları dışa aktar**, **Pencere ve panel boyutları** (sürüklenerek değiştirilen genişlik ve yükseklikler sonraki açılışta da kalır; “Varsayılan boyutlara dön”) |
+| Sistem | Ayarlar | **Görünüm ve dil** (dil, açık/koyu/sistem tema, görünüm Basit/Detaylı/Geliştirici), **Renk teması**, **Güncelleme** (kaynak, elle / günde bir otomatik; bkz. [Güncelleme](#guncelleme)), **Tüm ayarları dışa aktar**, **Pencere ve panel boyutları** (sürüklenerek değiştirilen genişlik ve yükseklikler sonraki açılışta da kalır; “Varsayılan boyutlara dön”) |
 | Sistem | Kayıtlar | Günlük kaydının ne kadar saklanacağı; **İşlem kaydı** (uygulamadan yapılan her işlem: komutlar, kaydetme, içe aktarma, indirme, elle düzenleme, geçmiş işlemleri; ayrıntı için satıra tıklanır) ve **Servis günlüğü** (son N satır ya da canlı) sekmeleri |
 | Sistem | Hakkında | Sürüm, işletim sistemi (sürüm ve derleme numarasıyla), **Güncelle** (yeni sürüme bakar, varsa kurar; güncelleme kaynağı yazılmamışsa Ayarlar → Güncelleme'yi açar), sürüm sayfası ve GitHub adresi, kaldırma yolu; Geliştirici görünümünde ayrıca **Kurulum ayrıntıları** (klasörler ve dosyalar ağaç olarak; dosya adına tıklayınca dosya gezgini açılır) |
 
@@ -497,7 +488,7 @@ Nasıl çalışır:
 | `kovmate setup` | Uygulamayı tarayıcıda açar; bkz. [Uygulama](#ayar-uygulamasi) |
 | `kovmate history` | Profil geçmişi; bkz. [Profil geçmişi](#gecmis) |
 | `kovmate restore <no>` | Geçmişteki bir config'i geri yükler |
-| `kovmate update [--check] [-y]` | Yeni sürüme bakar ve sorarak kurar; `--check`: yalnız bakar, `-y`: sormaz. `--list`: kaynaktaki sürümler, `--to <sürüm>`: belirli bir sürümü kurar. `--source <adres ya da klasör>` kaynağı, `--mode manual\|auto` elle / otomatik ayarını yazar; bkz. [Güncelleme](#guncelleme) |
+| `kovmate update [--check] [-y]` | Yeni sürüme bakar ve sorarak kurar; `--check`: yalnız bakar, `-y`: sormaz. `--list`: kaynaktaki sürümler, `--to <sürüm>`: belirli bir sürümü kurar. `--source <adres ya da klasör>` kaynağı, `--mode manual\|auto` elle / günde bir otomatik ayarını yazar; bkz. [Güncelleme](#guncelleme) |
 | `kovmate diagnose [--zip] [--md]` | Tam tanı: sürüm, sistem, config, devreye alma, donanım, ekranlar, servis, son günlük ve işlem kaydı tek raporda; `logs/diagnose-<tarih>.txt` olarak yazılır. `--zip`: günlük klasörü + config tek zip (İndirilenler'e); `--md`: aynısı tek Markdown dosyası (`logs/`'a, zip gönderilemiyorsa); bkz. [Günlük klasörü ve tam tanı](#tani) |
 | `kovmate hardware` | Bu bilgisayardaki alıcı, Bluetooth cihazları, klavye, fare (rolüyle), monitörler (dahili ekran, DDC/CI) ve bilgisayar türü |
 | `kovmate activate [--force]` | Config'in bu bilgisayarın donanımına uyduğunu denetleyip devreye alır (`--force`: uymasa da); bkz. [Yeni bilgisayar](#yeni-bilgisayar) |
