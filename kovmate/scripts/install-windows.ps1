@@ -71,6 +71,15 @@ function Compare-KovmateVersion([string]$pkg, [string]$inst) {
     return "same"
 }
 
+# data\BUILD ("<sürüm> <UTC zaman>"): paketin çıkış zamanı; yoksa ya da başka sürümden kaldıysa $null
+function Get-KovmateBuild([string]$dir, [string]$version) {
+    $f = Join-Path $dir "BUILD"
+    if (-not (Test-Path -LiteralPath $f)) { return $null }
+    $p = "$(Get-Content -LiteralPath $f -Raw)".Trim() -split " "
+    if ($p.Count -eq 2 -and $p[0] -eq $version) { return $p[1] }
+    return $null
+}
+
 # Kurulum durumu (sayfa için): kurulu sürüm, eksik/bozuk kurulum, önceki config
 function Get-InstallState {
     $verFile = Join-Path $AppData "VERSION"
@@ -90,7 +99,7 @@ function Get-InstallState {
         if ((Test-Path -LiteralPath (Join-Path $CfgDir $n)) -or (Test-Path -LiteralPath (Join-Path $AppDir $n)) -or
             (Test-Path -LiteralPath (Join-Path $LegacyDir $n))) { $cfg = $true }
     }
-    return @{ installed = $inst; broken = [bool]$broken; config_found = $cfg }
+    return @{ installed = $inst; installed_build = (Get-KovmateBuild $AppData "$inst"); broken = [bool]$broken; config_found = $cfg }
 }
 
 # ---------------------------------------------------------------------------
@@ -217,7 +226,7 @@ function Start-WebInstaller {
             switch ("$($req.method) $path") {
                 "GET /api/state" {
                     $is = Get-InstallState
-                    Send-Http $s 200 (@{ os = "windows"; version = $ver; installed = $is.installed; broken = $is.broken;
+                    Send-Http $s 200 (@{ os = "windows"; version = $ver; build = (Get-KovmateBuild $DataDir $ver); installed = $is.installed; installed_build = $is.installed_build; broken = $is.broken;
                                          config_found = $is.config_found; config_dir = $AppDir; lang = $L; needs_password = $false;
                                          running = $running; done = $done; rc = $rc; action = $st.action; purge = $st.purge;
                                          app_dir = $AppDir; web_log = $st.wlog; out_log = $st.out } | ConvertTo-Json -Compress)
@@ -493,6 +502,9 @@ Say "==> Dosyalar: $AppDir" "==> Files: $AppDir"
 New-Item -ItemType Directory -Force -Path $AppScripts, $AppData, $SetDir | Out-Null
 Copy-Item -Force kovmate.py, kovmate_monitor.py, kovmate_setup.py, kovmate_history.py, kovmate_i18n.py, kovmate_update.py $AppScripts
 Copy-Item -Force (Join-Path $DataDir "lang.tr_en.json"), (Join-Path $DataDir "setup_ui.html"), (Join-Path $DataDir "VERSION") $AppData
+# paketin çıkış zamanı (2.2); pakette yoksa eskisi de kalmasın
+if (Test-Path (Join-Path $DataDir "BUILD")) { Copy-Item -Force (Join-Path $DataDir "BUILD") $AppData }
+else { Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $AppData "BUILD") }
 # 2.1-rc25: logo ve simgeler (Başlat menüsü kısayolunun simgesi data\icons\kovmate-icon.ico)
 $AppIcons = Join-Path $AppData "icons"
 if (Test-Path (Join-Path $DataDir "icons")) {

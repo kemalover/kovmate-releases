@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="kovmate-version" content="2.1-rc54">
+<meta name="kovmate-version" content="2.2">
 <title>kovmate — Kurulum</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%22-5 -20 210 210%22%3E%3Cdefs%3E%3Cmask id=%22kml%22%3E%3Crect x=%220%22 y=%220%22 width=%22200%22 height=%22144%22 fill=%22%23fff%22/%3E%3Cg fill=%22none%22 stroke=%22%23000%22 stroke-width=%2218%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M58 28V116%22/%3E%3Cpath d=%22M146 28L92 72L146 116%22/%3E%3C/g%3E%3C/mask%3E%3CclipPath id=%22kcl%22%3E%3Crect x=%225%22 y=%225%22 width=%22190%22 height=%22134%22 rx=%2218%22/%3E%3C/clipPath%3E%3C/defs%3E%3Cg mask=%22url%28%23kml%29%22%3E%3Crect x=%225%22 y=%225%22 width=%22190%22 height=%22134%22 rx=%2218%22 fill=%22%230b3d91%22/%3E%3Cpath clip-path=%22url%28%23kcl%29%22 d=%22M92 72L216 -28V172Z%22 fill=%22%232a7fff%22/%3E%3C/g%3E%3Cpath d=%22M100 144V152M70 160H130%22 fill=%22none%22 stroke=%22%23121826%22 stroke-width=%2210%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
 <style>
@@ -300,7 +300,14 @@ function mode(st) {
   if (st.broken) return "broken";
   if (!st.installed) return "none";
   const c = vcmp(st.version, st.installed);
+  // numara aynı, paketin çıkış zamanı daha yeni (2.2): güncelleme
+  if (c === 0 && st.build && (!st.installed_build || st.build > st.installed_build)) return "newer";
   return c === null || c > 0 ? "newer" : c === 0 ? "same" : "older";
+}
+// aynı numaralı iki pakette sürümün yanında çıkış zamanı da yazılır
+function verName(st, inst) {
+  const v = inst ? st.installed : st.version, b = inst ? st.installed_build : st.build;
+  return v + (b && st.version === st.installed ? " · " + new Date(b).toLocaleString(S.lang === "en" ? "en-GB" : "tr-TR", { dateStyle: "short", timeStyle: "short" }) : "");
 }
 function installerHtml() {
   const st = S.st;
@@ -311,7 +318,7 @@ function installerHtml() {
   let status;
   if (md === "none") status = `<div class="note info">${L("fresh")}</div>`;
   else if (md === "broken") status = `<div class="note warn">${L("stBroken")}</div>`;
-  else if (md === "newer") status = `<div class="note info">${L("stNewer", esc(st.installed), esc(st.version))}</div>`;
+  else if (md === "newer") status = `<div class="note info">${L("stNewer", esc(verName(st, true)), esc(verName(st)))}</div>`;
   // 2.1-rc45 (kullanıcı: "Onar butonu çıkmaması gerekir. O kullanıcıda yanlış bir şeyler yaptığını ve Onar ması gerektiğini
   // düşündürür"): aynı sürüm kuruluysa önerilen işlem uygulamayı açmak; Onar yalnız "Bir sorun mu var?" ile açılır
   else if (md === "same") status = S.justDone ? "" : S.showRepair ? `<div class="note info">${L(lin ? "stSameLin" : "stSame", esc(st.version))}</div>`
@@ -346,7 +353,7 @@ function installerHtml() {
   let primary = "";
   if (md === "none") primary = `<button class="btn primary" id="go" data-a="install" ${dis}>${L("install")}</button>`;
   else if (md === "broken" || (md === "same" && S.showRepair)) primary = `<button class="btn ${md === "same" ? "" : "primary"}" id="go" data-a="repair" ${dis}>${L("repair")}</button>`;
-  else if (md === "newer") primary = `<button class="btn primary" id="go" data-a="update" ${dis}>${L("update", esc(st.installed), esc(st.version))}</button>`;
+  else if (md === "newer") primary = `<button class="btn primary" id="go" data-a="update" ${dis}>${L("update", esc(verName(st, true)), esc(verName(st)))}</button>`;
   const older = md === "older", quiet = md === "same" && !S.showRepair;   // güncel kurulum: form alanları gerekmez
   const showChannel = (md === "none" || md === "broken") && !st.config_found;
   return `<div class="card">${head}${status}

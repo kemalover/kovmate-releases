@@ -1,22 +1,70 @@
 {
  "2.1-rc50": {
-  "tr": ["Hakkında sayfasından tek düğmeyle güncelleme", "Önceki sürümlerden birine dönebilme", "Monitör seçimi küçük bir pencerede; çok monitörde sayfa kalabalıklaşmaz"],
-  "en": ["Update with one button from the About page", "Go back to an earlier version", "Monitors are picked in a small window, so the page stays tidy with many of them"]
+  "tr": [
+   "Hakkında sayfasından tek düğmeyle güncelleme",
+   "Önceki sürümlerden birine dönebilme",
+   "Monitör seçimi küçük bir pencerede; çok monitörde sayfa kalabalıklaşmaz"
+  ],
+  "en": [
+   "Update with one button from the About page",
+   "Go back to an earlier version",
+   "Monitors are picked in a small window, so the page stays tidy with many of them"
+  ]
  },
  "2.1-rc51": {
-  "tr": ["Güncelleme adresi hazır gelir, yazmanız gerekmez", "Kapalı ağlar için kendi güncelleme kaynağınızı seçebilirsiniz"],
-  "en": ["The update address is filled in for you", "Choose your own update source for closed networks"]
+  "tr": [
+   "Güncelleme adresi hazır gelir, yazmanız gerekmez",
+   "Kapalı ağlar için kendi güncelleme kaynağınızı seçebilirsiniz"
+  ],
+  "en": [
+   "The update address is filled in for you",
+   "Choose your own update source for closed networks"
+  ]
  },
  "2.1-rc52": {
-  "tr": ["Güncelleme bitince açık sayfa kendiliğinden yeni sürümle devam eder", "Koyu temada bağlantılar daha kolay okunur"],
-  "en": ["After an update the open page continues in the new version by itself", "Links are easier to read in the dark theme"]
+  "tr": [
+   "Güncelleme bitince açık sayfa kendiliğinden yeni sürümle devam eder",
+   "Koyu temada bağlantılar daha kolay okunur"
+  ],
+  "en": [
+   "After an update the open page continues in the new version by itself",
+   "Links are easier to read in the dark theme"
+  ]
  },
  "2.1-rc53": {
-  "tr": ["Klavyedeki 1, 2, 3 tuşlarının adı artık “Hızlı Geçiş”", "Hakkında sayfasında sürüm sayfası ve GitHub adresi", "Ayar dosyalarını kopyalamadan önce bütün bilgisayarları rc53'e güncelleyin"],
-  "en": ["Keys 1, 2 and 3 on the keyboard are now called “Quick Switch”", "The About page shows the release page and the GitHub address", "Update every computer to rc53 before you copy settings files between them"]
+  "tr": [
+   "Klavyedeki 1, 2, 3 tuşlarının adı artık “Hızlı Geçiş”",
+   "Hakkında sayfasında sürüm sayfası ve GitHub adresi",
+   "Ayar dosyalarını kopyalamadan önce bütün bilgisayarları rc53'e güncelleyin"
+  ],
+  "en": [
+   "Keys 1, 2 and 3 on the keyboard are now called “Quick Switch”",
+   "The About page shows the release page and the GitHub address",
+   "Update every computer to rc53 before you copy settings files between them"
+  ]
  },
  "2.1-rc54": {
-  "tr": ["Hızlı Geçiş ayarlarının dosyadaki adı “quick_switch” oldu; eski adlar okunmaz, common_config.toml elle düzeltilmeli", "Ayar dosyasında tanınmayan adlar uyarı olarak gösterilir", "Bütün bilgisayarları rc54'e güncelleyin"],
-  "en": ["Quick Switch settings are now named “quick_switch” in the file; old names are not read, so edit common_config.toml by hand", "Names that are not recognised in a settings file are shown as a warning", "Update every computer to rc54"]
+  "tr": [
+   "Hızlı Geçiş ayarlarının dosyadaki adı “quick_switch” oldu; eski adlar okunmaz, common_config.toml elle düzeltilmeli",
+   "Ayar dosyasında tanınmayan adlar uyarı olarak gösterilir",
+   "Bütün bilgisayarları rc54'e güncelleyin"
+  ],
+  "en": [
+   "Quick Switch settings are now named “quick_switch” in the file; old names are not read, so edit common_config.toml by hand",
+   "Names that are not recognised in a settings file are shown as a warning",
+   "Update every computer to rc54"
+  ]
+ },
+ "2.2": {
+  "tr": [
+   "Resmî sürüm: 2.1 adaylarındaki bütün yenilikler",
+   "Klavye, fare ya da alıcı kapatılıp açılınca, uyuyunca geçişler şaşmıyor",
+   "Günlükler canlı yenileniyor; sayfa her açıldığında yeni sürüme bakılıyor"
+  ],
+  "en": [
+   "Official release: everything from the 2.1 candidates",
+   "Switching stays correct after the keyboard, mouse or receiver sleeps or is turned off and on",
+   "Logs refresh live; a new version is looked for every time the page opens"
+  ]
  }
 }

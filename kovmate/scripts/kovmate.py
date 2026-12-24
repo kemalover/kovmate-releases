@@ -63,7 +63,7 @@ try:
 except ImportError:  # pragma: no cover
     kovmate_update = None
 
-__version__ = "2.1-rc54"
+__version__ = "2.2"
 
 LOG = logging.getLogger("kovmate")
 IS_WINDOWS = os.name == "nt"
@@ -98,6 +98,7 @@ FEAT_ROOT = 0x0000
 FEAT_DEVICE_NAME = 0x0005
 FEAT_CHANGE_HOST = 0x1814
 FEAT_REPROG_V4 = 0x1B04   # tuş yönlendirme (divert)
+FEAT_WIRELESS_STATUS = 0x1D4B   # cihaz yeniden bağlanınca olay gönderir; neden 1 = güç anahtarı
 
 # Hızlı Geçiş (Host Switch Channel 1/2/3) tuşlarının kontrol kimlikleri
 QUICK_SWITCH_CIDS = [0x00D1, 0x00D2, 0x00D3]
@@ -121,6 +122,15 @@ class HidppError(Exception):
         super().__init__(T('HID++{0} hata kodu 0x{1:02X}').format(' 1.0' if v1 else ' 2.0', code))
         self.code = code
         self.v1 = v1
+
+
+class LinkError(HidppError, OSError):
+    """İstek yazılamadı: alıcı çıkarılmış ya da cihazın yolu kapanmış (v2.2). Hem HidppError hem OSError
+    olarak yakalanır; servis durmaz, okuyucu iş parçacığı kopmayı ayrıca bildirir."""
+
+    def __init__(self, cause):
+        Exception.__init__(self, str(cause))
+        self.code, self.v1 = -1, False
 
 
 # alıcının (HID++ 1.0) yanıtları: slotta eşleşmiş cihaz yok / cihaz eşleşmiş ama çevrimdışı
@@ -359,6 +369,12 @@ def find_receivers():
     return (WindowsHidapiTransport if IS_WINDOWS else LinuxHidrawTransport).find()
 
 
+def recv_partial(info):
+    """Windows alıcıyı iki koleksiyon (kısa/uzun) olarak ekler. Yeni takılan alıcıda kısa olan henüz
+    yoksa bağlantı bildirimleri okunamaz: açmadan önce biraz beklenir (v2.2)."""
+    return "long_path" in info and "short_path" not in info
+
+
 def open_transport(info):
     if IS_WINDOWS:
         return WindowsHidapiTransport(info)
@@ -493,7 +509,10 @@ class Receiver:
             with self._plock:
                 self._pending = p
             try:
-                self.t.write(buf)
+                try:
+                    self.t.write(buf)
+                except Exception as e:     # OSError; Windows'ta hidapi sarmalayıcısının kendi hataları
+                    raise LinkError(e) from e
                 if not reply:
                     return None
                 try:
@@ -659,6 +678,7 @@ class Hub(Receiver):
         self.direct = {}                    # sanal slot -> (Receiver, info)
         self._vslots = {}                   # cihaz anahtarı -> sanal slot (yeniden bağlanınca aynı)
         self._denied = set()                # izin hatası bir kez yazılsın
+        self._partial = 0                   # alıcı eksik (kısa koleksiyonu olmadan) kaç kez görüldü
         self._dlock = threading.Lock()
         self.last_probe = {}
         if recv_t is not None:
@@ -731,7 +751,11 @@ class Hub(Receiver):
         added = []
         if self.recv is None and self.find_recv:
             info = self.find_recv()
+            if info and recv_partial(info) and self._partial < 5:
+                self._partial += 1          # Windows arayüzleri sırayla ekler: tamamlanmasını bekle
+                info = None
             if info:
+                self._partial = 0
                 try:
                     self._set_recv(info, open_transport(info))
                     added.append("receiver")
@@ -2489,7 +2513,7 @@ def toml_load(path):
 SHARED_FILE = "common_config.toml"
 SHARED_GENERAL = ("channels", "display_force", "quick_switch_mode", "quick_switch_devices",
                   "quick_switch_cids", "follow_keyboard", "language", "manual_switch_display",
-                  "devices_follow_displays", "follow_mouse", "mouse_switch_button", "safe_targets")
+                  "devices_follow_displays", "follow_mouse", "mouse_switch_button", "safe_targets", "update_source", "update_period")
 # 2.1-rc30 (kullanıcı: Davranış tablosu, "her bilgisayarin altindaki kutu"): bu ortak ayarlar
 # config_<Ad>.toml'da yazılırsa o bilgisayar için ortak değerin yerine geçer
 OVERRIDABLE_GENERAL = ("devices_follow_displays", "manual_switch_display", "safe_targets", "follow_mouse")
@@ -2752,6 +2776,16 @@ def parse_display_config(cfg):
     if mouse_button_cid(cfg) == -1:
         raise ValueError(T('mouse_switch_button = {0!r} geçersiz; "none", "gesture" ya da tuş kodu (ör. 0x00C3) olmalı').format(
             cfg.get("mouse_switch_button")))
+    if cfg.get("update_source") is not None or cfg.get("update_period") is not None:
+        import kovmate_update as upd
+        src, per = cfg.get("update_source"), cfg.get("update_period")
+        try:
+            if src is not None and not (isinstance(src, str) and (src.strip().lower() == "internet" or upd.clean_source(src))):
+                raise upd.UpdateError()
+        except upd.UpdateError:
+            raise ValueError(T('update_source = {0!r} geçersiz; "internet", adres (http://…) ya da klasör yolu olmalı').format(src))
+        if per is not None and (isinstance(per, bool) or not isinstance(per, int) or not 1 <= per <= upd.MAX_PERIOD):
+            raise ValueError(T('update_period = {0!r} geçersiz; dakika olarak 1 ile {1} arası olmalı').format(per, upd.MAX_PERIOD))
     if not isinstance(cfg.get("safe_targets", True), bool):
         raise ValueError(T('safe_targets = {0!r} geçersiz; true veya false olmalı').format(cfg.get("safe_targets")))
     if not isinstance(cfg.get("follow_mouse", True), bool):
@@ -3014,6 +3048,19 @@ class App:
         self._mch = None          # farenin yönlendirilmiş kanal düğmeleri (2.1-rc30): {"slot","fi","cids"}
         self._mch_pressed = set()
         self._newer_logged = set()
+        # v2.2: cihaz geri gelince ne olduğunu ayırt etmek için. True: bu bilgisayardaydı (uyku, güç
+        # anahtarı, alıcı çıkarma); False: başka bilgisayara gitti; yok: bilinmiyor
+        self._home = {}
+        # uyuduğu için geçişe katılamayan cihaz: rol -> hedef kanal; uyanınca arkadan gönderilir
+        self._follow_later = {}
+        self._follow_due = {}     # rol -> gönderme zamanı (öteki cihaz da buraya geliyorsa vazgeçilir)
+        self._service = False     # run() çalışıyor (servis); komutlarda False
+        self._setup_todo = {}     # tuşları yakalanamayan (yanıt vermeyen) cihazlar: slot -> kalan deneme
+        self._late = set()        # bağlandığını bildirip sorguya yanıt vermeyen slotlar
+        self._sent_wait = {}         # gönderilen ama ayrıldığı henüz görülmeyen cihazlar (sent_step)
+        self._ms_owned = set()       # kanal düğmesi serviste olan fareler (adları)
+        self._sent_here = False      # son gelen fareyi başka bilgisayarın servisi mi gönderdi
+        self._ws = {}             # slot -> WirelessDeviceStatus özelliğinin sırası
         self.profile_rev = shared_rev(cfg.get("shared_path"))   # ortak profil rev'i (çerez işareti, 2.1-rc44)
         self._mb_pressed = False
 
@@ -3036,6 +3083,8 @@ class App:
         bt = self.cfg.get("bluetooth", True) is not False
         directs = find_direct() if bt else []
         allow_empty = allow_empty and bt
+        if info and allow_empty and recv_partial(info):
+            info = None                # Hub.refresh birazdan tamamıyla açar
         if not info and not directs and not allow_empty:
             if not quiet:
                 LOG.error(T("USB alıcısı bulunamadı%s."),
@@ -3077,6 +3126,10 @@ class App:
     # --- Hızlı Geçiş tuşlarını yakalama (quick_switch_mode = "control") ---
     def _on_event(self, slot, fidx, func, data):
         """Okuyucu iş parçacığından: yönlendirilmiş tuş olayı (REPROG_V4, olay 0)."""
+        if func == 0 and fidx == self._ws.get(slot) and len(data) >= 3 and data[0] == 1:
+            if data[2] == 1:
+                self.events.put(("power", slot))      # güç anahtarıyla açıldı
+            return
         mb = self._mb
         if mb and slot == mb["slot"] and fidx == mb["fi"] and func == 0 and len(data) >= 8:
             pressed = mb["cid"] in {(data[i] << 8) | data[i + 1] for i in range(0, 8, 2)}
@@ -3114,11 +3167,12 @@ class App:
             if kb.name in self._es_cache:
                 fi, avail = self._es_cache[kb.name]
             else:
-                fi = self.rx.feature_index(kb.slot, FEAT_REPROG_V4) or 0
+                fi = self.rx.feature_index(kb.slot, FEAT_REPROG_V4)
                 ctrls = (self.rx.list_controls(kb.slot, fi) or []) if fi else []
                 avail = dict(ctrls)
-                if fi and not ctrls:
-                    return False          # klavye yanıt vermedi; sonra tekrar denenir
+                if fi is None or (fi and not ctrls):
+                    self.setup_later(kb)  # klavye yanıt vermedi; sonra tekrar denenir
+                    return False
                 self._es_cache[kb.name] = (fi, avail)
             if not fi:
                 warn(T("%s tuş yönlendirmeyi (0x1B04) desteklemiyor; Hızlı Geçiş yakalanamaz"),
@@ -3126,14 +3180,21 @@ class App:
                 self._es_warned = True
                 self._es_capable[kb.name] = False
                 return False
-            mapping = {}
+            mapping, silent = {}, False
             for ch, cid in enumerate(cids, start=1):
                 flags = avail.get(cid)
                 if flags is None or not flags & 0x20:
                     continue
                 if self.rx.set_divert(kb.slot, fi, cid, True) is not None:
                     mapping[cid] = ch
+                else:
+                    silent = True
+            if silent:
+                self.setup_later(kb)
+                if not mapping:
+                    return False
         except HidppError as e:
+            self.setup_later(kb)
             warn(T("Hızlı Geçiş tuşları yakalanamadı: %s"), e)
             self._es_warned = True
             return False
@@ -3146,7 +3207,7 @@ class App:
         self._es_capable[kb.name] = True
         self._es = {"slot": kb.slot, "fi": fi, "cids": mapping, "name": kb.name}
         self._es_pressed = set()
-        LOG.info(T("Hızlı Geçiş tuşları yakalandı (%s): kanal %s"), kb.name,
+        LOG.info(T("Klavye bağlandı, Hızlı Geçiş tuşları kullanıma hazır (%s): kanal %s"), kb.name,
                  ", ".join(str(c) for c in sorted(mapping.values())))
         return True
 
@@ -3155,11 +3216,111 @@ class App:
         es, self._es = self._es, None
         if not es or not self.rx:
             return
+        wait = True
         for cid in es["cids"]:
             try:
-                self.rx.set_divert(es["slot"], es["fi"], cid, False)
+                # v2.2: klavye bir kez yanıt vermezse kalanlar beklemeden gönderilir (geçiş gecikmesin)
+                r = self.rx.call(es["slot"], es["fi"], 3, [cid >> 8, cid & 0xFF, DIVERT_OFF, 0, 0], reply=wait)
+                wait = wait and r is not None
             except (HidppError, OSError):
                 pass
+
+    # --- cihaz geri gelince hazırlık (v2.2) ---
+    SETUP_TRIES = 8
+
+    def setup_later(self, dev):
+        """Cihaz yanıt vermedi: tuşları run() döngüsünde yeniden yakalanır (en çok SETUP_TRIES kez)."""
+        self._setup_todo.setdefault(dev.slot, self.SETUP_TRIES)
+
+    def mouse_captured(self):
+        """Farenin kendi kanal düğmesi serviste mi? Öyleyse fare kendiliğinden başka bilgisayara gidemez."""
+        return bool(self._mch) or bool(self._mb and self._mb["cid"] == HOST_SWITCH_CID)
+
+    def mouse_was_sent(self, ms):
+        """Buraya gelen fareyi başka bilgisayarın servisi mi gönderdi? Kanal düğmesi yakalanabilen fare
+        kovmate çalışan bilgisayardan başka türlü gelemez (ek yazma gerekmez); diğerlerinde SENT_MARK."""
+        return self._sent_here or (ms is not None and ms.name in self._ms_owned)
+
+    def note_home(self):
+        """Şu an burada görülen klavye ve fare: sonradan ayrılırsa nereye gittiğine bakılır."""
+        for d in self.devices.values():
+            if d.kind == 0:
+                self._home["keyboard"] = True
+            elif d.kind in POINTER_KINDS:
+                self._home["mouse"] = True
+
+    FOLLOW_LATER_S = 2.0
+
+    def follow_later(self, role, channel):
+        """Cihaz bu bilgisayarın ama uykuda/kapalı (klavye birkaç dakikada uyur): geçiş ona ulaşmadı.
+        Uyanınca aynı kanala gönderilir ki klavye ve fare ayrı bilgisayarlarda kalmasın."""
+        if not self._service:
+            note_sent(role, "want", channel)      # `kovmate switch`: çalışan servis tamamlar
+            return False
+        home = self._home.get(role)
+        if home is None and role == "keyboard" and \
+                str(self.cfg.get("quick_switch_mode", "control")).lower() == "control":
+            # Yeri bilinmiyor: buraya gönderilmiş ama uyuduğu için hiç bağlanmamış olabilir. Tuşlar
+            # serviste olduğundan klavye buraya faresiz gelmez; fare yokken uyanırsa buradaydı.
+            self._follow_later[role] = channel
+            LOG.info(T("  klavye bu bilgisayarda görünmüyor; burada uyanırsa kanal %d'ye gönderilecek (%s)"),
+                     channel, self.why_missing())
+            return True
+        if home is not True:
+            return False
+        self._follow_later[role] = channel
+        LOG.info(T("  %s uykuda ya da kapalı; açılınca kanal %d'ye gönderilecek"),
+                 {"keyboard": T("klavye"), "mouse": T("fare")}[role], channel)
+        return True
+
+    def follow_arrived(self, role):
+        """role bu bilgisayara bağlandı: bekleyen gönderme varsa zamanı kurulur, ötekininki iptal olur."""
+        self._follow_later.pop("mouse" if role == "keyboard" else "keyboard", None)
+        if role in self._follow_later:
+            self._follow_due[role] = time.monotonic() + self.FOLLOW_LATER_S
+
+    def follow_step(self):
+        for role, t in list(self._follow_due.items()):
+            if time.monotonic() < t:
+                continue
+            del self._follow_due[role]
+            ch = self._follow_later.pop(role, None)
+            other = "mouse" if role == "keyboard" else "keyboard"
+            if ch is None or self.has_role(other) or not self.has_role(role):
+                continue
+            LOG.info(T("%s açıldı; diğer cihazın gittiği kanal %d'ye gönderiliyor"),
+                     {"keyboard": T("klavye"), "mouse": T("fare")}[role], ch)
+            self.switch(ch, roles=(role,), auto=True)
+
+    def note_left(self, role, captured):
+        """Cihaz servis göndermeden ayrıldı. Kanal tuşu serviste olan cihaz yalnız uyur ya da kapanır:
+        bu bilgisayarın cihazı sayılır. `kovmate switch` / `key` (uygulama) gönderdiyse gitmiştir."""
+        if self._home.get(role) is False:
+            return
+        if role in read_sent():
+            self._home[role] = False
+            other = "mouse" if role == "keyboard" else "keyboard"
+            ch = read_sent("want").get(other)
+            if ch:
+                self.follow_later(other, ch)
+        elif not captured:
+            self._home.pop(role, None)
+
+    def mouse_was_here(self):
+        """Yeniden bağlanan fare başka bilgisayardan mı geldi, yoksa hep burada mıydı? Bilinmiyorsa:
+        klavye bu bilgisayarda uyuyor/kapalıysa fare de buradaydı sayılır."""
+        h = self._home.get("mouse")
+        if h is not None:
+            return h
+        return bool(self._home.get("keyboard")) and not self.has_role("keyboard")
+
+    def mouse_controls(self, ms):
+        """(REPROG özelliğinin sırası, {tuş kodu: bayraklar}); fare yanıt vermediyse sonra yeniden denenir."""
+        fi = self.rx.feature_index(ms.slot, FEAT_REPROG_V4)
+        ctrls = self.rx.list_controls(ms.slot, fi) if fi else []
+        if fi is None or ctrls is None:
+            self.setup_later(ms)
+        return fi or 0, dict(ctrls or [])
 
     def mouse_channels_attach(self, ms):
         """Yeni farelerde alttaki 1/2/3 kanal düğmeleri yönlendirilebilir olarak listelenirse
@@ -3169,21 +3330,25 @@ class App:
         if ms is None or str(self.cfg.get("quick_switch_mode", "control")).lower() != "control":
             return False
         try:
-            fi = self.rx.feature_index(ms.slot, FEAT_REPROG_V4) or 0
-            ctrls = dict(self.rx.list_controls(ms.slot, fi) or []) if fi else {}
+            fi, ctrls = self.mouse_controls(ms)
             mapping = {}
             for ch, cid in enumerate(QUICK_SWITCH_CIDS, start=1):
                 flags = ctrls.get(cid)
-                if flags is not None and flags & 0x20 and self.rx.set_divert(ms.slot, fi, cid, True) is not None:
-                    mapping[cid] = ch
+                if flags is not None and flags & 0x20:
+                    if self.rx.set_divert(ms.slot, fi, cid, True) is not None:
+                        mapping[cid] = ch
+                    else:
+                        self.setup_later(ms)
         except HidppError as e:
+            self.setup_later(ms)
             LOG.debug(T("Farenin kanal düğmeleri yakalanamadı: %s"), e)
             return False
         if not mapping:
             return False
         self._mch = {"slot": ms.slot, "fi": fi, "cids": mapping}
+        self._ms_owned.add(ms.name)
         self._mch_pressed = set()
-        LOG.info(T("Farenin kanal düğmeleri yakalandı (%s): kanal %s"), ms.name,
+        LOG.info(T("Fare bağlandı, kanal düğmeleri kullanıma hazır (%s): kanal %s"), ms.name,
                  ", ".join(str(c) for c in sorted(mapping.values())))
         return True
 
@@ -3192,6 +3357,13 @@ class App:
         2.1-rc30: önce farenin kanal düğmeleri (varsa) yakalanır."""
         if ms is None:
             return False
+        if ms.slot not in self._ws:
+            try:
+                fi = self.rx.feature_index(ms.slot, FEAT_WIRELESS_STATUS)
+                if fi is not None:
+                    self._ws[ms.slot] = fi or None
+            except HidppError:
+                pass
         has_ch = self.mouse_channels_attach(ms)
         cid = mouse_button_cid(self.cfg)
         auto = False
@@ -3203,26 +3375,29 @@ class App:
         if not cid or cid == -1:
             return has_ch
         try:
-            fi = self.rx.feature_index(ms.slot, FEAT_REPROG_V4) or 0
-            ctrls = dict(self.rx.list_controls(ms.slot, fi) or []) if fi else {}
+            fi, ctrls = self.mouse_controls(ms)
             flags = ctrls.get(cid)
             if flags is None or not flags & 0x20:
-                if not quiet:
+                if not quiet and ms.slot not in self._setup_todo:
                     LOG.warning(T("%s: geçiş düğmesi (0x%04X) yönlendirilemiyor; mouse_switch_button çalışmaz"),
                                 ms.name, cid)
                 return False
             if self.rx.set_divert(ms.slot, fi, cid, True) is None:
+                self.setup_later(ms)
                 return False
         except HidppError as e:
+            self.setup_later(ms)
             if not quiet:
                 LOG.warning(T("Fare düğmesi yakalanamadı: %s"), e)
             return False
         self._mb = {"slot": ms.slot, "fi": fi, "cid": cid}
+        if cid == HOST_SWITCH_CID:
+            self._ms_owned.add(ms.name)
         self._mb_pressed = False
         if auto:
-            LOG.info(T("Farenin kanal düğmesi yakalandı (%s): basınca Hızlı Geçiş tuşu gibi sıradaki bilgisayar"), ms.name)
+            LOG.info(T("Fare bağlandı, kanal düğmesi kullanıma hazır (%s)"), ms.name)
         else:
-            LOG.info(T("Fare geçiş düğmesi yakalandı (%s, 0x%04X): basınca sıradaki bilgisayar"), ms.name, cid)
+            LOG.info(T("Fare bağlandı, geçiş düğmesi kullanıma hazır (%s, 0x%04X)"), ms.name, cid)
         return True
 
     def mouse_button_release(self):
@@ -3251,7 +3426,28 @@ class App:
             return None
         return next((c for c in act if c > this_ch), act[0])
 
+    HOME_KEEP_S = 120.0
+
+    def save_home(self):
+        """Servis yeniden başlatılırken (ayar kaydedilince) uyuyan cihazların nerede olduğu unutulmasın."""
+        d = _read_moves()
+        d["home"] = {"t": time.time(), "home": self._home, "follow": self._follow_later}
+        _write_moves(d)
+
+    def load_home(self):
+        try:
+            e = _read_moves()["home"]
+            if abs(time.time() - float(e["t"])) <= self.HOME_KEEP_S:
+                self._home = {r: bool(v) for r, v in e["home"].items() if r in ("keyboard", "mouse")}
+                self._follow_later = {r: int(c) for r, c in e["follow"].items()
+                                      if r in ("keyboard", "mouse") and int(c) in self.active}
+        except (KeyError, TypeError, ValueError, AttributeError):
+            pass
+
     def shutdown(self):
+        if self._service:
+            self.save_home()
+            self._service = False
         if self.rx:
             self.mouse_button_release()
             self.quick_switch_release()
@@ -3375,9 +3571,12 @@ class App:
 
     def why_missing(self):
         lp = getattr(self.rx, "last_probe", {}) if self.rx else {}
+        # v2.2 (kullanıcı: "mouse icin slot 1,2,3,4,5,6 diyor"): çevrimdışılar tek tek sayılmaz
         parts = [f"{'Bluetooth' if is_direct_slot(s) else 'slot %d' % s}: {probe_reason(r)}"
                  for s, r in sorted(lp.items())
-                 if s not in self.devices and r != "empty"]
+                 if s not in self.devices and r not in ("empty", "offline")]
+        if any(r == "offline" for s, r in lp.items() if s not in self.devices):
+            parts.insert(0, T("çevrimdışı: uykuda, kapalı ya da başka bilgisayarda"))
         if parts:
             return "; ".join(parts)
         if self.rx is not None and getattr(self.rx, "recv", None) is None:
@@ -3412,6 +3611,10 @@ class App:
     # kanaldaki rev buradakinden ileriyse (mod 16 farkı 1..7) ortak ayarlar dağıtılmamış olabilir.
     # Yazma yalnız rev değişince (önce okunur); eski sürümler bu işareti "görülmemiş" sayar.
     PROFILE_MARK = 0xE0
+    # v2.2: servis bir tetikleyiciyle fareyi klavyesiz gönderdiyse (klavye uykuda, başka bilgisayarda ya da
+    # ayar gereği) hedef kanalın baytına yazılır: varan bilgisayar bunu farenin kendi düğmesi sanıp
+    # fazladan monitör çekmesin. Oradaki servis okuyunca kendi işaretine çevirir.
+    SENT_MARK = 0xB0     # çerez: üst 4 bit işaret, alt 4 bit kaynak kanal
 
     @classmethod
     def is_seen_byte(cls, v, ch):
@@ -3433,6 +3636,30 @@ class App:
                 out.append((i + 1, v & 0x0F))
         return out
 
+    def note_sent_mark(self, dev, v, this_ch):
+        """v: farenin bu kanaldaki baytı. Başka bilgisayarın servisi mi gönderdi?"""
+        if dev.kind in POINTER_KINDS and v & 0xF0 == self.SENT_MARK and (v & 0x0F) != this_ch:
+            self._sent_here = True
+            return True
+        return False
+
+    def mark_sent(self, dev, channel):
+        """Fare klavyesiz gönderilmeden önce hedef kanalın baytına SENT_MARK yazar (yalnız gerekirse)."""
+        src = self.cfg.get("this_channel") or getattr(self, "this_ch", None)
+        if not src or not dev.fi_change_host:
+            return
+        try:
+            ck = self.rx.get_cookies(dev)
+            if not ck or len(ck) < channel:
+                return
+            v = ck[channel - 1]
+            if v & 0xF0 == self.FOLLOW_MARK or v == self.SENT_MARK | int(src):
+                return          # klavye takibinin kendi işareti var
+            self.learn_seen(dev, ck)      # üstüne yazılan "görüldü" işareti yerel kayıtta kalsın
+            self.rx.set_cookie(dev, channel, self.SENT_MARK | int(src))
+        except (HidppError, OSError) as e:
+            LOG.debug(T("çerez yazılamadı: %s"), e)
+
     def mark_seen(self, dev, this_ch):
         if dev is None or not dev.fi_change_host or not this_ch:
             return False
@@ -3443,6 +3670,7 @@ class App:
             self.learn_seen(dev, ck, this_ch)
             self.note_newer(dev, ck, this_ch)
             v = ck[this_ch - 1]
+            self.note_sent_mark(dev, v, this_ch)
             if v == self.own_mark(this_ch) or v & 0xF0 == self.FOLLOW_MARK:
                 return True      # klavye takibi işareti read_follow_mark'ta silinip yerine yazılır
             return self.rx.set_cookie(dev, this_ch, self.own_mark(this_ch)) is not None
@@ -3502,14 +3730,17 @@ class App:
         return True
 
     def switch(self, channel, roles=("keyboard", "mouse"), auto=False):
-        sent = []
+        sent, kb_sent = [], False
         # klavyeyi önce gönder, fareyi en son
         order = [r for r in ("keyboard", "mouse") if r in roles]
         if auto and self.blocked_target(channel, order):
             return []
         for role in order:
             d = self.resolve(role)
+            self._follow_later.pop(role, None)
             if d is None:
+                if self.follow_later(role, channel):
+                    continue
                 LOG.info(T("  %s bu bilgisayarda bulunamadı, atlandı (%s)"),
                          {"keyboard": T("klavye"), "mouse": T("fare")}.get(role, role), self.why_missing())
                 continue
@@ -3520,8 +3751,17 @@ class App:
                 LOG.warning(T("  %s yalnızca %d kanal destekliyor"), d.name, d.nb_hosts)
                 continue
             try:
+                if role == "mouse" and not kb_sent and d.name not in self._ms_owned:
+                    self.mark_sent(d, channel)
                 self.rx.set_host(d, channel)
+                if not is_direct_slot(d.slot):
+                    self._sent_wait[d.slot] = {"dev": d, "role": role, "ch": channel, "tries": 0,
+                                               "at": time.monotonic() + self.SENT_CHECK_S}
                 sent.append(d.name)
+                kb_sent = kb_sent or role == "keyboard"
+                self._home[role] = False      # geri gelirse başka bilgisayardan geliyor demektir
+                if not self._service:
+                    note_sent(role, "sent", channel)
                 if role == "keyboard":
                     # klavyeyi biz gönderdik: gelecek "bağlantı koptu" bildirimi klavye
                     # takibini tetiklemesin
@@ -3536,6 +3776,51 @@ class App:
             LOG.info(T("-> kanal %d: %s"), channel, ", ".join(sent))
         return sent
 
+    # Kanal değiştirme komutunun yanıtı yoktur. Yeni bağlanmış klavye komutu kaçırabiliyor (kullanıcının
+    # günlüğü 2026-12-24 18:57:42, 19:07:12: bağlandıktan 1-2 sn sonra gönderildi, yerinde kaldı).
+    SENT_CHECK_S = 0.5
+    SENT_TRIES = 4
+
+    def sent_step(self):
+        """Gönderilen cihaz gerçekten ayrıldı mı? Hâlâ buradaysa komut yinelenir. Döner: vazgeçilen slotlar."""
+        stuck = []
+        for slot, w in list(self._sent_wait.items()):
+            if time.monotonic() < w["at"]:
+                continue
+            try:
+                d = self.rx.probe(slot)
+                if d is None or not d.complete:
+                    here = getattr(self.rx, "last_probe", {}).get(slot) not in ("empty", "offline")
+                else:
+                    here = True
+                if not here:
+                    del self._sent_wait[slot]
+                    continue
+                w["tries"] += 1
+                w["at"] = time.monotonic() + self.SENT_CHECK_S * (1 + w["tries"])
+                if w["tries"] >= self.SENT_TRIES:
+                    del self._sent_wait[slot]
+                    LOG.warning(T("%s kanal %d'ye gönderilemedi; bu bilgisayarda kaldı"), w["dev"].name, w["ch"])
+                    stuck.append(slot)
+                    continue
+                if d is None or not d.complete or d.cur_host + 1 == w["ch"]:
+                    continue              # meşgul ya da geçiş sürüyor: yeniden bakılır
+                LOG.info(T("%s kanal %d'ye geçmedi; yeniden gönderiliyor"), d.name, w["ch"])
+                self.rx.set_host(d, w["ch"])
+                if w["role"] == "keyboard":
+                    self._kb_sent_at = time.monotonic()
+                else:
+                    self._ms_sent_at = time.monotonic()
+            except (HidppError, OSError):
+                self._sent_wait.pop(slot, None)
+        return stuck
+
+    def confirm_sent(self):
+        """Komut satırından geçişte: cihazlar ayrılana kadar (en çok birkaç saniye) izlenir."""
+        while self._sent_wait:
+            time.sleep(max(0.0, min(w["at"] for w in self._sent_wait.values()) - time.monotonic()) + 0.01)
+            self.sent_step()
+
     # --- fare takibi (follow_mouse, 2.1-rc20) ---
     # Farenin kanal düğmesi HID++ ile yakalanamıyor (ilk nesil MX Master'ın tuş listesinde yok;
     # kullanıcının tanısı 2026-12-15). Ağ olmadan monitör zinciri: fare B'ye varınca B'nin servisi
@@ -3543,7 +3828,7 @@ class App:
     # fare ayrıldıktan sonra bir süre monitörlere bakar, kendisini gösteren bir monitör B'ye geçtiyse
     # klavyeyi B'ye gönderir. Fare uyuyup ayrıldıysa monitörler değişmez, bir şey olmaz.
     MOUSE_WATCH_S = 8.0     # A: fare ayrıldıktan sonra monitörlere bakma süresi
-    MOUSE_ARRIVE_S = 1.5    # B: fare geldikten sonra klavyenin de gelip gelmediğini bekleme süresi
+    MOUSE_ARRIVE_S = 2.5    # B: fare geldikten sonra klavyenin de gelip gelmediğini bekleme süresi
     MOUSE_RETURN_HOLD_S = 30.0   # fare tek başına gelince cihaz götüren bölgelerin bekleme süresi (2.1-rc22)
 
     def monitor_channels(self):
@@ -3573,7 +3858,10 @@ class App:
         Görünen bir monitör o andan beri başka bir bilgisayara geçtiyse (farenin vardığı
         bilgisayar onu çekti; üç bilgisayarda C'yi gösteren monitör de olabilir) ya da hiçbir monitör bu bilgisayarı göstermiyorsa klavyeyi oraya
         gönderir. Döner: gönderilen kanal ya da None."""
-        if not self.displays or this_ch is None or self.resolve("keyboard") is None:
+        if not self.displays or this_ch is None:
+            return None
+        asleep = self.resolve("keyboard") is None
+        if asleep and self._home.get("keyboard") is not True:
             return None
         now = self.monitor_channels()
         # üç+ bilgisayarda B, C'yi gösteren monitörü çekmiş olabilir: herhangi bir değişim sayılır
@@ -3586,7 +3874,9 @@ class App:
         devs = (getattr(self, "quick_cfg", None) or {}).get(ch, {}).get("devices")
         if devs is not None and "keyboard" not in devs:
             return None                   # [quick_switch.N] klavyeyi götürmüyor: fare tuşu da götürmez
-        LOG.info(T("Fare kendi düğmesiyle ayrıldı, monitör kanal %d'ye geçti; klavye de gönderiliyor"), ch)
+        if asleep:                        # v2.2: klavye uyuyor, uyanınca farenin arkasından gider
+            return ch if self.follow_later("keyboard", ch) else None
+        LOG.info(T("Fare ayrıldı, monitör kanal %d'ye geçti; klavye de gönderiliyor"), ch)
         if not self.switch(ch, roles=("keyboard",), auto=True):
             return None
         return ch
@@ -3609,7 +3899,7 @@ class App:
             mp = dm.mapping(this_ch, ecfg.get("displays"), ecfg.get("layout"))
             todo = [n for n, c in mp.items() if n in cur and cur[n] != c]
             if todo:
-                LOG.info(T("Fare kendi düğmesiyle geldi; Hızlı Geçiş %d ayarındaki monitörler alınıyor: %s"),
+                LOG.info(T("Fare bu bilgisayara klavyesiz bağlandı; Hızlı Geçiş %d ayarındaki monitörler alınıyor: %s"),
                          this_ch, ", ".join(todo))
                 self.apply_displays(this_ch, ecfg.get("displays"), ecfg.get("layout"))
                 return todo
@@ -3618,7 +3908,7 @@ class App:
         pick = next((n for n in names if n in cur and cur[n] != this_ch), None)
         if pick is None:
             return None
-        LOG.info(T("Fare kendi düğmesiyle geldi; monitör bu bilgisayara alınıyor: %s"), pick)
+        LOG.info(T("Fare bu bilgisayara klavyesiz bağlandı; monitör buraya alınıyor: %s"), pick)
         self.apply_displays(this_ch, [pick])
         return [pick]
 
@@ -3664,12 +3954,15 @@ class App:
         if not ck or len(ck) < this_ch:
             return None
         v = ck[this_ch - 1]
-        if v & 0xF0 != self.FOLLOW_MARK:
+        sent = self.note_sent_mark(dev, v, this_ch)
+        if v & 0xF0 != self.FOLLOW_MARK and not sent:
             return None
         try:
             self.rx.set_cookie(dev, this_ch, self.own_mark(this_ch))   # burada kovmate var
         except HidppError:
             pass
+        if sent:
+            return None
         src = v & 0x0F
         return src if 1 <= src <= 3 and src != this_ch else None
 
@@ -3685,10 +3978,15 @@ class App:
     def _stop_requested(self):
         if self.stop_file and os.path.exists(self.stop_file):
             try:
+                with open(self.stop_file) as f:
+                    why = f.read(40).strip()
+            except OSError:
+                why = ""
+            try:
                 os.remove(self.stop_file)
             except OSError:
                 pass
-            LOG.info(T("Durdurma isteği alındı; servis kapanıyor"))
+            LOG.info(T("Durdurma isteği alındı; servis kapanıyor") + " (%s)", stop_reason(why))
             return True
         return False
 
@@ -3740,9 +4038,9 @@ class App:
             quiet = True
             if self._wait_or_stop(5):
                 return
+        # v2.2: bildirimler taramadan önce açılır; tarama sürerken bağlanan cihaz da duyulsun
+        notif_ok = not need_notif or self.rx.enable_connection_notifications()
         self.scan()
-        if need_notif:
-            self.rx.enable_connection_notifications()
         if es_on:
             kb = next((d for d in self.devices.values() if d.kind == 0), None)
             if kb:
@@ -3766,6 +4064,25 @@ class App:
         self.this_ch = this_ch
         for d in list(self.devices.values()):
             self.mark_seen(d, this_ch)      # "burada kovmate var" (2.1-rc22)
+        self._service = True
+        self.load_home()
+        self.note_home()
+
+        def prepare(slots=None):
+            """Alıcı yeniden bağlanınca (v2.2): bildirimler, tarama, tuşlar, işaret; hep aynı sırayla."""
+            ok = not need_notif or self.rx.enable_connection_notifications()
+            self.scan(slots)
+            if es_on and not self._es:
+                kb = next((d for d in self.devices.values() if d.kind == 0), None)
+                if kb:
+                    self.quick_switch_attach(kb, quiet=True)
+            if mb_on and not self._mb and not self._mch:
+                self.mouse_button_attach(mb_dev(), quiet=True)
+            for d in list(self.devices.values()):
+                if not (follow and d.kind in POINTER_KINDS):
+                    self.mark_seen(d, this_ch)
+            self.note_home()
+            return ok
 
         monitors, zones, engine, mon_t, primary = None, [], None, 0.0, 0
         relay = None   # klavye takibi yönlendirmesi: {"src": kanal, "deadline": zaman}
@@ -3773,12 +4090,14 @@ class App:
         ms_watch = None    # fare takibi (A): {"until": zaman, "next": zaman}
         ms_arrive = None   # fare takibi (B): bakılacak zaman
         kb_seen_at = -1e9  # klavye en son ne zaman bu bilgisayara bağlandı
+        power_ok, power_at = False, {}   # fare güç anahtarıyla mı açıldı (WirelessDeviceStatus, v2.2)
         zone_hold = 0.0    # fare kendi düğmesiyle (klavyesiz) dönünce cihaz götüren bölgeler bekler
         paused, next_pause = False, 0.0
         next_refresh = time.monotonic() + self.refresh_interval   # geç yanıt verenleri yeniden dene
         links_every = 3.0 if IS_WINDOWS else 2.0   # yeni alıcı / Bluetooth cihazı taraması
         next_links = time.monotonic() + links_every
         poll = max(5, int(cfg["poll_ms"])) / 1000.0
+        next_setup, setup_wait = 0.0, 1.0           # yanıt vermeyen cihazın tuşlarını yeniden yakalama
         kb_slot = None
         warned = False
         pointer_lost = False
@@ -3802,13 +4121,12 @@ class App:
                 while not self.open_receiver(quiet=True, allow_empty=True):
                     if self._wait_or_stop(3):
                         return
-                self.scan()
-                if need_notif:
-                    self.rx.enable_connection_notifications()
-                if es_on:
-                    kb = next((d for d in self.devices.values() if d.kind == 0), None)
-                    if kb:
-                        self.quick_switch_attach(kb, quiet=True)
+                self._es = self._mb = self._mch = None
+                self._setup_todo.clear()
+                self._late.clear()
+                self._sent_wait.clear()
+                ms_watch = ms_arrive = None
+                notif_ok = prepare()
 
             # duraklatma (2.1-rc22): servis açık kalır, otomatik geçiş yapılmaz, tuşlar serbest
             if now >= next_pause:
@@ -3853,15 +4171,33 @@ class App:
                     added = []
                 for a in added:
                     if a == "receiver":
-                        self.scan(self.rx.receiver_slots())
-                        if need_notif:
-                            self.rx.enable_connection_notifications()
-                        if es_on and not self._es:
-                            kb = next((d for d in self.devices.values() if d.kind == 0), None)
-                            if kb:
-                                self.quick_switch_attach(kb, quiet=True)
+                        notif_ok = prepare(self.rx.receiver_slots())
                     else:
                         self.events.put(("conn", a, True))
+
+                if not notif_ok and getattr(self.rx, "recv", True):
+                    notif_ok = self.rx.enable_connection_notifications()    # yeni takılan alıcı meşguldü
+
+            # tuşları yakalanırken yanıt vermeyen cihazlar (v2.2): 1, 2, 4, 8 … sn arayla
+            if self._setup_todo and now >= next_setup:
+                if not next_setup:
+                    next_setup = now + setup_wait
+                else:
+                    todo, self._setup_todo = self._setup_todo, {}
+                    for sl, left in todo.items():
+                        d = self.devices.get(sl)
+                        if d is None or left <= 0:
+                            continue               # gitti: geri gelince yeniden yakalanır
+                        if d.kind == 0 and es_on:
+                            self.quick_switch_attach(d, quiet=True)
+                        elif d.kind in POINTER_KINDS and mb_on:
+                            self.mouse_button_attach(d, quiet=True)
+                        if sl in self._setup_todo:
+                            self._setup_todo[sl] = left - 1
+                    setup_wait = min(setup_wait * 2, 30.0)
+                    next_setup = time.monotonic() + setup_wait
+            elif not self._setup_todo:
+                next_setup, setup_wait = 0.0, 1.0
 
             # monitör yerleşimi her 2 sn'de bir kontrol edilir
             if now - mon_t > 2.0:
@@ -3950,13 +4286,39 @@ class App:
                         self.quick_first_stage(ch, es_devices)
                         if engine:
                             engine.disarm(time.monotonic())
+                        # v2.2: geçiş sürerken yeniden basılmışsa (klavye geç yanıt verince olur) o
+                        # basış yeni bir geçiş değildir; cihazlar gitti
+                        rest = []
+                        try:
+                            while True:
+                                rest.append(self.events.get_nowait())
+                        except queue.Empty:
+                            pass
+                        for e in rest:
+                            if e[0] not in ("quick", "mbutton"):
+                                self.events.put(e)
+                        continue
+                    if ev[0] == "power":
+                        d = self.devices.get(ev[1])
+                        if d is not None and d.kind in POINTER_KINDS and power_ok:
+                            LOG.debug(T("Fare güç anahtarıyla açıldı"))
+                            zone_hold, ms_arrive = 0.0, None
+                        elif d is None and self._home.get("mouse") is None:
+                            power_at[ev[1]] = time.monotonic()     # bağlantı bildiriminden önce geldi
                         continue
                     _, slot, linked = ev
                     if linked:
                         LOG.debug(T("slot %d bağlandı"), slot)
+                        again = slot in self.devices      # alıcı bağlantıyı yinelerse varış yeniden sayılmaz
+                        self._sent_here = False
                         # Bluetooth cihazı bağlanır bağlanmaz yanıt vermeyebilir: birkaç kez dene
-                        self.scan([slot], tries=3 if is_direct_slot(slot) else 1)
+                        self.scan([slot], tries=3 if is_direct_slot(slot) else 2)
                         d = self.devices.get(slot)
+                        self._late.discard(slot)
+                        if d is None:
+                            self._late.add(slot)      # aşağıda birazdan yeniden sorulur
+                            next_refresh = min(next_refresh, time.monotonic() + 1.0)
+                        was_here = self.mouse_was_here()
                         if d is not None and es_on and d.kind == 0:
                             self.quick_switch_attach(d)
                         if d is not None and not (follow and d.kind in POINTER_KINDS):
@@ -3965,26 +4327,42 @@ class App:
                             kb_seen_at = time.monotonic()
                             ms_arrive = None          # klavye de geldi: tetikleyiciyle geçiş
                             zone_hold = 0.0
+                            self._home["keyboard"] = True
+                            self.follow_arrived("keyboard")
                         elif d is not None and d.kind in POINTER_KINDS:
                             t = time.monotonic()
-                            if t - kb_seen_at >= 2.0:
+                            if follow:
+                                src = self.read_follow_mark(d, this_ch)
+                            # v2.2: yalnız kapatılıp açılan, uyanan ya da alıcısı çıkarılıp takılan fare
+                            # "başka bilgisayardan döndü" sayılmaz: bölge beklemez, monitör çekilmez
+                            power_ok = self._home.get("mouse") is None
+                            if t - power_at.pop(slot, -1e9) < 5.0 and power_ok:
+                                was_here = True
+                            self._home["mouse"] = True
+                            if not was_here and self._home.get("keyboard") is False:
+                                self._home.pop("keyboard")     # klavye de gönderilmiş, uyuyor olabilir
+                            self.follow_arrived("mouse")
+                            if was_here:
+                                LOG.debug(T("Fare yeniden bağlandı (bu bilgisayardaydı)"))
+                            if mb_on:
+                                self.mouse_button_attach(d, quiet=True)
+                            sent = self.mouse_was_sent(d)
+                            if t - kb_seen_at >= 2.0 and not was_here and not sent:
                                 # fare tek başına geldi (kendi düğmesi ya da uyanma): imleç kenardaysa
                                 # hemen geri gönderilmesin (kullanıcı geri dönmek için basmış olabilir)
                                 zone_hold = t + self.MOUSE_RETURN_HOLD_S
-                            if mb_on:
-                                self.mouse_button_attach(d, quiet=True)
-                            if follow_ms:
+                            if follow_ms and not again:
                                 ms_watch = None       # fare geri geldi (uyku sonrası da olabilir)
                                 t = time.monotonic()
                                 # klavye fareden hemen önce geldiyse tetikleyiciyle geçiş
-                                ms_arrive = None if t - kb_seen_at < 2.0 else t + self.MOUSE_ARRIVE_S
+                                ms_arrive = None if was_here or sent or t - kb_seen_at < 2.0 \
+                                    else t + self.MOUSE_ARRIVE_S
                         if d is None or not follow:
                             continue
                         if d.kind == 0 and relay:
                             LOG.info(T("Klavye de geldi; fare doğru bilgisayarda"))
                             relay = None
                         elif d.kind in POINTER_KINDS:
-                            src = self.read_follow_mark(d, this_ch)
                             if src:
                                 LOG.debug(T("Fare kanal %d'den klavye takibiyle geldi"), src)
                                 # Klavye fareden önce yola çıktığı için genellikle zaten
@@ -3995,6 +4373,13 @@ class App:
                                     relay = {"src": src, "deadline": time.monotonic() + 0.25}
                         continue
                     LOG.debug(T("slot %d bağlantısı koptu"), slot)
+                    self._sent_wait.pop(slot, None)
+                    self._late.discard(slot)
+                    left = self.devices.get(slot)
+                    if left is not None and left.kind == 0:
+                        self.note_left("keyboard", es_on and self._es_capable.get(left.name))
+                    elif left is not None and left.kind in POINTER_KINDS:
+                        self.note_left("mouse", self.mouse_captured())
                     if self._es and self._es["slot"] == slot:
                         self._es = None   # klavye gitti; geri gelince yeniden yakalanır
                     if self._mb and self._mb["slot"] == slot:
@@ -4033,13 +4418,30 @@ class App:
             if time.monotonic() >= next_refresh:
                 next_refresh = time.monotonic() + self.refresh_interval
                 lp = getattr(self.rx, "last_probe", {})
-                slow = [sl for sl, r in lp.items() if sl not in self.devices
-                        and r not in ("empty", "offline")]
+                # v2.2: klavye ya da fare burada görünmüyorsa çevrimdışılara da bakılır: bağlantı bildirimi
+                # kaçırılmış olabilir. Alıcı bağlı olmayan cihaz için hemen yanıt verir, cihaza gidilmez.
+                missing = time.monotonic() - max(self._kb_sent_at, self._ms_sent_at) > 5.0 and \
+                    not (self.has_role("keyboard") and self.has_role("mouse"))
+                off = [sl for sl, r in lp.items() if sl not in self.devices and r == "offline"
+                       and not is_direct_slot(sl)] if missing else []
+                self._late.update(off)
+                slow = [sl for sl, r in lp.items() if sl not in self.devices and sl not in self._sent_wait
+                        and (r not in ("empty", "offline") or sl in self._late)]
                 if slow:
                     self.scan(slow, tries=2)
                     for sl in slow:
                         if sl in self.devices:
                             LOG.info(T("Cihaz yeniden bulundu: %r"), self.devices[sl])
+                            if sl in self._late:
+                                self.devices.pop(sl)
+                                self.events.put(("conn", sl, True))    # gecikmiş bağlanma: her şeyiyle işlenir
+                            else:
+                                self.setup_later(self.devices[sl])
+                self._late.difference_update(off)
+
+            for sl in self.sent_step():
+                self.events.put(("conn", sl, True))      # bu bilgisayarda kaldı: tuşları yeniden yakalanır
+            self.follow_step()
 
             # fare takibi (follow_mouse): A tarafı monitörlere bakar, B tarafı monitörü çeker
             if ms_watch and time.monotonic() >= ms_watch["next"]:
@@ -4061,7 +4463,11 @@ class App:
             if ms_arrive and time.monotonic() >= ms_arrive:
                 ms_arrive = None
                 try:
-                    self.mouse_arrived_check(this_ch)
+                    if self.mouse_was_sent(next((d for d in self.devices.values()
+                                                 if d.kind in POINTER_KINDS), None)):
+                        zone_hold = 0.0           # düğmesi geç yakalandı: servis göndermiş
+                    else:
+                        self.mouse_arrived_check(this_ch)
                 except Exception as e:
                     LOG.debug(T("fare takibi: %s"), e)
 
@@ -4143,7 +4549,7 @@ class App:
                                                        z.name, x, y)
                     moved = None
                     if moves and now < zone_hold:
-                        LOG.info(T("Bölge '%s' bekletildi: fare az önce kendi düğmesiyle döndü"), z.name)
+                        LOG.info(T("Bölge '%s' bekletildi: fare az önce klavyesiz bağlandı"), z.name)
                         continue
                     if moves and self.blocked_target(z.target, tuple(z.devices)):
                         continue     # monitörler de geçmez: ekran boş bir bilgisayarda kalmasın
@@ -4542,6 +4948,51 @@ def pause_path():
 # çerezler silinse bile o kanallar görülmüş sayılır. Dosya yalnız yeni kanal öğrenilince yazılır.
 def seen_path():
     return os.path.join(machine_dir(), "seen_channels.json")
+
+
+def moves_path():
+    return os.path.join(os.path.dirname(seen_path()), "device_moves.json")
+
+
+def _read_moves():
+    try:
+        with open(moves_path(), encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _write_moves(d):
+    try:
+        os.makedirs(os.path.dirname(moves_path()), exist_ok=True)
+        tmp = "%s.%d.tmp" % (moves_path(), os.getpid())
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        os.replace(tmp, moves_path())
+    except OSError:
+        pass
+
+
+def note_sent(role, what="sent", channel=0):
+    """Ayrı çalışan `kovmate switch` / `key` cihazı gönderdi ("sent") ya da uyuduğu için gönderemedi
+    ("want"); çalışan servis bunu cihaz ayrılırken okur."""
+    d = _read_moves()
+    d["%s_%s" % (what, role)] = {"t": time.time(), "channel": channel}
+    _write_moves(d)
+
+
+def read_sent(what="sent", within=10.0):
+    """Son saniyelerde gönderilen cihazlar: {"keyboard" | "mouse": kanal}"""
+    d, out = _read_moves(), {}
+    for role in ("keyboard", "mouse"):
+        try:
+            e = d["%s_%s" % (what, role)]
+            if abs(time.time() - float(e["t"])) <= within:
+                out[role] = int(e["channel"])
+        except (KeyError, TypeError, ValueError):
+            pass
+    return out
 
 
 def read_seen():
@@ -5035,11 +5486,29 @@ def svc_release_keys(cfg_path):
         logging.disable(logging.NOTSET)
 
 
-def svc_stop(cfg_path, quiet=False):
+def stop_reason(code):
+    """Servisi kim durdurdu (günlük için; v2.2)."""
+    return {"save": T("ayarlar kaydedildi, yeniden başlıyor"), "restart": T("yeniden başlatma istendi"),
+            "update": T("güncelleme"), "test": T("Tanılama testi, bitince yeniden başlar")
+            }.get(code, T("durdurma komutu"))
+
+
+def svc_stop(cfg_path, quiet=False, reason="stop"):
     say = (lambda *a: None) if quiet else print
-    if not IS_WINDOWS:
-        systemctl("stop", UNIT_NAME)
+    reason = os.environ.get("KOVMATE_STOP_REASON") or ("update" if os.environ.get("KOVMATE_UPDATE") else reason)
     pid = service_pid()
+    if not IS_WINDOWS:
+        if pid:                        # servis nedeni günlüğe yazıp kendisi çıksın
+            try:
+                with open(stop_path(), "w") as f:
+                    f.write(reason)
+                end = time.monotonic() + 1.5
+                while time.monotonic() < end and pid_alive(pid):
+                    time.sleep(0.05)
+            except OSError:
+                pass
+        systemctl("stop", UNIT_NAME)
+        pid = service_pid()
     legacy = [] if (pid or not IS_WINDOWS) else win_legacy_pids()
     if pid:
         # düzgün kapanma isteği; servis en geç birkaç yüz ms içinde görür
@@ -5047,7 +5516,7 @@ def svc_stop(cfg_path, quiet=False):
             try:
                 os.makedirs(os.path.dirname(sp), exist_ok=True)
                 with open(sp, "w") as f:
-                    f.write("stop")
+                    f.write(reason)
             except OSError:
                 pass
         end = time.monotonic() + 5
@@ -5122,6 +5591,29 @@ def svc_status(cfg_path):
     print(T("Son günlük satırları:"))
     svc_log(10, follow=False, indent="    ")
     return 0
+
+
+def svc_log_lines(n=100):
+    """Servis günlüğünün son n satırı, eskiden yeniye (uygulamadaki canlı pencere). Linux'ta journald,
+    okunamıyorsa günlük dosyası."""
+    if not IS_WINDOWS:
+        try:
+            r = subprocess.run(["journalctl", "--user", "-u", UNIT_NAME, "--no-pager", "-q", "-o", "cat", "-n", str(n)],
+                               capture_output=True, text=True, errors="replace", timeout=10)
+            if r.returncode == 0 and r.stdout.strip():
+                return r.stdout.splitlines()[-n:]
+        except (OSError, subprocess.SubprocessError):
+            pass
+    try:
+        with open(service_log_path(), "rb") as f:
+            f.seek(0, 2)
+            size = f.tell()
+            start = max(0, size - 2_000_000)       # büyük dosyada yalnız son kısım
+            f.seek(start)
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return []
+    return (lines[1:] if start else lines)[-n:]
 
 
 def svc_log(n=30, follow=False, indent=""):
@@ -5386,7 +5878,7 @@ def manage(cmd, args, cfg_path):
                   "(eski ayarlarla çalışmaya devam ediyor)."))
             return 1
         print(T("\n==> Servis yeniden başlatılıyor"))
-        svc_stop(cfg_path, quiet=True)
+        svc_stop(cfg_path, quiet=True, reason="restart")
         return svc_start(cfg_path)
     if cmd == "enable":
         if config_check(cfg_path, quiet=True) != 0:
@@ -6266,6 +6758,8 @@ def cmd_cookies(app, args):
                 what = T("kovmate işareti, ortak profil rev ≡ {0} (mod 16)").format(v & 0x0F)
             elif v & 0xF0 == App.SEEN_MARK:
                 what = T("kovmate işareti")
+            elif v & 0xF0 == App.SENT_MARK:
+                what = T("fare klavyesiz gönderildi (kanal {0}'den)").format(v & 0x0F)
             elif v & 0xF0 == App.FOLLOW_MARK:
                 what = T("klavye takibi işareti (kanal {0}'den)").format(v & 0x0F)
             elif v == 0:
@@ -6298,6 +6792,7 @@ def cmd_switch(app, args):
     roles = ("keyboard", "mouse") if args.only is None else (args.only,)
     if not app.switch(args.channel, roles, auto=bool(getattr(args, "auto", False))):
         return 2
+    app.confirm_sent()
     switch_default_display(app, args.channel, getattr(args, "display", None))
     return 0
 
@@ -6323,6 +6818,7 @@ def cmd_key(app, args):
             return 2
     es_devices = tuple(app.cfg.get("quick_switch_devices", ["keyboard", "mouse"]))
     ok, k_devs, done = app.quick_first_stage(ch, es_devices, ecfg)
+    app.confirm_sent()
     if done:
         print(T("Monitörler geçirildi: {0}").format(", ".join(done)))
     if k_devs and not ok:
@@ -6489,9 +6985,9 @@ def main(argv=None):
     upp.add_argument("-y", "--yes", action="store_true", help=T("onay sorma"))
     upp.add_argument("--list", action="store_true", help=T("kaynaktaki sürümleri listele"))
     upp.add_argument("--to", metavar=T("SÜRÜM"), help=T("son sürüm yerine kaynaktaki bu sürümü kur (eskisi de olabilir)"))
-    upp.add_argument("--source", metavar="internet|URL|" + T("klasör"), help=T("güncelleme kaynağını ayarla: update.json'un bulunduğu yer ya da “internet” (kovmate sitesi)"))
-    upp.add_argument("--mode", choices=["manual", "auto"], help=T("manual = elle, auto = günde bir denetle ve kendiliğinden kur"))
-    upp.add_argument("--auto", action="store_true", help=argparse.SUPPRESS)      # servisin günlük denetimi
+    upp.add_argument("--source", metavar="internet|shared|URL|" + T("klasör"), help=T("güncelleme kaynağını ayarla: update.json'un bulunduğu yer, “internet” (kovmate sitesi) ya da “shared” (common_config.toml'daki ortak ayar)"))
+    upp.add_argument("--mode", choices=["manual", "auto"], help=T("manual = elle, auto = düzenli denetle (varsayılan günde bir) ve kendiliğinden kur"))
+    upp.add_argument("--auto", action="store_true", help=argparse.SUPPRESS)      # servisin otomatik denetimi
     ic = sub.add_parser("init-config", help="-")       # kurulum yardımcısı; yardımda gösterilmez
     ic.add_argument("--templates", default=None)
     ic.add_argument("--channel", type=int, default=None)

@@ -171,6 +171,8 @@ chmod 0755 "$APP_DIR/scripts/kovmate.py"
 for f in VERSION setup_ui.html lang.tr_en.json; do
   install -m 0644 "$DATA/$f" "$APP_DIR/data/$f"
 done
+# paketin çıkış zamanı (2.2); pakette yoksa eskisi de kalmasın
+if [ -f "$DATA/BUILD" ]; then install -m 0644 "$DATA/BUILD" "$APP_DIR/data/BUILD"; else rm -f "$APP_DIR/data/BUILD"; fi
 # 2.1-rc25: logo ve simgeler (uygulama menüsündeki simge buradan)
 mkdir -p "$APP_DIR/data/icons"
 for f in "$DATA"/icons/*; do

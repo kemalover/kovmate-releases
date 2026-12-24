@@ -83,6 +83,8 @@ SHARED_GENERAL_FIELDS = [
      "klavye ve fareyi götürmesin (varsayılan true)"),
     ("mouse_switch_button", None, 'farenin bu düğmesine basınca sıradaki bilgisayara geçilir: '
      '"none" | "gesture" (başparmak hareket düğmesi) | tuş kodu, ör. 0x00C3'),
+    ("update_source", None, 'güncellemelerin alınacağı yer: "internet" | "http://…" | "smb://sunucu/paylasim/kovmate"'),
+    ("update_period", None, "otomatik güncelleme açıksa kaç dakikada bir bakılsın (1440 = günde bir)"),
 ]
 GENERAL_FIELDS = LOCAL_GENERAL_FIELDS + SHARED_GENERAL_FIELDS
 DEVICE_FIELDS = [
@@ -1767,6 +1769,7 @@ def save_this(cfg_path, model, channel, restart=False):
         try:
             r = subprocess.run([_python_for_commands(), script, "--config", d, "restart"],
                                capture_output=True, text=True, timeout=90,
+                               env=dict(os.environ, KOVMATE_STOP_REASON="save"),
                                creationflags=core.WIN_NO_WINDOW if core.IS_WINDOWS else 0)
             res["restart"] = {"ok": r.returncode == 0, "output": (r.stdout + r.stderr).strip()}
         except (OSError, subprocess.SubprocessError) as e:
@@ -2090,7 +2093,9 @@ def build_command(cmd, p):
         if p.get("what") in ("all", "devices", "monitors"):
             a += ["--what", p["what"]]
         return [step(*a)]
-    if cmd in ("check-quick-switch", "check-follow", "cookies"):
+    if cmd == "cookies":
+        return [step(cmd)]              # v2.2: yalnız okur, servis durdurulmadan çalışır
+    if cmd in ("check-quick-switch", "check-follow"):
         # testler servisle aynı anda çalışmamalı: gerekirse servis durdurulup sonra başlatılır
         running = False
         if p.get("stop_service", True):
@@ -2098,7 +2103,7 @@ def build_command(cmd, p):
                 running = core.svc_running()[0]
             except Exception:
                 running = False
-        steps = [step("stop")] if running else []
+        steps = [dict(step("stop"), reason="test")] if running else []
         steps.append(step(cmd))
         if running:
             steps.append(step("start", always=True))
@@ -2203,7 +2208,8 @@ class Job:
                 self.proc = subprocess.Popen(
                     [_python_for_commands(), script, "--config", self.cfg_path] + st["args"],
                     stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                    env=env, cwd=os.path.expanduser("~"), **kw)
+                    env=dict(env, KOVMATE_STOP_REASON=st["reason"]) if st.get("reason") else env,
+                    cwd=os.path.expanduser("~"), **kw)
                 import codecs
                 dec = codecs.getincrementaldecoder("utf-8")("replace")
                 fd = self.proc.stdout.fileno()
@@ -2649,6 +2655,14 @@ class Activity:
         except OSError:
             pass
 
+    def stamp(self):
+        """Kayıt değişti mi (açık pencere birkaç saniyede bir sorar)."""
+        try:
+            st = os.stat(self.path)
+        except OSError:
+            return "-"
+        return "%d-%d" % (st.st_mtime_ns, st.st_size)
+
     def prune(self, days):
         """days günden eski kayıtları siler (zamanı okunamayan satır kalır)."""
         cut = datetime.datetime.now().astimezone() - datetime.timedelta(days=days)
@@ -2884,6 +2898,8 @@ class SetupServer:
         if path == "/api/update_check":
             if kovmate_update is None:
                 raise SetupError(T("HATA: kovmate_update.py bulunamadı (programla aynı klasörde olmalı)"))
+            if req.get("open"):               # sayfa açıldı ya da yenilendi
+                return {"ok": True, "checked": kovmate_update.check_on_open(self.cfg_dir)}
             try:
                 kovmate_update.check(self.cfg_dir)
             except kovmate_update.UpdateError:
@@ -3072,8 +3088,8 @@ class SetupServer:
                      None if res["ok"] else res.get("check"))
             return res
         if path == "/api/prefs":
-            prefs = {k: v for k, v in (req.get("prefs") or {}).items() if k in ("theme", "color_theme", "log_days", "ui_sizes", "ui_level", "keys_layout",
-                                                                               "update_source", "update_from", "update_mode")}
+            prefs = {k: v for k, v in (req.get("prefs") or {}).items() if k in ("theme", "color_theme", "log_days", "ui_sizes", "ui_level", "keys_layout", "log_order",
+                                                                               "update_source", "update_from", "update_mode", "update_period")}
             if "ui_sizes" in prefs:
                 prefs["ui_sizes"] = clean_ui_sizes(prefs["ui_sizes"])
             if prefs.get("theme") not in (None, "light", "dark", "system"):
@@ -3086,7 +3102,11 @@ class SetupServer:
                 raise SetupError(T("geçersiz değer: {0}").format(prefs["ui_level"]))
             if prefs.get("update_mode") not in (None, "manual", "auto"):
                 raise SetupError(T("geçersiz değer: {0}").format(prefs["update_mode"]))
-            if prefs.get("update_from") not in (None, "internet", "own"):
+            if prefs.get("update_period") is not None:
+                n = prefs["update_period"]
+                if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= 365 * 24 * 60:
+                    raise SetupError(T("geçersiz değer: {0}").format(n))
+            if prefs.get("update_from") not in (None, "internet", "own", "shared"):
                 raise SetupError(T("geçersiz değer: {0}").format(prefs["update_from"]))
             if "update_source" in prefs and kovmate_update:
                 prefs.setdefault("update_from", "own")      # adres yazan kendi kaynağını kullanıyordur
@@ -3096,6 +3116,9 @@ class SetupServer:
                     raise SetupError(str(e))
             if prefs.get("keys_layout") not in (None, "frames", "table"):
                 raise SetupError(T("geçersiz değer: {0}").format(prefs["keys_layout"]))
+            lo = prefs.get("log_order")
+            if lo is not None and not (isinstance(lo, dict) and set(lo) <= {"svc", "act"} and set(lo.values()) <= {"new", "old"}):
+                raise SetupError(T("geçersiz değer: {0}").format(lo))
             if "log_days" in prefs:
                 try:
                     prefs["log_days"] = int(prefs["log_days"])
@@ -3106,15 +3129,25 @@ class SetupServer:
             core.set_local_settings(self.cfg_dir, **prefs)
             if prefs.get("update_mode") == "auto" and kovmate_update:
                 kovmate_update.forget_check()
-            if "ui_sizes" in prefs and prefs["ui_sizes"] is not None:
-                pass  # boyut sürüklemeleri işlem kaydını doldurmasın; yalnız sıfırlama yazılır
+            if "ui_sizes" in prefs and prefs["ui_sizes"] is not None or set(prefs) == {"log_order"}:
+                pass  # boyut sürüklemeleri ve günlük sırası işlem kaydını doldurmasın; yalnız sıfırlama yazılır
             elif prefs:
                 self.log("prefs", ", ".join(
                     (f"{k} = {v}" if k != "ui_sizes" else T("pencere ve panel boyutları varsayılana döndü"))
                     for k, v in prefs.items()))
             return {"prefs": core.local_settings(self.cfg_dir)}
         if path == "/api/activity":
-            return {"entries": Activity(self.cfg_dir).entries(), "path": Activity(self.cfg_dir).path}
+            act = Activity(self.cfg_dir)
+            stamp = act.stamp()
+            if req.get("stamp") and req["stamp"] == stamp:
+                return {"same": True}
+            return {"entries": act.entries(), "path": act.path, "stamp": stamp}
+        if path == "/api/service_log":
+            try:
+                n = max(1, min(5000, int(req.get("n") or 100)))
+            except (TypeError, ValueError):
+                n = 100
+            return {"lines": core.svc_log_lines(n)}
         if path == "/api/activity_clear":
             Activity(self.cfg_dir).clear()
             return {"ok": True}

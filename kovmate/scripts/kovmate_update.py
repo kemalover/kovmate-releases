@@ -1,7 +1,8 @@
 """kovmate güncelleme: yeni sürümü kullanıcının verdiği yerde arar, indirir, denetler ve kurar.
 
-Kaynak bilgisayara özeldir (settings.json `update_from`): "internet" (varsayılan, DEFAULT_SOURCE) ya da "own": `update_source`
-adresi, internet gerektirmez:
+Kaynak bilgisayara özeldir (settings.json `update_from`): "internet" (varsayılan, DEFAULT_SOURCE), "own": `update_source`
+adresi ya da "shared" (2.2): common_config.toml'daki `update_source` ve `update_period`; bu bilgisayarda seçim yapılmamışsa ortak
+ayar kullanılır. Adres, internet gerektirmez:
   - HTTP(S) sunucusu:   http://192.168.1.10:8000/kovmate/   (IP ya da ad)
   - dosya sunucusu ya da başka bir bilgisayarın paylaşılan klasörü: \\\\SUNUCU\\paylasim\\kovmate,
     smb://sunucu/paylasim/kovmate
@@ -13,17 +14,21 @@ ortak olsun. json diye karar alalim"). tools/release.sh zip'in yanına yazar:
    "method": "zip",                       önce denenecek yol: "zip" | "files"
    "zip": {"file": "kovmate-v2.1-rc49.zip", "sha256": "..."},
    "files": {"folder": "kovmate", "sha256": {"scripts/kovmate.py": "...", ...}},
+   "built": "2026-12-24T16:20:05Z",       paketin çıkarıldığı an (UTC; pakette data/BUILD)
    "date": "2026-12-22", "notes": "isteğe bağlı kısa açıklama",
    "versions": [{"version": "2.1-rc49", "date": "...", "zip": {...}}, ...]}
-En üstteki kayıt son sürümdür ("Güncelle" ve otomatik güncelleme hep onu kurar). "versions" (2.1-rc50) geçmiş
+Önce sürüm numarasına bakılır; numara aynıysa `built` karşılaştırılır (2.2): aynı numarayla yeniden çıkarılan paket de
+güncelleme sayılır. Bilgisayarların saati hiç kullanılmaz. En üstteki kayıt son sürümdür ("Güncelle" ve otomatik güncelleme hep onu kurar). "versions" (2.1-rc50) geçmiş
 sürümlerdir; kullanıcı "Belirli bir sürüm" ile seçer. Bu listeyi 2.1-rc49'un güncelleyicisi yok sayar.
 Yollar update.json'un bulunduğu yere göredir. "zip" ve "files"tan biri yeter; ikisi de yazılıysa ve ilki
 yerinde yoksa diğeri kullanılır (zip'i koymak ya da açıp kovmate/ klasörünü koymak yeterli).
 
-`update_mode`: "manual" (varsayılan; yalnız kullanıcı isteyince) | "auto" (çalışan servis günde bir
-denetler, yeni sürüm varsa kurar). Kurulumu yeni paketin kendi betiği yapar (KOVMATE_UPDATE=1);
+`update_mode`: "manual" (varsayılan; yalnız kullanıcı isteyince) | "auto" (çalışan servis `update_period`
+dakikada bir, varsayılan günde bir denetler, yeni sürüm varsa kurar). Uygulama sayfası her açıldığında ayrıca yalnız
+bakılır (check_on_open); bu, otomatik denetimin zamanını değiştirmez. Kurulumu yeni paketin kendi betiği yapar (KOVMATE_UPDATE=1);
 başarısız olursa eski program dosyaları geri konur.
 """
+import calendar
 import hashlib
 import json
 import logging
@@ -54,7 +59,7 @@ IS_WINDOWS = os.name == "nt"
 WIN_NO_WINDOW = 0x08000000
 
 MODES = ("manual", "auto")
-ORIGINS = ("internet", "own")      # settings.json `update_from`
+ORIGINS = ("internet", "own", "shared")      # settings.json `update_from`
 # kovmate'in indirme sitesi (2.1-rc51): kaynak seçilmemişse buradan
 DEFAULT_SOURCE = "https://kemalover.github.io/kovmate-releases/"
 METHODS = ("zip", "files")
@@ -62,14 +67,20 @@ MANIFEST = "update.json"
 MIN_VERSION = "2.1-rc49"    # güncelleyicisi olan ilk sürüm: daha eskisine geçilirse uygulamadan geri dönülemez
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 VERSION = re.compile(r"^(\d+)\.(\d+)(?:\.(\d+))?(?:-rc(\d+))?$")
+BUILT = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")      # hep UTC ve aynı biçimde: metin sırası = zaman sırası
 MAX_ZIP = 200 * 1024 * 1024
 MAX_UNPACKED = 500 * 1024 * 1024
 MAX_MANIFEST = 1024 * 1024
 MAX_FILES = 2000
-DAY = 24 * 3600
+PERIOD = 24 * 60            # otomatik denetim aralığı, dakika (settings.json `update_period`)
+MAX_PERIOD = 365 * 24 * 60
 RETRY = 3600                # kaynağa ulaşılamazsa bir sonraki deneme
 FIRST_DELAY = 120           # servis (oturum) açıldıktan sonra ilk denetim
 FOLDER_TIMEOUT = 45         # kapalı bir bilgisayarın paylaşımı uzun süre yanıt vermeyebilir
+
+
+_STATE_LOCK = threading.Lock()
+RUNNING_BUILD = None        # çalışan programın çıkış zamanı; aşağıda bir kez okunur, üstüne kurulunca değişmez
 
 
 class UpdateError(Exception):
@@ -87,6 +98,40 @@ def version_key(v):
 def is_newer(a, b):
     ka, kb = version_key(a), version_key(b)
     return ka is not None and kb is not None and ka > kb
+
+
+def read_build(data_dir, version):
+    """data/BUILD ("<sürüm> <UTC zaman>"): paketin çıkarıldığı an; yoksa (depo, 2.2 öncesi) None. Sürüm de yazılı, çünkü eski
+    paketlerin kurulumu bu dosyayı bilmez: eski sürüme dönülünce geride kalan dosya yok sayılır."""
+    try:
+        with open(os.path.join(data_dir, "BUILD"), encoding="utf-8") as f:
+            ver, _, built = f.read(200).strip().partition(" ")
+    except (OSError, ValueError):
+        return None
+    return built if ver == version and BUILT.match(built) else None
+
+
+def newer_package(pkg, version, built):
+    """pkg, kurulu olandan (version, built) yeni mi? Numara aynıysa çıkış zamanı; kurulu paketinki bilinmiyorsa eskidir."""
+    if pkg["version"] == version:
+        return bool(pkg.get("built") and (not built or pkg["built"] > built))
+    return is_newer(pkg["version"], version)
+
+
+def build_text(built):
+    """Çıkış zamanı, bilgisayarın yerel saatiyle: "24.12.2026 19:20"."""
+    if not built:
+        return ""
+    return time.strftime("%d.%m.%Y %H:%M", time.localtime(calendar.timegm(time.strptime(built, "%Y-%m-%dT%H:%M:%SZ"))))
+
+
+def _label(version, built):
+    """Durum dosyasında paketi tanıtan ad: aynı numaralı yeni paket, öncekinin kurulum hatasını devralmasın."""
+    return version + (" " + built if built else "")
+
+
+def _name(version, built):
+    return "v" + version + (", " + build_text(built) if built else "")
 
 
 # ---------------------------------------------------------------------------
@@ -203,7 +248,8 @@ def _parse_entry(d):
     if not ways or d.get("method", "zip") not in METHODS:
         raise ValueError("method")
     ways.sort(key=lambda w: w["kind"] != d.get("method", "zip"))
-    return {"version": ver, "date": _date(d.get("date")), "ways": ways, "notes": str(d.get("notes") or "").strip()[:2000] or None}
+    built = d.get("built") if isinstance(d.get("built"), str) and BUILT.match(d["built"]) else None
+    return {"version": ver, "built": built, "date": _date(d.get("date")), "ways": ways, "notes": str(d.get("notes") or "").strip()[:2000] or None}
 
 
 def _no_manifest():
@@ -413,7 +459,8 @@ def fetch(pkg, work):
         m = re.search(r'^__version__ = "([^"]+)"', f.read(), re.M)
     with open(os.path.join(root, "data", "VERSION"), encoding="utf-8") as f:
         ver = f.read(100).strip()
-    if ver != pkg["version"] or not m or m[1] != ver:
+    if ver != pkg["version"] or not m or m[1] != ver or \
+            (pkg.get("built") and read_build(os.path.join(root, "data"), ver) != pkg["built"]):
         raise UpdateError(T("Paketin içindeki sürüm, {0} içinde yazan sürümle uyuşmuyor; kurulmadı.").format(MANIFEST))
     return root
 
@@ -432,18 +479,47 @@ def own_source(d):
     return str(_core().local_settings(d).get("update_source") or "")
 
 
-def uses_internet(d):
-    """`update_from` yazılmamışsa: önceden adres yazmış olanın kaynağı korunur, yazmamış olanınki internettir."""
+def _period(v):
+    return v if isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= MAX_PERIOD else None
+
+
+def shared_settings(d):
+    """common_config.toml'daki (kaynak, aralık); yazılmamışsa None. Dosyayla bütün bilgisayarlara taşınır."""
+    core = _core()
+    try:
+        g = core.toml_load(os.path.join(d, core.SHARED_FILE)).get("general") or {}
+        src = str(g.get("update_source") or "").strip()
+        src = DEFAULT_SOURCE if src.lower() == "internet" else clean_source(src)
+        return src or None, _period(g.get("update_period"))
+    except (OSError, ValueError, AttributeError, UpdateError):      # dosya yok ya da bozuk: hatayı config denetimi gösterir
+        return None, None
+
+
+def origin(d):
+    """Kaynak nereden: internet | own | shared. `update_from` yazılmamışsa: önceden adres yazmış olanınki korunur,
+    yoksa ortak ayar, o da yoksa internet."""
     chosen, own = _core().local_settings(d).get("update_from"), own_source(d)
-    if chosen in ORIGINS:
-        return chosen == "internet"
-    return not own or own.rstrip("/").lower() == DEFAULT_SOURCE.rstrip("/")
+    if chosen in ("internet", "own"):
+        return chosen
+    if chosen != "shared" and own:
+        return "internet" if own.rstrip("/").lower() == DEFAULT_SOURCE.rstrip("/") else "own"
+    return "shared" if shared_settings(d)[0] else "internet"
 
 
 def settings(d):
-    """(kaynak, kip) — config klasörü d'nin settings.json'ından, bu bilgisayar için."""
-    mode = _core().local_settings(d).get("update_mode")
-    return DEFAULT_SOURCE if uses_internet(d) else own_source(d), mode if mode in MODES else "manual"
+    """(kaynak, kip) — config klasörü d'nin settings.json'ından, bu bilgisayar için. Kip hep bilgisayara özeldir."""
+    mode, where = _core().local_settings(d).get("update_mode"), origin(d)
+    src = own_source(d) if where == "own" else shared_settings(d)[0] if where == "shared" else DEFAULT_SOURCE
+    return src or "", mode if mode in MODES else "manual"
+
+
+def uses_internet(d):
+    return settings(d)[0] == DEFAULT_SOURCE
+
+
+def period(d):
+    """Otomatik denetim aralığı (dakika): bilgisayara özel, yoksa ortak, yoksa günde bir."""
+    return _period(_core().local_settings(d).get("update_period")) or shared_settings(d)[1] or PERIOD
 
 
 def state_path():
@@ -460,6 +536,11 @@ def read_state():
 
 
 def write_state(**kw):
+    with _STATE_LOCK:          # aynı anda açılan iki sayfa
+        return _write_state(kw)
+
+
+def _write_state(kw):
     d = read_state()
     d.update(kw)
     d = {k: v for k, v in d.items() if v is not None}
@@ -483,6 +564,15 @@ def installed_version():
         return None
 
 
+def installed_build():
+    ver = installed_version()
+    return read_build(os.path.join(_core().app_dir(), "data"), ver) if ver else None
+
+
+def current_build():
+    return installed_build() if installed_version() else RUNNING_BUILD
+
+
 def in_progress():
     """Bir güncelleme sürüyor mu? (servis ya da başka bir pencere başlatmış olabilir)"""
     try:
@@ -499,7 +589,7 @@ def ready_version():
     kurulu sürüme geçilmez."""
     core, here = _core(), os.path.dirname(os.path.abspath(__file__))
     ver = installed_version()
-    if not ver or ver == core.__version__ or in_progress() \
+    if not ver or (ver == core.__version__ and installed_build() == RUNNING_BUILD) or in_progress() \
             or os.path.normcase(os.path.realpath(here)) != os.path.normcase(os.path.realpath(core.scripts_dir())):
         return None
     return ver
@@ -512,42 +602,61 @@ def current_version():
 def info(d):
     """Uygulama için özet; ağa çıkmaz."""
     src, mode = settings(d)
-    st, cur = read_state(), current_version()
+    st, cur, built = read_state(), current_version(), current_build()
     same_src = st.get("source") == src
     latest = st.get("latest") if same_src else None
-    return {"source": src, "internet": uses_internet(d), "site": DEFAULT_SOURCE, "own": own_source(d), "mode": mode, "current": cur, "running": _core().__version__,
+    latest_built = st.get("latest_built") if latest else None
+    waits = _label(latest, latest_built) if latest else ""
+    sh, sh_period = shared_settings(d)
+    return {"source": src, "from": origin(d), "shared": sh, "shared_period": sh_period, "internet": uses_internet(d), "site": DEFAULT_SOURCE, "own": own_source(d), "mode": mode, "period": period(d), "current": cur, "running": _core().__version__,
+            "current_built": built, "running_built": RUNNING_BUILD, "latest_built": latest_built,
             "installed": installed_version() is not None, "ready": ready_version(),
-            "latest": latest, "newer": bool(latest and is_newer(latest, cur)),
+            "latest": latest, "newer": bool(latest and newer_package({"version": latest, "built": latest_built}, cur, built)),
             "notes": st.get("notes") if same_src else None,
             "checked": st.get("checked") if same_src else None,
             "versions": (st.get("versions") or []) if same_src else [],
             "chosen": bool(st.get("chosen") and st["chosen"] == [cur, latest]),
             "error": st.get("error") if same_src else None, "offline": bool(same_src and st.get("error") and st.get("offline")),
-            "failed": st.get("failed"),
-            "needs_admin": st.get("needs_admin"), "last": st.get("last")}
+            "failed": latest if waits and st.get("failed") == waits else None,
+            "needs_admin": latest if waits and st.get("needs_admin") == waits else None, "last": st.get("last")}
 
 
-def check(d):
-    """Kaynağa bakar, sonucu durum dosyasına yazar; paketi döndürür."""
+def check(d, auto=False):
+    """Kaynağa bakar, sonucu durum dosyasına yazar; paketi döndürür. `tried` yalnız otomatik denetimin zamanıdır:
+    sayfa açılışı ya da "Şimdi denetle" sıradaki otomatik güncellemeyi geciktirmez."""
     src, _ = settings(d)
-    now = time.time()
+    now, st = time.time(), read_state()
+    when = {"tried": now} if auto else {"tried": None} if st.get("source") != src else {}
     try:
         pkg = find_latest(src)
     except UpdateError as e:
-        write_state(source=src, tried=now, error=str(e), offline=True)      # kaynağa bakılamadı (kurulum hatası değil)
+        write_state(source=src, error=str(e), offline=True, **when)      # kaynağa bakılamadı (kurulum hatası değil)
         raise
-    write_state(source=src, tried=now, checked=now, latest=pkg["version"], notes=pkg["notes"], error=None, offline=None,
-                versions=[{"version": e["version"], "date": e["date"]} for e in [pkg] + pkg["versions"]])
+    if not auto and st.get("error"):
+        when = {"tried": None}                 # kaynağa yeniden ulaşıldı: otomatik denetim beklemesin
+    write_state(source=src, checked=now, **when, latest=pkg["version"], latest_built=pkg["built"], notes=pkg["notes"], error=None, offline=None,
+                versions=[{"version": e["version"], "date": e["date"], "built": e["built"]} for e in [pkg] + pkg["versions"]])
     return pkg
 
 
+def check_on_open(d):
+    """Uygulama sayfası açılınca ya da yenilenince: kaynak yazılıysa yeni sürüm var mı diye yalnız bakar, kurmaz."""
+    if os.environ.get("KOVMATE_NO_OPEN_CHECK") or not settings(d)[0] or in_progress():      # testler ağa çıkmasın
+        return False
+    try:
+        check(d)
+    except UpdateError as e:
+        LOG.info("update: %s", e)
+    return True
+
+
 def forget_check():
-    """Otomatik kip açılınca servis ilk denetimi bir gün beklemeden (birkaç dakika içinde) yapar."""
+    """Otomatik kip açılınca servis ilk denetimi bir aralık beklemeden (birkaç dakika içinde) yapar."""
     write_state(tried=None, checked=None)
 
 
 def due(d, now=None):
-    """Otomatik kipte günlük denetim zamanı geldi mi?"""
+    """Otomatik kipte denetim zamanı geldi mi?"""
     src, mode = settings(d)
     if mode != "auto" or not src:
         return False
@@ -558,7 +667,8 @@ def due(d, now=None):
     tried, checked = float(st.get("tried") or 0), float(st.get("checked") or 0)
     if tried > now or checked > now:         # saat geri alınmış
         return True
-    return now - tried >= (RETRY if st.get("error") else DAY)
+    every = period(d) * 60
+    return now - tried >= (min(RETRY, every) if st.get("error") else every)
 
 
 # ---------------------------------------------------------------------------
@@ -685,7 +795,7 @@ def _run_installer(root, service, log, older=False):
     return p.wait(), relogin
 
 
-def _installed_ok(version):
+def _installed_ok(version, built=None):
     core = _core()
     exe = core.win_python_paths()[0] if IS_WINDOWS else "python3"
     kw = {"creationflags": WIN_NO_WINDOW} if IS_WINDOWS else {}
@@ -695,29 +805,36 @@ def _installed_ok(version):
     except (OSError, subprocess.SubprocessError):
         return False
     return r.returncode == 0 and r.stdout.decode("utf-8", "replace").strip() == "kovmate v" + version \
-        and installed_version() == version
+        and installed_version() == version and (not built or installed_build() == built)
 
 
 def _restore(backup):
     core = _core()
     for sub in ("scripts", "data"):
         shutil.copytree(os.path.join(backup, sub), os.path.join(core.app_dir(), sub), dirs_exist_ok=True)
+    if not os.path.exists(os.path.join(backup, "data", "BUILD")):      # yeni paketten kalan zaman eskisine yapışmasın
+        try:
+            os.remove(os.path.join(core.app_dir(), "data", "BUILD"))
+        except OSError:
+            pass
 
 
 def install(pkg, cfg_path, auto=False):
     """Paketi indirir, denetler, kurar. auto: şifre gereken sürüm kurulmaz, kullanıcıya bırakılır."""
     core = _core()
     old, new = current_version(), pkg["version"]
+    # aynı numaralı yeni pakette iletiler çıkış zamanını da yazar
+    old_name, new_name = (_name(old, current_build()), _name(new, pkg.get("built"))) if old == new else ("v" + old, "v" + new)
     if installed_version() is None:
         raise UpdateError(T("kovmate bu bilgisayarda kurulu değil; önce kurulum paketini çalıştırın."))
     with _Lock():
         work = tempfile.mkdtemp(prefix="kovmate-update-")
         try:
-            print(T("==> İndiriliyor: kovmate v{0}").format(new), flush=True)
+            print(T("==> İndiriliyor: kovmate {0}").format(new_name), flush=True)
             root = fetch(pkg, work)
             if needs_admin(root):
                 if auto:
-                    write_state(needs_admin=new)
+                    write_state(needs_admin=_label(new, pkg.get("built")))
                     raise UpdateError(T("Bu sürüm yönetici şifresi istiyor; uygulamadan “Güncelle” ile kurun."))
                 _admin_step(root)
             running = core.svc_running()[0]
@@ -727,21 +844,21 @@ def install(pkg, cfg_path, auto=False):
                 shutil.copytree(os.path.join(core.app_dir(), sub), os.path.join(backup, sub),
                                 ignore=shutil.ignore_patterns("__pycache__"))
             with _log_file() as log:
-                log.write("%s  v%s -> v%s (%s)\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), old, new,
+                log.write("%s  %s -> %s (%s)\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), old_name, new_name,
                                                      "auto" if auto else "manual"))
                 rc, relogin = _run_installer(root, service, log, older=is_newer(old, new))
                 # yeni sürümde servis açılmıyorsa da eskisine dönülür: klavye/fare geçişsiz kalmasın
                 svc_ok = not running or core.svc_running()[0]
-                if rc != 0 or not _installed_ok(new) or not svc_ok:
+                if rc != 0 or not _installed_ok(new, pkg.get("built")) or not svc_ok:
                     log.write("FAILED rc=%s service=%s\n" % (rc, svc_ok))
-                    write_state(failed=new)
+                    write_state(failed=_label(new, pkg.get("built")))
                     _restore(backup)
                     if running and not core.svc_running()[0]:
                         core.svc_start(cfg_path)
-                    raise UpdateError(T("v{0} kurulamadı; v{1} geri kondu. Ayrıntı: logs/update.log").format(new, old))
+                    raise UpdateError(T("{0} kurulamadı; {1} geri kondu. Ayrıntı: logs/update.log").format(new_name, old_name))
             write_state(failed=None, needs_admin=None,
                         last={"from": old, "to": new, "time": time.time(), "auto": bool(auto), "relogin": relogin})
-            print(T("==> kovmate v{0} sürümünden v{1} sürümüne güncellendi").format(old, new), flush=True)
+            print(T("==> kovmate güncellendi: {0} → {1}").format(old_name, new_name), flush=True)
             if relogin:
                 print(T("    GNOME eklentisi de yenilendi: oturumu bir kez kapatıp açın."))
         finally:
@@ -780,8 +897,8 @@ def cmd_update(args, cfg_path):
             pass
     try:
         if args.source is not None:
-            if args.source.strip().lower() in ("internet", ""):
-                core.set_local_settings(d, update_from="internet")
+            if args.source.strip().lower() in ("internet", "shared", ""):
+                core.set_local_settings(d, update_from=args.source.strip().lower() or "internet")
             else:
                 core.set_local_settings(d, update_source=clean_source(args.source), update_from="own")
         if args.mode:
@@ -791,37 +908,43 @@ def cmd_update(args, cfg_path):
         src, mode = settings(d)
         if args.source is not None or args.mode:
             print(T("Güncelleme kaynağı: {0}").format(src or "–"))
-            print(T("Güncelleme: {0}").format(T("günde bir denetle ve kendiliğinden kur") if mode == "auto" else T("elle")))
+            print(T("Güncelleme: {0}").format(T("{0} dakikada bir denetle ve kendiliğinden kur").format(period(d)) if mode == "auto" else T("elle")))
             return 0
         if auto and not due(d):
             return 0
         before = read_state().get("error")
         print(T("==> Yeni sürüm aranıyor: {0}").format(src or "–"), flush=True)
-        pkg = check(d)
-        cur = current_version()
+        pkg = check(d, auto=auto)
+        cur, built = current_version(), current_build()
+        newer = newer_package(pkg, cur, built)
         if args.list:
             for e in [pkg] + pkg["versions"]:
-                print("    v%s%s%s" % (e["version"], "  " + e["date"] if e["date"] else "", "  " + T("(kurulu)") if e["version"] == cur else ""))
+                when = build_text(e["built"]) or e["date"]
+                print("    v%s%s%s" % (e["version"], "  " + when if when else "",
+                                       "  " + T("(kurulu)") if e["version"] == cur and not (e is pkg and newer) else ""))
             return 0
         if args.to:
             want = args.to.strip().lstrip("v")
             pick(pkg, want)
-            if want == cur:
+            if want == cur and not (want == pkg["version"] and newer):
                 print(T("    v{0} zaten kurulu.").format(cur))
                 return 0
             print(T("    Seçilen sürüm: v{0} (kurulu: v{1})").format(want, cur), flush=True)
             if not args.check and core.confirm(T("Şimdi kurulsun mu?"), args.yes):
                 install_version(d, pkg, want, cfg_path)
             return 0
-        if not is_newer(pkg["version"], cur):
-            print(T("    kovmate güncel (v{0}).").format(cur))
+        if not newer:
+            print(T("    kovmate güncel ({0}).").format(_name(cur, built)))
             return 0
-        print(T("    Yeni sürüm: v{0} (kurulu: v{1})").format(pkg["version"], cur), flush=True)
+        if pkg["version"] == cur:
+            print(T("    v{0} için daha yeni bir paket var: {1}").format(cur, build_text(pkg["built"])), flush=True)
+        else:
+            print(T("    Yeni sürüm: v{0} (kurulu: v{1})").format(pkg["version"], cur), flush=True)
         if args.check:
             return 0
         if auto:
             st = read_state()
-            if pkg["version"] in (st.get("failed"), st.get("needs_admin")):
+            if _label(pkg["version"], pkg["built"]) in (st.get("failed"), st.get("needs_admin")):
                 LOG.info("update: v%s skipped (failed or needs admin)", pkg["version"])
                 return 0
         elif not core.confirm(T("Şimdi kurulsun mu?"), args.yes):
@@ -837,7 +960,7 @@ def cmd_update(args, cfg_path):
         if uses_internet(d) and read_state().get("offline"):
             print(T("Bu bilgisayar internete çıkmıyorsa kendi kaynağınızı yazın: kovmate update --source ADRES"))
         if auto:
-            write_state(error=str(e))          # bir saat sonra yeniden denenir
+            write_state(error=str(e))          # en geç bir saat sonra yeniden denenir
             if str(e) != before:               # internetsiz bilgisayarda her saat aynı satır işlem kaydını doldurmasın
                 _record(d, str(e), False)
         return 1
@@ -853,7 +976,7 @@ def _record(d, detail, ok):
 
 
 # ---------------------------------------------------------------------------
-# günlük denetim (servis)
+# düzenli denetim (servis)
 # ---------------------------------------------------------------------------
 
 def spawn_auto(cfg_path):
@@ -879,7 +1002,7 @@ def spawn_auto(cfg_path):
     return True
 
 
-def start_daily(cfg_path, first=FIRST_DELAY, every=600):
+def start_daily(cfg_path, first=FIRST_DELAY, every=30):
     """Servisin arka plan iş parçacığı. Ayar her seferinde yeniden okunur: servisi yeniden başlatmak gerekmez."""
     d = os.path.dirname(os.path.abspath(cfg_path))
 
@@ -888,7 +1011,7 @@ def start_daily(cfg_path, first=FIRST_DELAY, every=600):
         while True:
             try:
                 if due(d):
-                    LOG.info(T("Günlük güncelleme denetimi başlatılıyor"))
+                    LOG.info(T("Güncelleme denetimi başlatılıyor"))
                     spawn_auto(cfg_path)
             except Exception as e:           # güncelleme servisi hiçbir durumda durdurmasın
                 LOG.warning(T("Güncelleme denetimi başlatılamadı: %s"), e)
@@ -896,3 +1019,15 @@ def start_daily(cfg_path, first=FIRST_DELAY, every=600):
     th = threading.Thread(target=loop, name="update", daemon=True)
     th.start()
     return th
+
+
+def _running_build():
+    data = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+    try:
+        with open(os.path.join(data, "VERSION"), encoding="utf-8") as f:
+            return read_build(data, f.read(100).strip())
+    except OSError:
+        return None
+
+
+RUNNING_BUILD = _running_build()

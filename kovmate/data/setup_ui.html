@@ -399,6 +399,11 @@ button.inherit:hover { border-color: var(--accent); color: var(--text); }
 .homeside > .card { margin: 0 0 14px; }
 .homepair .swrow { flex-direction: column; align-items: stretch; }
 .homepair .swrow > .btn { justify-content: flex-start; }
+/* 2.2: uzun adda yazı düğmenin içinde alt satıra iner, ▾ hep satırın sağında kalır */
+.swrow > .btn, .swgrp > .btn:first-child { white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.swgrp { display: flex; gap: 4px; align-items: stretch; max-width: 100%; }
+.swgrp > .btn:first-child { flex: 1 1 auto; min-width: 0; justify-content: flex-start; }
+.swgrp > .btn + .btn { flex: none; }
 .insetbox { margin-top: auto; align-self: flex-start; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg); }
 #deskcard .insetbox { margin-top: auto; }
 /* 2.1-rc45: Masam şu an en az bu boyda; tetikleyiciler kutusu monitör olsun olmasın sol alt köşede */
@@ -465,6 +470,8 @@ button.inherit:hover { border-color: var(--accent); color: var(--text); }
   font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; min-height: 120px; max-height: 480px; overflow: auto; margin: 0; }
 .console .cmdl { color: #8fb4ff; }
 .consolehead { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+.consolehead > .winctl { margin-left: auto; }
+.consolehead > select { width: auto; padding: 3px 6px; font-size: 12.5px; }
 /* alt pencereler: küçült / büyüt / kapat (büyütülünce menü hariç orta alanı kaplar) */
 .winhead { cursor: default; user-select: none; }
 .winhead.sectiontitle { justify-content: flex-start; } .winhead.sectiontitle > .row { margin-left: auto; }
@@ -479,7 +486,8 @@ button.inherit:hover { border-color: var(--accent); color: var(--text); }
 .card.win.maxed { position: fixed; z-index: 40; margin: 0; display: flex; flex-direction: column; overflow: hidden; }
 .card.win.maxed > .console, .card.win.maxed > textarea.editor, .card.win.maxed > pre.code { flex: 1; max-height: none; min-height: 0; resize: none; }
 .card.win.maxed > .vgutter { display: none; }
-.card.win.maxed > .actbox { flex: 1; max-height: none; min-height: 0; overflow: auto; }
+.card.win.maxed > #actbody { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.card.win.maxed > #actbody > .actbox { flex: 0 1 auto; max-height: none; min-height: 0; overflow: auto; }
 .actbox { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .actbox.all { max-height: 70vh; overflow: auto; }
 .actbox table.t { margin: 0; }
@@ -1624,6 +1632,7 @@ function applyWin(card, key) {
     bMin.textContent = st === "min" ? "▭" : "–"; bMin.title = st === "min" ? T("Geri yükle") : T("Küçült");
     bMax.textContent = st === "max" ? "❐" : "□"; bMax.title = st === "max" ? T("Önceki boyut") : T("Büyüt");
   }
+  if (key === "act") paintActivity();             // büyükken bütün kayıtlar, küçükken son 10
   if (st === "max") requestAnimationFrame(() => placeMax(card)); else { card.style.top = card.style.left = card.style.width = card.style.height = ""; }
 }
 function placeMax(card) {
@@ -2180,7 +2189,7 @@ function switchCard() {
       : mode === "monitors" ? T("Monitörler → {0}", c.name) : mode === "layout" ? T("{0} → {1}", o.layout, c.name) : T("{0} tuşu gibi → {1}", c.channel, c.name);
     const needDev = mode !== "monitors" && mode !== "layout";
     const keyRun = (what, title) => runCmd("key", { channel: c.channel, what: what || null }, { title, after });
-    const grp = h("span", { class: "row", style: { gap: "4px" } });
+    const grp = h("span", { class: "swgrp" });
     grp.append(h("button", { class: "btn small", disabled: jobBusy() || (needDev && !hwOk("any") && !hasMons) ? "" : null,
       title: T("{0} tuşuna basmakla aynı: tuşun ayarı Klavye ve fare sayfasında.", c.channel),
       onclick: () => keyRun(null, label) }, sw(c), label));
@@ -2340,7 +2349,7 @@ function pageDiag() {
   // 2.1-rc23 (kullanıcı: "acip kapattim ayarlar gidecek mi?"): çerezler yalnız okunur
   tests.append(cmdCard(T("Cihaz hafızasını oku"), T("Klavye ve farenin her kanal için tuttuğu “kovmate burada” işaretlerini gösterir; hiçbir şey yazmaz. Cihazı kapatıp açtıktan sonra yeniden okuyun: işaretler duruyorsa hafıza kalıcıdır."), "kovmate cookies",
     hwHint("any"),
-    h("button", { class: "btn small", disabled: jobBusy() || !hwOk("any") ? "" : null, onclick: () => runCmd("cookies", { stop_service: S.stopSvc !== false }, { title: T("Cihaz hafızası") }) }, T("Oku"))));
+    h("button", { class: "btn small", disabled: jobBusy() || !hwOk("any") ? "" : null, onclick: () => runCmd("cookies", {}, { title: T("Cihaz hafızası") }) }, T("Oku"))));
   // Geliştirici araçları
   const devCards = [];
   devCards.push(cmdCard(T("Config denetimi"), T("Kayıtlı config'i doğrular; hangi bölge, kısayol ve monitör ayarlarının kullanılacağını listeler."),
@@ -2573,9 +2582,117 @@ function termCard() {
 const ACT_NAMES = () => ({ command: T("Komut"), save: T("Kaydet"), import: T("İçe aktar"), export: T("İndir"), edit: T("Elle düzenleme"),
   history: T("Geçmiş"), prefs: T("Tercih"), detect: T("Algıla"), open: T("Açılış"), activate: T("Devreye alma"), diagnose: T("Tanı"), update: T("Güncelleme") });
 async function loadActivity() {
-  try { S.act = await api("/api/activity", {}); } catch (e) { S.act = { error: e.message, entries: [] }; }
+  try { S.act = await api("/api/activity", {}); S.actAt = Date.now(); } catch (e) { S.act = { error: e.message, entries: [] }; }
   if (S.page === "logs" && !jobBusyHere()) renderPage();
 }
+// 2.2 (kullanıcı: "canli loglarda o pencere buyuk iken yeni gelen mesajlari gorebilmek icin ... yenile butonu ekleyelim ve gelen
+// yeni mesajlari da gosterelim", "siralama gibi ascending/descending asagi yukari ok ile bu ayari kullaniciya mi biraksak?"):
+// Kayıtlar'daki iki pencere açıkken kendiliğinden yenilenir; sıra (yeni üstte / yeni altta) pencere başına settings.json log_order
+const LOG_POLL_MS = 3000;
+const logOrder = (k) => ((S.prefs || {}).log_order || {})[k] === "old" ? "old" : "new";
+async function setLogOrder(k, v) {
+  if (!S.prefs) S.prefs = {};
+  S.prefs.log_order = Object.assign({}, S.prefs.log_order, { [k]: v }); renderPage();
+  try { await api("/api/prefs", { prefs: { log_order: S.prefs.log_order } }); } catch (e) { toast(e.message, 4000); }
+}
+function orderBtn(k) {
+  const cur = logOrder(k);
+  return h("button", { class: "btn small", "data-order": cur, title: T("Sırayı değiştir"), onclick: () => setLogOrder(k, cur === "new" ? "old" : "new") },
+    cur === "new" ? "↓ " + T("Yeni üstte") : "↑ " + T("Yeni altta"));
+}
+const liveText = (t) => t ? T("Canlı, son yenileme {0}", new Date(t).toLocaleTimeString(LANG === "en" ? "en-GB" : "tr-TR")) : T("Yükleniyor…");
+function liveMark(id, t) { return h("span", { class: "hint", id, style: { margin: 0 } }, liveText(t)); }
+function setLive(id, t) { const e = document.getElementById(id); if (e) e.textContent = liveText(t); }
+// yeni satırlar gelince okunan yer kaymaz; en yeni satırın görünür olduğu uçta duruluyorsa orada kalınır
+function keepScroll(box, order, fill) {
+  const top = box.scrollTop, full = box.scrollHeight, atEnd = full - top - box.clientHeight < 40;
+  fill();
+  if (order === "new") box.scrollTop = top < 5 ? 0 : top + box.scrollHeight - full;
+  else box.scrollTop = atEnd ? box.scrollHeight : top;
+}
+const selecting = (el) => { const g = window.getSelection && window.getSelection(); return !!(g && !g.isCollapsed && el.contains(g.anchorNode)); };
+async function pollActivity() {
+  const A = S.act; if (!A || A.error) return;
+  let r; try { r = await api("/api/activity", { stamp: A.stamp }); } catch (e) { return; }
+  if (S.act !== A) return;
+  S.actAt = Date.now(); setLive("actlive", S.actAt);
+  if (!r.same) { S.act = r; S.actDirty = true; }
+  if (!S.actDirty) return;
+  const b = document.getElementById("actbody");
+  if (!b || selecting(b)) return;               // yazı seçiliyken seçim bozulmasın, sonraki turda çizilir
+  if (!A.entries.length) renderPage(); else paintActivity();
+}
+function paintActivity() {
+  const b = document.getElementById("actbody"); if (!b) return;
+  const old = b.querySelector(".actbox"), order = logOrder("act");
+  const st = old ? { top: old.scrollTop, full: old.scrollHeight, end: old.scrollHeight - old.scrollTop - old.clientHeight < 40 } : null;
+  b.replaceChildren(...activityBody()); S.actDirty = false;
+  const box = b.querySelector(".actbox");
+  if (box && st) box.scrollTop = order === "new" ? (st.top < 5 ? 0 : st.top + box.scrollHeight - st.full) : st.end ? box.scrollHeight : st.top;
+}
+// servis günlüğü: sunucu son N satırı verir; gelenler eldekilerin sonuna eklenir (S.svc.tail = son görülen satırlar)
+function mergeLog(lines, tail, got) {
+  if (!tail.length) return lines.concat(got);
+  for (let i = got.length; i >= tail.length; i--)
+    if (tail.every((l, k) => got[i - tail.length + k] === l)) return i === got.length ? lines : lines.concat(got.slice(i));
+  return got;
+}
+async function loadSvcLog(reset) {
+  const n = S.logN || 100; let r;
+  if (S.svcBusy && !reset) return;
+  const seq = S.svcSeq = (S.svcSeq || 0) + 1; S.svcBusy = true;
+  try { r = await api("/api/service_log", { n }); } catch (e) { r = { error: e.message }; }
+  if (seq !== S.svcSeq) return;
+  S.svcBusy = false;
+  const v = S.svc;
+  if (r.error) { if (!v) S.svc = { lines: [], tail: [], error: r.error }; else v.error = r.error; paintSvcLog(true); return; }
+  const lines = reset || !v ? r.lines : mergeLog(v.lines, v.tail, r.lines);
+  const dirty = reset || !v || v.error || v.dirty || lines !== v.lines;
+  S.svc = { lines: lines.length > 5000 ? lines.slice(-4000) : lines, tail: r.lines.slice(-5), at: Date.now(), dirty };
+  setLive("svclive", S.svc.at);
+  if (dirty) paintSvcLog(reset);
+}
+// zaman damgası olmayan devam satırları (hata dökümü) üstündeki kayıtla birlikte kalır
+function logEntries(lines) {
+  const out = [];
+  for (const l of lines) {
+    if (out.length && (/^(\s|Traceback )/.test(l) || /^[\w.]+(Error|Exception|Interrupt)\b/.test(l))) out[out.length - 1].push(l); else out.push([l]);
+  }
+  return out;
+}
+const svcText = () => { const e = logEntries((S.svc || {}).lines || []); return (logOrder("svc") === "new" ? e.reverse() : e).flat().join("\n"); };
+function paintSvcLog(force) {
+  const pre = document.getElementById("svcout"), v = S.svc; if (!pre || !v) return;
+  if (!force && selecting(pre)) return;
+  v.dirty = false;
+  keepScroll(pre, logOrder("svc"), () => {
+    if (v.error) { pre.textContent = v.error; return; }
+    const t = svcText();
+    if (t) fillLines(pre, t, true); else pre.textContent = v.cleared ? T("Temizlendi; yeni satırlar geldikçe burada görünür.") : T("Kayıt yok.");
+  });
+}
+function svcLogCard() {
+  const card = h("div", { class: "card" });
+  const nSel = h("select", { title: T("Yenile düğmesinin getirdiği satır sayısı") }, [50, 100, 300, 1000].map((n) => h("option", { value: n, selected: n === (S.logN || 100) ? "" : null }, T("son {0} satır", n))));
+  nSel.addEventListener("change", (e) => { S.logN = Number(e.target.value); loadSvcLog(true); });
+  const head = h("div", { class: "consolehead" }, h("h2", { style: { margin: 0 } }, T("Servis günlüğü")), liveMark("svclive", (S.svc || {}).at), h("div", { class: "spacer" }),
+    levelFilter(() => paintSvcLog(true)), nSel, orderBtn("svc"),
+    h("button", { class: "btn small", onclick: () => loadSvcLog(true) }, T("Yenile")),
+    h("button", { class: "btn small", onclick: async () => { toast(await copyText(svcText()) ? T("Kopyalandı") : T("Kopyalanamadı"), 1500); } }, T("Kopyala")),
+    h("button", { class: "btn small", title: T("Yalnız pencereyi boşaltır, günlük silinmez"), onclick: () => { if (S.svc) { S.svc.lines = []; S.svc.cleared = true; paintSvcLog(true); } } }, T("Temizle")));
+  const pre = h("pre", { class: "console", id: "svcout" });
+  card.append(head, h("p", { class: "hint", style: { marginTop: 0 } }, T("Servisin olay kaydı: bölgeler, kısayollar, Hızlı Geçiş, monitörler ve hatalar. Yeni satırlar kendiliğinden gelir.")),
+    dev() ? h("div", { class: "cline" }, "kovmate log [-n N] [-f]") : "", pre);
+  vResize(pre, "svclog");
+  winify(card, head, "svclog", () => { S.win.svclog = "min"; renderPage(); });
+  card.classList.remove("escable");
+  setTimeout(() => { if (S.svc) paintSvcLog(true); if (logOrder("svc") === "old") pre.scrollTop = pre.scrollHeight; if (!S.svc) loadSvcLog(true); }, 0);
+  return card;
+}
+setInterval(() => {
+  if (S.page !== "logs" || document.hidden) return;
+  if ((S.logsTab || "act") === "act") { if (S.win.act !== "min") pollActivity(); } else if (S.win.svclog !== "min") loadSvcLog();
+}, LOG_POLL_MS);
 function activityCard() {
   // 2.1-rc35 (kullanıcı: "İşlem kaydı framei hide edilip gorunur yapilabilsin. Tanilama menusundeki Terminal framei gibi
   // olsun"): küçült / büyüt / kapat (kapat = küçült); başlığa çift tık büyütür
@@ -2592,25 +2709,32 @@ function activityCard() {
     q.addEventListener("input", () => { S.actQ = q.value; renderPage(); const n = document.getElementById("actq"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } });
     okSeg.append(q, h("button", { class: "lvlclr", disabled: S.actQ || S.actOk != null ? null : "", onclick: () => { S.actQ = ""; S.actOk = null; renderPage(); } }, "✕ " + T("Süzgeci temizle")));
   }
-  const head = h("div", { class: "consolehead" }, h("h2", { style: { margin: 0 } }, T("İşlem kaydı")), h("div", { class: "spacer" }), okSeg || "",
-    h("button", { class: "btn small", onclick: loadActivity }, T("Yenile")),
+  const head = h("div", { class: "consolehead" }, h("h2", { style: { margin: 0 } }, T("İşlem kaydı")), A && !A.error ? liveMark("actlive", S.actAt) : "", h("div", { class: "spacer" }), okSeg || "",
+    orderBtn("act"), h("button", { class: "btn small", onclick: loadActivity }, T("Yenile")),
     h("button", { class: "btn small danger", onclick: async () => { if (!await askConfirm(T("İşlem kaydı silinecektir."))) return; await api("/api/activity_clear", {}); loadActivity(); } }, T("Temizle")));
   card.append(head, h("p", { class: "hint", style: { marginTop: 0 } }, T("Bu uygulamadan yapılan her işlem: komutlar, kaydetme, içe aktarma, indirme, elle düzenleme, geçmiş işlemleri. Ayrıntı için satıra tıklayın.")));
   winify(card, head, "act", () => { S.win.act = "min"; renderPage(); });
   card.classList.remove("escable");      // Esc açık dosyaları kapatır, işlem kaydını değil
-  if (!A) { card.append(h("div", { class: "empty" }, T("Yükleniyor…"))); return card; }
-  if (A.error) card.append(h("div", { class: "note err" }, A.error));
-  if (!A.entries.length) { card.append(h("div", { class: "empty" }, T("Kayıt yok."))); return card; }
+  card.append(h("div", { id: "actbody" }, ...activityBody()));
+  return card;
+}
+function activityBody() {
+  const A = S.act, out = [];
+  if (!A) return [h("div", { class: "empty" }, T("Yükleniyor…"))];
+  if (A.error) out.push(h("div", { class: "note err" }, A.error));
+  if (!A.entries.length) { out.push(h("div", { class: "empty" }, T("Kayıt yok."))); return out; }
   const names = ACT_NAMES();
 
   const ql = (S.actQ || "").toLocaleLowerCase();
   const entries = A.entries.filter((e) => (S.actOk == null || !!e.ok === S.actOk) &&
     (!ql || [e.time, names[e.action] || e.action, e.detail, e.output].some((x) => String(x || "").toLocaleLowerCase().includes(ql))));
-  if (!entries.length) { card.append(h("div", { class: "empty" }, T("Süzgece uyan kayıt yok."))); return card; }
+  if (!entries.length) { out.push(h("div", { class: "empty" }, T("Süzgece uyan kayıt yok."))); return out; }
   const tb = h("table", { class: "t act" }, h("tr", {}, ...["", T("Zaman"), T("İşlem"), T("Ayrıntı")].map((x) => h("th", {}, x))));
   const ACT_SHORT = 10;
-  const all = !!S.actAll && entries.length > ACT_SHORT;
-  for (const e of entries.slice(0, all ? entries.length : ACT_SHORT)) {
+  const big = S.win.act === "max", all = (big || !!S.actAll) && entries.length > ACT_SHORT;
+  const rows = entries.slice(0, all ? entries.length : ACT_SHORT);      // sunucu en yeniyi başta verir
+  if (logOrder("act") === "old") rows.reverse();
+  for (const e of rows) {
     const row = h("tr", { style: { cursor: e.output ? "pointer" : null } },
       h("td", {}, mark(e.ok)),
       h("td", { class: "mono", style: { whiteSpace: "nowrap" } }, (e.time || "").slice(0, 19).replace("T", " ")),
@@ -2621,14 +2745,14 @@ function activityCard() {
   }
   // 2.1-rc9: sabit çerçevede son 10 işlem; "Tümünü göster" çerçeveyi büyütür, sayfadan çıkınca yeniden 10
   const box = h("div", { class: "actbox" + (all ? " all" : "") }, tb);
-  card.append(box);
-  if (entries.length > ACT_SHORT)
-    card.append(h("div", { class: "row", style: { marginTop: "8px" } },
+  out.push(box);
+  if (entries.length > ACT_SHORT && !big)
+    out.push(h("div", { class: "row", style: { marginTop: "8px" } },
       h("button", { class: "btn small", onclick: () => { S.actAll = !all; renderPage(); } },
         all ? T("Son {0} işlemi göster", ACT_SHORT) : T("Tümünü göster ({0})", entries.length)),
       h("span", { class: "hint" }, T("{0} kayıttan {1} gösteriliyor", entries.length, all ? entries.length : ACT_SHORT))));
-  card.append(h("p", { class: "hint", style: { marginTop: "10px" } }, T("Dosya: "), A.path ? fileLink(A.path, "activity", "mono") : ""));
-  return card;
+  out.push(h("p", { class: "hint", style: { marginTop: "10px" } }, T("Dosya: "), A.path ? fileLink(A.path, "activity", "mono") : ""));
+  return out;
 }
 
 // Pencere ve panel boyutları (2.1-rc9): sürüklenerek değiştirilen genişlik/yükseklikler settings.json'da
@@ -2682,6 +2806,28 @@ async function saveUpdatePrefs(prefs) {
   try { await api("/api/prefs", { prefs }); } catch (e) { toast(e.message, 5000); return false; }
   await refreshInfo(); return true;
 }
+// 2.2 (kullanıcı: "kovmate sayfasi her acildiginda(refresh dahil) yeni uygulama var mi diye otomatik sorgulasin eger
+// adresler tanimlanmis ise"): arka planda, sayfayı bekletmeden; sonuç Ana sayfadaki "Yeni sürüm hazır" notunda
+function checkOnOpen() {
+  api("/api/update_check", { open: true }).then((r) => { if (r.checked && !S.updChecking) return refreshInfo(); }).catch(() => {});
+}
+// 2.2 (kullanıcı: "otomatik guncelleme periyou gelistirici modunda set edilebilsin. gun/saat/dakika cozunurlugunde")
+const UPD_UNITS = () => [[1440, T("gün"), T("günde bir"), (n) => T("{0} günde bir", n)], [60, T("saat"), T("saatte bir"), (n) => T("{0} saatte bir", n)], [1, T("dakika"), T("dakikada bir"), (n) => T("{0} dakikada bir", n)]];
+const updUnit = (min) => UPD_UNITS().find((x) => min % x[0] === 0);
+function updEvery(min) { const x = updUnit(min), n = min / x[0]; return n === 1 ? x[2] : x[3](n); }
+function periodRow(u) {
+  const e = S.updEvery || (S.updEvery = { n: u.period / updUnit(u.period)[0], unit: updUnit(u.period)[0] });
+  const n = h("input", { type: "number", id: "updevery", min: 1, step: 1, value: e.n, "aria-label": T("Denetim aralığı"), style: { width: "80px" } });
+  const unit = h("select", { id: "updunit", "aria-label": T("Birim") }, UPD_UNITS().map((x) => h("option", { value: x[0], selected: x[0] === e.unit ? "" : null }, x[1])));
+  const val = () => e.n * e.unit, good = () => Number.isInteger(e.n) && e.n >= 1 && val() <= 365 * 1440;
+  const btn = h("button", { class: "btn small", id: "updeverysave", onclick: async () => {
+    if (await saveUpdatePrefs({ update_period: val() === (u.shared_period || 1440) ? null : val() })) { S.updEvery = null; renderPage(); toast(T("Kaydedildi")); } } }, T("Uygula"));
+  const sync = () => { btn.disabled = !good() || val() === u.period; };
+  n.addEventListener("input", () => { e.n = Number(n.value); sync(); });
+  unit.addEventListener("change", () => { e.unit = Number(unit.value); sync(); });
+  sync();
+  return h("div", { class: "row", id: "updperiod", style: { margin: "8px 0 0 26px" } }, h("span", { class: "lbl" }, T("Denetim aralığı")), n, unit, btn);
+}
 async function checkUpdate() {
   if (S.updChecking) return;
   const inp = document.getElementById("updsrc");
@@ -2713,6 +2859,12 @@ function renderUpdNote() {
     h("button", { onclick: openUpdateSettings }, T("Güncellemelerin alınacağı yer yazılmamış")),
     h("button", { title: T("Kapat"), "aria-label": T("Kapat"), onclick: () => { S.updAsk = false; renderUpdNote(); } }, "✕")));
 }
+// 2.2 (kullanıcı: "veryion bilgisinin yaninda tarih ve saat kontrollerini de ekleyelim boylece ayni versiyon bile olsa tarih
+// saat farki ile bu isi yonetebiliriz"): paketin çıkış zamanı (UTC), bu bilgisayarın saat dilimiyle gösterilir
+const buildText = (b) => b ? updTime(Date.parse(b) / 1000) : "";
+const verText = (v, b) => "v" + v + (b ? " · " + buildText(b) : "");
+const updReady = (u) => u.latest === u.current ? T("v{0} için daha yeni bir paket var: {1}", u.latest, buildText(u.latest_built)) : T("Yeni sürüm hazır: v{0}", u.latest);
+const updLabel = (u) => u.latest === u.current ? T("Yeni paketi kur") : T("v{0} sürümüne güncelle", u.latest);
 // son denetimin sonucu (Ayarlar → Güncelleme ve Hakkında)
 function updateResult(u) {
   if (S.updChecking) return h("p", { class: "hint" }, T("Kaynağa bakılıyor…"));
@@ -2721,10 +2873,10 @@ function updateResult(u) {
     h("button", { class: "btn small", id: "updgoown", onclick: () => setUpdateFrom("own") }, T("Kendi kaynağımı kullan")),
     moreBox(h("p", { class: "hint" }, u.error)));
   if (u.source && u.error) return h("div", { class: "note warn", id: "upderr", style: { marginTop: "12px" } }, u.error);
-  if (u.source && u.newer) return h("div", { class: "note info", style: { marginTop: "12px" } }, T("Yeni sürüm hazır: v{0}", u.latest), " ", h("span", { class: "hint" }, T("(kurulu: v{0})", u.current)),
+  if (u.source && u.newer) return h("div", { class: "note info", style: { marginTop: "12px" } }, updReady(u), " ", h("span", { class: "hint" }, T("(kurulu: {0})", verText(u.current, u.current_built))),
     u.notes ? h("div", { style: { whiteSpace: "pre-wrap" } }, u.notes) : null,
     u.needs_admin === u.latest && S.os !== "windows" ? h("div", {}, T("Bu sürüm aygıt izinlerini de yeniler; kurarken yönetici şifresi sorulur.")) : null);
-  if (u.source && u.checked) return h("div", { class: "note ok", style: { marginTop: "12px" } }, T("kovmate güncel (v{0}).", u.current), " ", h("span", { class: "hint" }, T("Son denetim: {0}", updTime(u.checked))));
+  if (u.source && u.checked) return h("div", { class: "note ok", style: { marginTop: "12px" } }, T("kovmate güncel ({0}).", verText(u.current, u.current_built)), " ", h("span", { class: "hint" }, T("Son denetim: {0}", updTime(u.checked))));
   return null;
 }
 // 2.1-rc50 (kullanıcı: "Kullanici son release harici bir surume gecmek istersenin de bir cozumu olmali ... "Simdi Denetle"
@@ -2737,12 +2889,13 @@ async function openVersions() {
 function versionPicker(u) {
   const list = u.versions || [];
   if (!S.updPick || S.updChecking || !u.source || u.error || !list.length) return null;
-  const others = list.filter((v) => v.version !== u.current);
+  const isCur = (v) => v.version === u.current && !(u.newer && v.version === u.latest);   // aynı numaralı yeni paket seçilebilir
+  const others = list.filter((v) => !isCur(v));
   if (!others.length) return h("p", { class: "hint", id: "updnone", style: { marginTop: "12px" } }, T("Güncelleme kaynağında yalnız kurulu sürüm var."));
   if (!others.some((v) => v.version === S.updVer)) S.updVer = others[0].version;
   const day = (t) => t ? " · " + new Date(t + "T12:00").toLocaleDateString(LANG === "en" ? "en-GB" : "tr-TR") : "";
-  const sel = h("select", { id: "updver", "aria-label": T("Yüklenecek sürüm") }, list.map((v) => h("option", { value: v.version, disabled: v.version === u.current ? "" : null, selected: v.version === S.updVer ? "" : null },
-    "v" + v.version + day(v.date) + (v.version === u.current ? " " + T("(kurulu)") : v.version === u.latest ? " " + T("(son sürüm)") : ""))));
+  const sel = h("select", { id: "updver", "aria-label": T("Yüklenecek sürüm") }, list.map((v) => h("option", { value: v.version, disabled: isCur(v) ? "" : null, selected: v.version === S.updVer ? "" : null },
+    "v" + v.version + (v.built ? " · " + buildText(v.built) : day(v.date)) + (isCur(v) ? " " + T("(kurulu)") : v.version === u.latest ? " " + T("(son sürüm)") : ""))));
   sel.addEventListener("change", () => { S.updVer = sel.value; });
   return h("div", { class: "row", style: { marginTop: "12px" } }, h("span", { class: "lbl" }, T("Yüklenecek sürüm")), sel,
     h("button", { class: "btn", id: "updverrun", disabled: jobBusy() || !u.installed ? "" : null, onclick: () => runVersion(u, S.updVer) }, T("Yükle")));
@@ -2792,7 +2945,7 @@ function arrivedAfterUpdate() {
 function relaunchNote(u) {
   if (S.relogin) return h("div", { class: "note info", id: "reloginnote" }, T("GNOME eklentisi de yenilendi: oturumu bir kez kapatıp açın."), " ",
     h("button", { class: "btn small", onclick: () => { S.relogin = false; renderPage(); } }, T("Tamam")));
-  if (!u || !u.installed || u.current === u.running || updBusy()) return null;
+  if (!u || !u.installed || (u.current === u.running && u.current_built === u.running_built) || updBusy()) return null;
   return h("div", { class: "note ok", id: "relaunchnote" }, S.dirty
     ? T("kovmate v{0} kuruldu. Değişikliklerinizi kaydedince sayfa yeni sürümle açılır.", u.current)
     : T("kovmate v{0} kuruldu.", u.current), " ",
@@ -2802,19 +2955,43 @@ function relaunchNote(u) {
 function updateNote(u) {
   if (relaunchNote(u)) return relaunchNote(u);
   if (!u || !u.newer || u.chosen || updBusy()) return null;      // chosen: kullanıcı bu eski sürümü kendi seçti
-  return h("div", { class: "note info" }, T("Yeni sürüm hazır: v{0}", u.latest), " ",
+  return h("div", { class: "note info" }, updReady(u), " ",
     h("button", { class: "btn small primary", disabled: jobBusy() ? "" : null, onclick: runUpdate }, T("Güncelle")));
 }
 // 2.1-rc51 (kullanıcı: "online güncelleme için bu adres girili olsun. Eğer bilgisayarlar kapalı bir ağda ise ... elle adres girme
 // secenegimiz olsun"): İnternet hazır seçili, altında tam adresi yazar; "Kendi kaynağım" adres alanını açar, adres saklanır
+// 2.2 (kullanıcı: "guncelleme kaynagi common configte de olsa ve tum bilgisayarlara tasiyabilsek"): kaynak ve aralık ortak
+// ayara yazılır (Kaydet ile); kaydedilince bu bilgisayar da ortak ayarı kullanır. Elle/otomatik seçimi bilgisayara özel kalır
+function shareUpdate(u) {
+  const g = shared();
+  g.update_source = u.internet ? "internet" : u.source;
+  if (u.period !== 1440) g.update_period = u.period; else delete g.update_period;
+  S.updShare = true; changed(); renderPage();
+}
+async function sharedUpdateSaved() {
+  if (!S.updShare) return;
+  S.updShare = false;
+  if (shared().update_source) await saveUpdatePrefs({ update_from: "shared", update_period: null });
+}
+function shareRow(u) {
+  if (!lvl("detailed") || !u.source || u.shared === undefined || fresh()) return null;
+  const g = shared(), want = g.update_source ? (g.update_source === "internet" ? u.site : g.update_source) : null;
+  if (S.updShare && want) return h("div", { class: "note info", id: "updsharing", style: { marginTop: "12px" } },
+    T("Kaydet'e basınca kaynak ve denetim aralığı common_config.toml'a yazılır. Diğer bilgisayarlara bu dosyayla taşınır (Profil sayfası)."),
+    /^(https?|smb):|^\\\\/i.test(u.source) ? null : h("div", {}, T("Bu klasör yolu diğer bilgisayarlarda da açılabilmeli: {0}", u.source)));
+  if (u.shared === u.source && (u.shared_period || 1440) === u.period) return null;
+  return h("div", { class: "row", style: { marginTop: "12px" } }, h("button", { class: "btn small", id: "updshare", onclick: () => shareUpdate(u) }, T("Bütün bilgisayarlarda kullan")),
+    h("span", { class: "hint" }, T("Kaynağı ve denetim aralığını ortak ayara yazar.")));
+}
 async function setUpdateFrom(v) {
   S.updSrc = null; S.updPick = false;
-  if (!await saveUpdatePrefs({ update_from: v })) return;
+  if (!await saveUpdatePrefs(v === "shared" ? { update_from: v, update_period: null } : { update_from: v })) return;
   if (v === "own") openUpdateSettings(); else renderPage();
 }
 function updateCard() {
   const u = (S.info || {}).update; const card = h("div", { class: "card", id: "updatecard" }, h("h2", {}, T("Güncelleme")));
   if (!u) return card;
+  u.period = u.period || 1440;                  // sayfası yenilenmiş eski sunucu
   const inp = h("input", { type: "text", id: "updsrc", value: S.updSrc != null ? S.updSrc : u.own, spellcheck: "false", style: { width: "100%" },
     placeholder: S.os === "windows" ? "http://192.168.1.10/kovmate/   ·   \\\\SUNUCU\\paylasim\\kovmate" : "http://192.168.1.10/kovmate/   ·   smb://sunucu/paylasim/kovmate" });
   inp.addEventListener("input", () => { S.updSrc = inp.value; });
@@ -2828,26 +3005,30 @@ function updateCard() {
     r.addEventListener("change", () => set(v));
     return h("label", { class: "opt" + (now === v ? " on" : "") }, r, h("span", {}, label, h("span", { class: "hint", style: { display: "block" } }, hint)));
   };
-  const from = opts("updfrom", u.internet ? "internet" : "own", setUpdateFrom);
+  const from = opts("updfrom", u.from || (u.internet ? "internet" : "own"), setUpdateFrom);
   card.append(h("div", { class: "lbl", style: { marginBottom: "4px" } }, T("Güncellemeler nereden alınsın?")), h("div", { class: "opts", id: "updfrom" },
     from("internet", T("İnternet"), h("a", { href: u.site, target: "_blank", rel: "noopener" }, u.site)),
-    from("own", T("Kendi kaynağım"), T("İnternete çıkmayan bilgisayarlar için: kendi sunucunuz ya da ağdaki bir paylaşılan klasör."))));
-  if (!u.internet) card.append(h("div", { style: { margin: "8px 0 0 26px" } }, h("label", { class: "lbl", for: "updsrc" }, T("Adres ya da klasör")), inp,
+    from("own", T("Kendi kaynağım"), T("İnternete çıkmayan bilgisayarlar için: kendi sunucunuz ya da ağdaki bir paylaşılan klasör.")),
+    u.shared ? from("shared", T("Ortak ayar"), [T("Bütün bilgisayarlarda aynı (common_config.toml): "), u.shared]) : null));
+  if (u.from ? u.from === "own" : !u.internet) card.append(h("div", { style: { margin: "8px 0 0 26px" } }, h("label", { class: "lbl", for: "updsrc" }, T("Adres ya da klasör")), inp,
     h("p", { class: "hint", style: { margin: "6px 0 0" } }, T("update.json dosyasının bulunduğu yer. kovmate buradan gelen programı çalıştırır; yalnız güvendiğiniz, başkalarının yazamadığı bir yer kullanın."))));
   const opt = opts("updmode", u.mode, (v) => saveUpdatePrefs({ update_mode: v }).then(renderPage));
   card.append(h("div", { class: "lbl", style: { margin: "14px 0 4px" } }, T("Ne zaman güncellensin?")), h("div", { class: "opts", id: "updmodes" },
-    opt("manual", T("Elle"), T("Yalnız siz isteyince denetlenir ve kurulur.")),
-    opt("auto", T("Otomatik (günde bir)"), T("Servis günde bir yeni sürüme bakar, varsa kendiliğinden kurar. Kurulurken geçişler kısa süre durur."))));
+    opt("manual", T("Elle"), T("Sayfa açılınca yeni sürüm varsa haber verilir; yalnız siz isteyince kurulur.")),
+    opt("auto", T("Otomatik ({0})", updEvery(u.period)), T("Servis bu aralıkla yeni sürüme bakar, varsa kendiliğinden kurar. Kurulurken geçişler kısa süre durur."))));
+  if (u.mode === "auto" && dev()) card.append(periodRow(u));
+  const sr = shareRow(u); if (sr) card.append(sr);
   const busy = S.updChecking || jobBusy();
   card.append(h("div", { class: "row", style: { marginTop: "12px" } },
     h("button", { class: "btn" + (u.newer ? "" : " primary"), id: "updcheck", onmousedown: (e) => e.preventDefault(), disabled: busy || !(S.updSrc != null ? S.updSrc : u.source).trim() ? "" : null, onclick: checkUpdate }, S.updChecking ? T("Denetleniyor…") : T("Şimdi denetle")),
-    u.newer && u.installed ? h("button", { class: "btn primary", id: "updrun", disabled: busy ? "" : null, onclick: runUpdate }, T("v{0} sürümüne güncelle", u.latest)) : null,
+    u.newer && u.installed ? h("button", { class: "btn primary", id: "updrun", disabled: busy ? "" : null, onclick: runUpdate }, updLabel(u)) : null,
     h("button", { class: "btn", id: "updpick", "aria-expanded": S.updPick ? "true" : "false", onmousedown: (e) => e.preventDefault(), disabled: busy || !(S.updSrc != null ? S.updSrc : u.source).trim() ? "" : null, onclick: openVersions }, T("Belirli bir sürüm…"))));
   inp.addEventListener("input", () => { for (const id of ["updcheck", "updpick"]) { const b = document.getElementById(id); if (b) b.disabled = !inp.value.trim() || jobBusy(); } });
   const vp = versionPicker(u); if (vp) card.append(vp);
   if (u.mode === "auto" && S.info.running === false) card.append(h("div", { class: "note info" }, T("Otomatik denetimi servis yapar; servis şu an çalışmıyor.")));
-  card.append(updateResult(u) || h("p", { class: "hint" }, T("Kurulu sürüm: v{0}", u.current)));
-  if (u.last && u.last.to === u.current) card.append(h("p", { class: "hint" }, T("Son güncelleme: {0} (v{1} → v{2})", updTime(u.last.time), u.last.from, u.last.to)));
+  card.append(updateResult(u) || h("p", { class: "hint" }, T("Kurulu sürüm: {0}", verText(u.current, u.current_built))));
+  if (u.last && u.last.to === u.current) card.append(h("p", { class: "hint" }, u.last.from === u.last.to
+    ? T("Son güncelleme: {0} (v{1} paketi yenilendi)", updTime(u.last.time), u.last.to) : T("Son güncelleme: {0} (v{1} → v{2})", updTime(u.last.time), u.last.from, u.last.to)));
   const j = S.job && S.job.cmd === "update" ? S.job : null;
   if (j) card.append(uninstallProgress(j.text || "", !!j.done, !!j.done && (j.results || []).some((r) => r.rc !== 0),
     { ok: T("Güncelleme tamamlandı"), bad: T("Güncelleme tamamlanamadı") }));
@@ -2874,17 +3055,7 @@ function pageLogs() {
   wrap.append(h("div", { class: "tabs" },
     h("button", { class: "tab" + (tab === "act" ? " on" : ""), onclick: () => { S.logsTab = "act"; renderPage(); } }, T("İşlem kaydı")),
     h("button", { class: "tab" + (tab === "svc" ? " on" : ""), onclick: () => { S.logsTab = "svc"; renderPage(); } }, T("Servis günlüğü"))));
-  if (tab === "act") wrap.append(activityCard());
-  else {
-    const nSel = h("select", {}, [50, 100, 300, 1000].map((n) => h("option", { value: n, selected: n === (S.logN || 100) ? "" : null }, T("son {0} satır", n))));
-    nSel.addEventListener("change", (e) => { S.logN = Number(e.target.value); });
-    wrap.append(cmdCard(T("Günlük"), T("Servisin olay kaydı: bölgeler, kısayollar, Hızlı Geçiş, monitörler ve hatalar. Canlı izlemede yeni satırlar geldikçe görünür."),
-      "kovmate log [-n N] [-f]", nSel,
-      h("button", { class: "btn small", disabled: jobBusy() ? "" : null, onclick: () => runCmd("log", { n: S.logN || 100 }, { title: T("Günlük") }) }, T("Göster")),
-      h("button", { class: "btn small", disabled: jobBusy() ? "" : null, onclick: () => runCmd("log", { n: 30, follow: true }, { title: T("Günlük (canlı)") }) }, T("Canlı izle"))));
-    wrap.lastChild.style.marginBottom = "14px";
-    wrap.append(consoleCard());
-  }
+  wrap.append(tab === "act" ? activityCard() : svcLogCard());
   return wrap;
 }
 // 2.1-rc40 (kullanıcı: "Hakkinda menusunde \"Kurulum\" demeye gerek yok. Gelistirici ismi ve mail adresi de olsun",
@@ -2901,15 +3072,16 @@ function pageAbout() {
   const i = S.info || {};
   const wrap = h("div");
   wrap.append(...pageHeader("about", T("Sürüm bilgileri.")));
-  const facts = h("div", { class: "facts" });
+  const facts = h("div", { class: "facts" }), rb = i.update && i.update.running_built;
   const fact = (k, v) => facts.append(h("div", {}, h("div", { class: "lbl" }, k), h("div", {}, v instanceof Node ? v : v == null || v === "" ? "–" : String(v))));
+  if (rb) fact(T("Sürüm tarihi"), buildText(rb));
   fact(T("İşletim sistemi"), [i.os_name, i.os_build && (S.os === "windows" ? T("derleme {0}", i.os_build) : T("çekirdek {0}", i.os_build))].filter(Boolean).join(" · ")); fact("Python", i.python); fact(T("Lisans"), T("Henüz belirlenmedi"));
   const site = (i.update && i.update.site) || "https://kemalover.github.io/kovmate-releases/";
   fact(T("Sürüm sayfası"), h("a", { href: site, target: "_blank", rel: "noopener" }, site.replace(/^https:\/\/|\/$/g, "")));
   fact("GitHub", h("a", { href: "https://github.com/" + GITHUB_REPO, target: "_blank", rel: "noopener" }, "github.com/" + GITHUB_REPO));
   const u = i.update, rn = relaunchNote(u), updBtnOff = S.updChecking || jobBusy() || !u ? "" : null;
   const updBtn = u && u.newer && u.installed && !S.updChecking
-    ? h("button", { class: "btn small primary", id: "aboutupd", disabled: updBtnOff, onclick: runUpdate }, T("v{0} sürümüne güncelle", u.latest))
+    ? h("button", { class: "btn small primary", id: "aboutupd", disabled: updBtnOff, onclick: runUpdate }, updLabel(u))
     : h("button", { class: "btn small primary", id: "aboutupd", disabled: updBtnOff, onclick: aboutUpdate }, S.updChecking ? T("Denetleniyor…") : T("Güncelle"));
   const prod = h("div", { class: "card" },
     h("div", { class: "aboutbrand" }, aboutLogo(), h("div", {},
@@ -4957,6 +5129,7 @@ async function saveThis() {
     }
     S.saving = false;
     S.model = r.model; S.snap = snapshot(); S.savedSnap = S.snap; S.dirty = false; S.forceDirty = false; S.everSaved = true; S.split = true; S.warnings = [];
+    await sharedUpdateSaved();
     S.cfgPath = r.path; S.cfgExists = true;
     if (r.activation) S.activation = r.activation;
     const base = (p) => p.split(/[\\/]/).pop();
@@ -5547,7 +5720,7 @@ async function init() {
   migrateSplitPrefs(); initNavSplit();
   try { history.replaceState({ page: S.page, prev: null }, ""); } catch (e) { /* yok */ }
   setTimeout(() => { S.booted = true; }, 0);
-  render(); runPreview(); refreshInfo(); loadHistory(); loadHw();
+  render(); runPreview(); refreshInfo(); loadHistory(); loadHw(); checkOnOpen();
   if (!S.cfgExists && !comps().length) {          // yeni bilgisayar: kurulum sihirbazı (2.1-rc5)
     if (S.prefs.language && I18N && S.prefs.language !== LANG) { shared().language = S.prefs.language; syncLang(); S.snap = snapshot(); }
     if (!S.prefs.ui_level) setLevel("simple");     // yeni bilgisayar Basit görünümle açılır (2.1-rc10)

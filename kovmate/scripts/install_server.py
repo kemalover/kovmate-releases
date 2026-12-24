@@ -64,6 +64,12 @@ def program_path():
     return None
 
 
+def read_build(data_dir, version):
+    """data/BUILD ("<sürüm> <UTC zaman>"): paketin çıkış zamanı; yoksa ya da başka sürümden kaldıysa None"""
+    ver, _, built = (read_text(os.path.join(data_dir, "BUILD")) or "").strip().partition(" ")
+    return built if built and ver == version else None
+
+
 def install_state():
     """(kurulu sürüm ya da None, bozuk mu, önceki config var mı)"""
     # 2.1-rc9: program dosyaları scripts/ ve data/ altında; eski kurulum kökte
@@ -116,8 +122,9 @@ class Installer:
 
     def state(self):
         installed, broken, cfg = install_state()
-        return {"os": "linux", "version": read_text(os.path.join(ROOT, "data", "VERSION"), "?"),
-                "installed": installed, "broken": broken, "config_found": cfg, "config_dir": config_dir(),
+        version = read_text(os.path.join(ROOT, "data", "VERSION"), "?")
+        return {"os": "linux", "version": version, "build": read_build(os.path.join(ROOT, "data"), version),
+                "installed": installed, "installed_build": read_build(os.path.join(APP_DIR, "data"), installed), "broken": broken, "config_found": cfg, "config_dir": config_dir(),
                 "lang": self.lang, "needs_password": needs_password() if not self.running() else False,
                 "running": self.running(), "done": self.rc is not None, "rc": self.rc,
                 "action": self.action, "purge": self.purge, "app_dir": APP_DIR}
