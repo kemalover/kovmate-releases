@@ -483,6 +483,28 @@ def installed_version():
         return None
 
 
+def in_progress():
+    """Bir güncelleme sürüyor mu? (servis ya da başka bir pencere başlatmış olabilir)"""
+    try:
+        with open(os.path.join(_core().machine_dir(), "update.lock")) as f:
+            return _core().pid_alive(int(f.read().strip() or 0))
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError):       # kilit şu an yazılıyor
+        return True
+
+
+def ready_version():
+    """Açık uygulamanın geçebileceği kurulu sürüm; yoksa None. Kurulu programdan çalışmıyorsa (açılmış paket, depo)
+    kurulu sürüme geçilmez."""
+    core, here = _core(), os.path.dirname(os.path.abspath(__file__))
+    ver = installed_version()
+    if not ver or ver == core.__version__ or in_progress() \
+            or os.path.normcase(os.path.realpath(here)) != os.path.normcase(os.path.realpath(core.scripts_dir())):
+        return None
+    return ver
+
+
 def current_version():
     return installed_version() or _core().__version__
 
@@ -494,7 +516,7 @@ def info(d):
     same_src = st.get("source") == src
     latest = st.get("latest") if same_src else None
     return {"source": src, "internet": uses_internet(d), "own": own_source(d), "mode": mode, "current": cur, "running": _core().__version__,
-            "installed": installed_version() is not None,
+            "installed": installed_version() is not None, "ready": ready_version(),
             "latest": latest, "newer": bool(latest and is_newer(latest, cur)),
             "notes": st.get("notes") if same_src else None,
             "checked": st.get("checked") if same_src else None,

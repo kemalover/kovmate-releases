@@ -2670,6 +2670,43 @@ class Activity:
             pass
 
 
+def start_installed(cfg_dir, timeout=40):
+    """Kurulu sürümün ayar sunucusunu tarayıcı açmadan başlatır, adresini döndürür. Adres, sunucunun ekrana yazdığı
+    satırdan alınır: geçilen sürüm bu özellikten eski de olsa çalışır."""
+    script = os.path.join(core.scripts_dir(), "kovmate.py")
+    if not os.path.exists(script):
+        raise SetupError(T("kovmate bu bilgisayarda kurulu değil; önce kurulum paketini çalıştırın."))
+    # boru değil dosya: bu süreç kapanınca yeni sunucunun yazdıkları hata vermesin
+    fd, out = tempfile.mkstemp(prefix="kovmate-setup-", suffix=".log")
+    kw = {"creationflags": 0x00000200 | core.WIN_NO_WINDOW} if core.IS_WINDOWS else {"start_new_session": True}
+    try:
+        with os.fdopen(fd, "wb") as f:
+            p = subprocess.Popen([core.win_python_paths()[0] if core.IS_WINDOWS else sys.executable, script,
+                                  "--config", cfg_dir, "setup", "--no-browser"], cwd=os.path.expanduser("~"),
+                                 env=dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8"), close_fds=True,
+                                 stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, **kw)
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            dead = p.poll() is not None
+            with open(out, "rb") as f:
+                m = re.search(rb"(http://127\.0\.0\.1:\d+/\?t=[\w-]+)\s", f.read())
+            if m and not dead:
+                return m[1].decode("ascii")
+            if dead:
+                break
+            time.sleep(0.1)
+        else:
+            p.kill()
+        raise SetupError(T("Yeni sürüm kendiliğinden açılamadı. Bu sayfayı kapatıp kovmate'i menüden açın."))
+    except OSError as e:
+        raise SetupError(T("Komut çalıştırılamadı: {0}").format(e))
+    finally:
+        try:
+            os.remove(out)          # Windows'ta sunucu açıkken silinemez; geçici klasörde küçük bir dosya kalır
+        except OSError:
+            pass
+
+
 class SetupServer:
     IDLE_EXIT = 90          # sayfa kapanınca (yaşam sinyali gelmeyince) çık
 
@@ -2680,6 +2717,7 @@ class SetupServer:
         self.seen_page = False
         self.stop = threading.Event()
         self.jobs = Jobs()
+        self.relaunch_lock, self.next_url = threading.Lock(), None
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -2809,7 +2847,8 @@ class SetupServer:
             self._set_lang(st.get("model"))
             return st
         if path == "/api/heartbeat":
-            return {"ok": True}
+            # sayfa açıkken servis kendiliğinden güncellediyse sayfa yeni sürüme geçer
+            return {"ok": True, "ready": kovmate_update.ready_version() if kovmate_update else None}
         if path == "/api/quit":
             self.stop.set()
             return {"ok": True}
@@ -2823,16 +2862,12 @@ class SetupServer:
             # sonuç /api/info'dan okunur: "error" alanı burada dönerse sayfa isteği başarısız sayıp ayrıca bildirim gösterir
             return {"ok": True}
         if path == "/api/relaunch":
-            # güncellemeden sonra: yeni sürümün uygulaması açılır, bu (eski) sunucu kapanır
-            script = os.path.join(core.scripts_dir(), "kovmate.py")
-            if not os.path.exists(script):
-                raise SetupError(T("kovmate bu bilgisayarda kurulu değil; önce kurulum paketini çalıştırın."))
-            kw = {"creationflags": 0x00000200 | core.WIN_NO_WINDOW} if core.IS_WINDOWS else {"start_new_session": True}
-            subprocess.Popen([core.win_python_paths()[1] if core.IS_WINDOWS else sys.executable, script,
-                              "--config", self.cfg_dir, "setup"], cwd=os.path.expanduser("~"), close_fds=True,
-                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)
-            self.stop.set()
-            return {"ok": True}
+            # güncellemeden sonra: yeni sürümün sunucusu başlar, sayfa aynı sekmede ona geçer, bu (eski) sunucu kapanır
+            with self.relaunch_lock:
+                if not self.next_url:            # aynı uygulama iki sekmede açıksa ikisi de aynı yeni sunucuya geçer
+                    self.next_url = start_installed(self.cfg_dir)
+                    threading.Timer(3, self.stop.set).start()       # yanıt sayfaya ulaşsın
+            return {"ok": True, "url": self.next_url}
         if path == "/api/preview":
             res = fill_failed_from_disk(preview(req["model"], req.get("channel")), self.cfg_dir)
             ch = req.get("channel")

@@ -72,6 +72,7 @@ pre.code .errline { display: block; background: var(--err-soft); color: var(--er
 .shell { display: grid; grid-template-columns: var(--nav, 250px) 1fr; height: calc(100% - 56px); }
 .side { display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--panel); min-height: 0; }
 nav { padding: 14px 10px; overflow: auto; flex: 1; }
+:where(a[href]) { color: var(--accent); }    /* sınıfı olmayan bağlantılar tarayıcının koyu mavisinde kalmasın (koyu tema) */
 nav a { display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-radius: 8px; cursor: pointer;
   color: var(--text); text-decoration: none; margin-bottom: 2px; position: relative; }
 nav a:hover { background: var(--panel2); }
@@ -250,6 +251,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .palbtn.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); font-weight: 600; }
 .palbtn .sw { display: inline-flex; border-radius: 5px; overflow: hidden; border: 1px solid var(--line2); }
 .palbtn .sw i { width: 10px; height: 18px; display: block; }
+.moving { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--bg); opacity: .94; font-weight: 600; }
 .closed { display: grid; place-items: center; height: 100%; text-align: center; color: var(--muted); }
 /* 2.1-rc10: grupları boşluk ayırır; başlık küçük, kalın, soluk ve cümle düzeninde (büyük harf yok) */
 nav .navhead { font-size: 12px; font-weight: 700; color: var(--navhead, var(--muted)); padding: 18px 12px 5px 4px; display: flex; gap: 4px;
@@ -1407,6 +1409,8 @@ async function refreshInfo() {
   if (n !== S.infoN) return;                    // daha yeni bir istek var: geç gelen eski yanıt onu ezmesin
   S.info = i; renderUpdNote();
   if (["home", "service", "diag", "logs", "about", "prefs"].includes(S.page) && !jobBusyHere() && document.activeElement?.id !== "updsrc") renderPage();
+  const u = i.update;                           // "ready" bilmeyen eski sunucuda (sayfa yenilenmiş) sürümler karşılaştırılır
+  if (u) autoRelaunch(u.ready !== undefined ? u.ready : u.installed && u.current !== u.running);
 }
 async function loadHistory() {
   try { S.hist = await api("/api/history", {}); } catch (e) { S.hist = { error: e.message, entries: [] }; }
@@ -2750,18 +2754,49 @@ async function runVersion(u, v) {
   runCmd("update", { to: v }, { title: T("Güncelleme"), goto: "prefs", after: refreshInfo });
 }
 function runUpdate() { runCmd("update", {}, { title: T("Güncelleme"), goto: "prefs", after: refreshInfo }); }
-async function relaunch() {
-  if (S.dirty && !confirm(T("Kaydedilmemiş değişiklikler var. Yine de kapatılsın mı?"))) return;
-  try { await api("/api/relaunch", {}); } catch (e) { toast(e.message, 5000); return; }
+// 2.1-rc52 (kullanıcı: "guncelleme sonrası otomatik refresh yapılsın ve yeni sürüm ile çalışmaya devam edilsin"): kurulu
+// sürümün sunucusu başlar ve bu sekme ona geçer. Yarım kalan bir iş varsa (kaydedilmemiş değişiklik, açık pencere, yazılan
+// alan) beklenir; not ve "Şimdi geç" düğmesi durur
+async function relaunch(auto) {
+  if (S.moving || S.closed) return;
+  if (!auto && S.dirty && !confirm(T("Kaydedilmemiş değişiklikler var. Yine de kapatılsın mı?"))) return;
+  S.moving = true;
+  const cover = h("div", { class: "moving", id: "moving", role: "status" }, h("div", {}, h("span", { class: "spin" }), " ", T("Yeni sürüm açılıyor…")));
+  document.body.append(cover);
+  let r;
+  try { r = await api("/api/relaunch", {}); }
+  catch (e) { S.moving = false; S.moveFailed = true; cover.remove(); toast(e.message, 8000); return; }
   S.closed = true;
+  const last = ((S.info || {}).update || {}).last;
+  if (r.url) { location.replace(r.url + "#updated=" + S.page + (last && last.relogin ? "&relogin" : "")); return; }
+  cover.remove();                               // sayfa yeni, sunucusu 2.1-rc51 ya da eski: yeni sekme açar
   const shell = document.querySelector(".shell"); shell.innerHTML = "";
   shell.append(h("div", { class: "closed", style: { gridColumn: "1 / -1" } }, h("div", {}, h("h1", {}, T("kovmate yeni sekmede açılıyor")), h("p", {}, T("Bu sekmeyi kapatabilirsiniz.")))));
 }
+function autoRelaunch(ready) {
+  if (!ready || S.moving || S.moveFailed || S.closed || S.dirty || S.saving || jobBusy() || (S.edit && S.edit.dirty)) return;
+  if (document.querySelector(".modal")) return;
+  const f = document.activeElement;
+  if (f && (f.tagName === "TEXTAREA" || f.tagName === "SELECT" || (f.tagName === "INPUT" && !["checkbox", "radio", "button"].includes(f.type)))) return;
+  relaunch(true);
+}
+// yeni sürümün sayfası: kalınan sayfadan devam edilir
+function arrivedAfterUpdate() {
+  const m = /^#updated=([a-z]+)(&relogin)?$/.exec(location.hash); if (!m) return;
+  try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) { /* yok */ }
+  S.relogin = !!m[2];
+  if (S.cfgExists && PAGES.some((p) => p[0] === m[1] && !["top", "sub", "head"].includes(m[1]))) go(m[1]);
+  toast(T("kovmate v{0} açıldı.", S.version), 5000);
+}
 // uygulama açıkken program güncellendi (elle ya da servis kendiliğinden): bu sayfa hâlâ eski sürüm
 function relaunchNote(u) {
+  if (S.relogin) return h("div", { class: "note info", id: "reloginnote" }, T("GNOME eklentisi de yenilendi: oturumu bir kez kapatıp açın."), " ",
+    h("button", { class: "btn small", onclick: () => { S.relogin = false; renderPage(); } }, T("Tamam")));
   if (!u || !u.installed || u.current === u.running || updBusy()) return null;
-  return h("div", { class: "note ok", id: "relaunchnote" }, T("kovmate v{0} kuruldu. Bu sürümü kullanmak için uygulamayı yeniden açın.", u.current), " ",
-    h("button", { class: "btn small primary", onclick: relaunch }, T("Yeniden aç")),
+  return h("div", { class: "note ok", id: "relaunchnote" }, S.dirty
+    ? T("kovmate v{0} kuruldu. Değişikliklerinizi kaydedince sayfa yeni sürümle açılır.", u.current)
+    : T("kovmate v{0} kuruldu.", u.current), " ",
+    h("button", { class: "btn small primary", onclick: () => relaunch() }, T("Şimdi geç")),
     u.last && u.last.relogin ? h("div", {}, T("GNOME eklentisi de yenilendi: oturumu bir kez kapatıp açın.")) : null);
 }
 function updateNote(u) {
@@ -5515,7 +5550,8 @@ async function init() {
     S.page = "wizard"; render();
   } else if (!S.thisCh) askThisComputer();
   else autoFillSerials();
-  setInterval(() => { if (!S.closed) api("/api/heartbeat", {}).catch(() => {}); }, 20000);
+  arrivedAfterUpdate();
+  setInterval(() => { if (!S.closed) api("/api/heartbeat", {}).then((r) => autoRelaunch(r.ready)).catch(() => {}); }, 20000);
 }
 // sayfaya bırakılan dosya tarayıcıda açılmasın (yalnız bilgisayar kartlarına bırakılabilir)
 window.addEventListener("dragover", (e) => e.preventDefault());

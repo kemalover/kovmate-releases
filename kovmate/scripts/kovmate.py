@@ -63,7 +63,7 @@ try:
 except ImportError:  # pragma: no cover
     kovmate_update = None
 
-__version__ = "2.1-rc51"
+__version__ = "2.1-rc52"
 
 LOG = logging.getLogger("kovmate")
 IS_WINDOWS = os.name == "nt"

@@ -4,7 +4,7 @@
 
 # kovmate
 
-**Sürüm 2.1-rc51** · Linux + Windows · Ağ gerekmez · [English](README.en.md)
+**Sürüm 2.1-rc52** · Linux + Windows · Ağ gerekmez · [English](README.en.md)
 
 Klavye ve fareyi (Logitech MX cihazlarla uyumlu: MX Keys, MX Master), her bilgisayardaki **USB alıcısı (Unifying / Bolt)** ya da
 **Bluetooth** bağlantısı (karışık da olur) üzerinden Easy-Switch kanalları (1–3) arasında geçirir; isterseniz **monitörlerin girişini** de aynı anda
@@ -145,7 +145,7 @@ bu kullanıcıya ait geçici bir dosyada durur ve kurulum bitince silinir.
 **Terminalde:**
 
 ```bash
-unzip ~/İndirilenler/kovmate-v2.1-rc51.zip -d ~/kovmate-kurulum
+unzip ~/İndirilenler/kovmate-v2.1-rc52.zip -d ~/kovmate-kurulum
 cd ~/kovmate-kurulum/kovmate
 bash scripts/install-linux.sh            # terminalde kurulum
 bash scripts/install-linux.sh --web      # ya da tarayıcıda kurulum
@@ -248,7 +248,7 @@ Sürüm değişirken (güncelleme ya da eski sürüme geçiş) config dosyaları
 `common_config.toml`, eski geçmiş klasörü → `config_backup`, bu bilgisayarın config'i →
 `settings.json`. Eski dosyalardaki damgalar da okunur.
 
-Zip adındaki sürüm numarasını (`v2.1-rc51`) indirdiğiniz dosyaya göre değiştirin.
+Zip adındaki sürüm numarasını (`v2.1-rc52`) indirdiğiniz dosyaya göre değiştirin.
 
 #### Uygulamadan ve otomatik güncelleme
 
@@ -265,6 +265,9 @@ Ne zaman güncelleneceğini de siz seçersiniz:
   saat sonra yeniden dener.
 
 Ayar yalnız o bilgisayar içindir; her bilgisayarda bir kez yapılır.
+
+Kurulum bitince açık olan sayfa aynı sekmede yeni sürümle açılır. Kaydedilmemiş değişikliğiniz varsa önce kaydetmeniz
+beklenir.
 
 **Başka bir sürüme geçmek:** **Belirli bir sürüm…** düğmesi kaynaktaki sürümleri listeler; birini seçip **Yükle** deyin.
 Eski bir sürüm de olabilir; config korunur ve önce yedeklenir. Son sürüm dışında bir sürüm seçerseniz otomatik güncelleme

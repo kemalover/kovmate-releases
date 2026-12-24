@@ -4,7 +4,7 @@
 
 # kovmate
 
-**Version 2.1-rc51** · Linux + Windows · No network needed · [Türkçe](README.md)
+**Version 2.1-rc52** · Linux + Windows · No network needed · [Türkçe](README.md)
 
 Moves a keyboard and mouse (compatible with Logitech MX devices: MX Keys, MX Master) between Easy-Switch channels (1–3) through the
 **USB receiver (Unifying / Bolt)** or **Bluetooth** connection (mixed works too) on each computer; optionally it switches the **monitor
@@ -154,7 +154,7 @@ when the installation ends.
 **In a terminal:**
 
 ```bash
-unzip ~/Downloads/kovmate-v2.1-rc51.zip -d ~/kovmate-install
+unzip ~/Downloads/kovmate-v2.1-rc52.zip -d ~/kovmate-install
 cd ~/kovmate-install/kovmate
 bash scripts/install-linux.sh --lang en          # install in the terminal
 bash scripts/install-linux.sh --lang en --web    # or install in the browser
@@ -259,7 +259,7 @@ automatically: `config.toml` → `config_<Name>.toml` (name from the computer na
 `ortak.toml` → `common_config.toml`, the old history folder → `config_backup`, this computer's config
 → `settings.json`. Stamps in old files are read too.
 
-Change the version number in the zip name (`v2.1-rc51`) to match the file you downloaded.
+Change the version number in the zip name (`v2.1-rc52`) to match the file you downloaded.
 
 #### Updating from the app and automatically
 
@@ -277,6 +277,9 @@ You also choose when to update:
   can't be reached it tries again an hour later.
 
 The setting is for that computer only; set it once on each computer.
+
+When the installation finishes, the open page switches to the new version in the same tab. If you have unsaved changes it
+waits until you save them.
 
 **Switching to another version:** the **Specific version…** button lists the versions in the source; pick one and press
 **Install**. It may be an older version; the config is kept and backed up first. If you pick anything but the latest,

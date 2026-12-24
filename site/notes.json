@@ -6,5 +6,9 @@
  "2.1-rc51": {
   "tr": ["Güncelleme adresi hazır gelir, yazmanız gerekmez", "Kapalı ağlar için kendi güncelleme kaynağınızı seçebilirsiniz"],
   "en": ["The update address is filled in for you", "Choose your own update source for closed networks"]
+ },
+ "2.1-rc52": {
+  "tr": ["Güncelleme bitince açık sayfa kendiliğinden yeni sürümle devam eder", "Koyu temada bağlantılar daha kolay okunur"],
+  "en": ["After an update the open page continues in the new version by itself", "Links are easier to read in the dark theme"]
  }
 }
