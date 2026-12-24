@@ -1,14 +1,14 @@
 {
- "version": "2.1-rc54",
+ "version": "2.2",
  "date": "2026-12-24",
  "zip": {
-  "file": "archive/kovmate-v2.1-rc54.zip",
-  "sha256": "ba2fc4ffe81752ef81191e19e3fb91d26312790e9f0351db6367eafb49d4e603"
+  "file": "archive/kovmate-v2.2.zip",
+  "sha256": "b80748be57b50b13ec4935a3dce4035f672bf01802f842c955fe2ff4ad0c5b30"
  },
  "files": {
   "folder": "kovmate",
   "sha256": {
-   "data/VERSION": "7c9ac36269f4b706c6eba2fab99de30e1241228cbabfec65466c2bf5ce7b0845",
+   "data/VERSION": "5d43fc4b98938fad12641b4620e757b00d80de17a0715bf7ed816b33ac41df47",
    "data/gnome-extension/kovmate@local/extension.js": "3967796eaceb9625e9e077dcc99bcb65c1e1c3fb41c6c986bf3ea69e64799225",
    "data/gnome-extension/kovmate@local/metadata.json": "f828f70139e577a39e62dd36a237f0af4546405a2c27f419bb63d154c535006e",
    "data/gnome-extension/legacy/kovmate@local/extension.js": "dccad58be4e90ea6fd4a59cee7b9155cb0a257fb57cc6d39c51cb2226dce4116",
@@ -22,27 +22,35 @@
    "data/icons/kovmate-logo-text-dark.svg": "da147744cff5bd45b3540d213f2e1304bb68754ec591cac3bcef6a3ab9decf8e",
    "data/icons/kovmate-logo-text.svg": "79feabf6846036e2f90b81616815a8b6ef80b273f9bae6a2a0bd517cc61ea113",
    "data/icons/kovmate-logo.svg": "ead100827c9dd7ed9cd5215dbb59ab84a7fd129f8e22109645351d87433b7981",
-   "data/install.html": "3b33cebdfd616562b118c301323db3ef356cda9ebfd2ef4638a9e7cd5dcf396c",
-   "data/lang.tr_en.json": "64eb8090d43af9b36f0914444d52aec25233df78adff56b078bb76ee09e7e5f1",
+   "data/install.html": "18195ac3b03f3c5a591324f33e4c7b65144ad35738ff534625dfb4b7e6de1b18",
+   "data/lang.tr_en.json": "2fa85c4611ae55e2c6c541a7203c493f4b46026313a26ea2b9c5cd19af5a738c",
    "data/linux/60-kovmate-i2c.rules": "d31d7aace6cd12cf4b2f1df38193c36b60dc7039cfabc76c87db01c4714c65d6",
    "data/linux/70-kovmate.rules": "664f56a9bbc652d96bd8788e0c9300af418fb648ac225b23f55eb1b27624dfe2",
    "data/linux/kovmate-setup.desktop": "f919c5082995814513e2eadbd764afbfc572b75b9169e1a126035e15426ce988",
    "data/linux/kovmate-uninstall.desktop": "c4ec65623b9b9398e0040c37ada7d6ebe08035016c158cb1e781ac4ad7fd6ad2",
    "data/linux/kovmate.service": "1718f9883863da1e2e83ea02b10c6d169ceeeef9e9e775b2187f8f8918a69437",
-   "data/setup_ui.html": "2ecb89394839bc7a2917bc6211d596291267ef0c1c10cf5de2f127c4d7bb43c3",
+   "data/setup_ui.html": "514d5c25a61bc41c9dc18f106d64cea6261d0e0c488961ea3fa7d5ada9cdd284",
    "scripts/install-linux.sh": "971591fa951ec1eeed71475791736faaad638560f1404998ab38259b61474ceb",
    "scripts/install-windows.ps1": "4cb9fe472443c5b6d3cc4f82604fb47eed45380c05a78dc4a200d684c5dbb11d",
    "scripts/install_server.py": "d5831d9e3a88eec5a41500faeabe90e252fccbb73a7dceee33b3ccc747c35a7f",
-   "scripts/kovmate.py": "edabdc02cd594f4fdd09a057c423efabc895f3173cf85d932636c790a5052455",
+   "scripts/kovmate.py": "1b6c5e7bbadd7a89de23716e414f853254bf9d83a25beeb20a7fd1f7895f4dcc",
    "scripts/kovmate_history.py": "22a8d2012a421e831a466e1ef6d27cc456ed5b4aa9536df293c36d001264bd72",
    "scripts/kovmate_i18n.py": "01495328460d3e39aeb905e39674cc0a0084fa60f4f688eaebaab07f7e539e87",
    "scripts/kovmate_monitor.py": "48ca73a3cd46cd1bdd084706c73b35e4b132715fccdf1320f4009815a5623096",
-   "scripts/kovmate_setup.py": "a2331a47878d828467443646bb33345303519c69d6f6ecd021f82b33c306d94a",
-   "scripts/kovmate_update.py": "8b95eb50e838f498e515dd4afdd0bdc589f1d3e5ec9eddc39c9e83da190f09b0"
+   "scripts/kovmate_setup.py": "17f8d5400748b6c5dcb8d9ab1d4b446c853219c89c39fa5173718a32adb8e095",
+   "scripts/kovmate_update.py": "6fe0cc412fe8e262a4d37107b46c8584b3ad14a03bcf46c5e1c3bc7432a05e22"
   }
  },
  "method": "zip",
  "versions": [
+  {
+   "version": "2.1-rc54",
+   "date": "2026-12-24",
+   "zip": {
+    "file": "archive/kovmate-v2.1-rc54.zip",
+    "sha256": "ba2fc4ffe81752ef81191e19e3fb91d26312790e9f0351db6367eafb49d4e603"
+   }
+  },
   {
    "version": "2.1-rc53",
    "date": "2026-12-24",

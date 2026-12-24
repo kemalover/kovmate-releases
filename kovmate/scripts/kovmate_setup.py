@@ -83,6 +83,8 @@ SHARED_GENERAL_FIELDS = [
      "klavye ve fareyi götürmesin (varsayılan true)"),
     ("mouse_switch_button", None, 'farenin bu düğmesine basınca sıradaki bilgisayara geçilir: '
      '"none" | "gesture" (başparmak hareket düğmesi) | tuş kodu, ör. 0x00C3'),
+    ("update_source", None, 'güncellemelerin alınacağı yer: "internet" | "http://…" | "smb://sunucu/paylasim/kovmate"'),
+    ("update_period", None, "otomatik güncelleme açıksa kaç dakikada bir bakılsın (1440 = günde bir)"),
 ]
 GENERAL_FIELDS = LOCAL_GENERAL_FIELDS + SHARED_GENERAL_FIELDS
 DEVICE_FIELDS = [
@@ -2884,6 +2886,8 @@ class SetupServer:
         if path == "/api/update_check":
             if kovmate_update is None:
                 raise SetupError(T("HATA: kovmate_update.py bulunamadı (programla aynı klasörde olmalı)"))
+            if req.get("open"):               # sayfa açıldı ya da yenilendi
+                return {"ok": True, "checked": kovmate_update.check_on_open(self.cfg_dir)}
             try:
                 kovmate_update.check(self.cfg_dir)
             except kovmate_update.UpdateError:
@@ -3073,7 +3077,7 @@ class SetupServer:
             return res
         if path == "/api/prefs":
             prefs = {k: v for k, v in (req.get("prefs") or {}).items() if k in ("theme", "color_theme", "log_days", "ui_sizes", "ui_level", "keys_layout",
-                                                                               "update_source", "update_from", "update_mode")}
+                                                                               "update_source", "update_from", "update_mode", "update_period")}
             if "ui_sizes" in prefs:
                 prefs["ui_sizes"] = clean_ui_sizes(prefs["ui_sizes"])
             if prefs.get("theme") not in (None, "light", "dark", "system"):
@@ -3086,7 +3090,11 @@ class SetupServer:
                 raise SetupError(T("geçersiz değer: {0}").format(prefs["ui_level"]))
             if prefs.get("update_mode") not in (None, "manual", "auto"):
                 raise SetupError(T("geçersiz değer: {0}").format(prefs["update_mode"]))
-            if prefs.get("update_from") not in (None, "internet", "own"):
+            if prefs.get("update_period") is not None:
+                n = prefs["update_period"]
+                if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= 365 * 24 * 60:
+                    raise SetupError(T("geçersiz değer: {0}").format(n))
+            if prefs.get("update_from") not in (None, "internet", "own", "shared"):
                 raise SetupError(T("geçersiz değer: {0}").format(prefs["update_from"]))
             if "update_source" in prefs and kovmate_update:
                 prefs.setdefault("update_from", "own")      # adres yazan kendi kaynağını kullanıyordur

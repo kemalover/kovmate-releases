@@ -4,7 +4,7 @@
 
 # kovmate
 
-**Version 2.1-rc54** · Linux + Windows · No network needed · [Türkçe](README.md)
+**Version 2.2** · Linux + Windows · No network needed · [Türkçe](README.md)
 
 Moves a keyboard and mouse that can switch channels between channels 1–3 through the
 **USB receiver** or **Bluetooth** connection (mixed works too) on each computer; optionally it switches the **monitor
@@ -154,7 +154,7 @@ when the installation ends.
 **In a terminal:**
 
 ```bash
-unzip ~/Downloads/kovmate-v2.1-rc54.zip -d ~/kovmate-install
+unzip ~/Downloads/kovmate-v2.2.zip -d ~/kovmate-install
 cd ~/kovmate-install/kovmate
 bash scripts/install-linux.sh --lang en          # install in the terminal
 bash scripts/install-linux.sh --lang en --web    # or install in the browser
@@ -259,7 +259,7 @@ automatically: `config.toml` → `config_<Name>.toml` (name from the computer na
 `ortak.toml` → `common_config.toml`, the old history folder → `config_backup`, this computer's config
 → `settings.json`. Stamps in old files are read too.
 
-Change the version number in the zip name (`v2.1-rc54`) to match the file you downloaded.
+Change the version number in the zip name (`v2.2`) to match the file you downloaded.
 
 #### Updating from the app and automatically
 
@@ -270,20 +270,29 @@ updates can come from:
 - **My own source:** for computers without internet access. Enter the address of your own server or of a shared folder on the
   network (see [Updating on a closed network](#closed-network) below).
 
-You also choose when to update:
+This source is checked every time the app page opens (or is refreshed); if there is a new version, the Home page shows an
+**Update** button. Nothing is checked if My own source is selected without an address.
 
-- **Manual** (default): checked only when you press **Check now**, installed when you press **Update**.
-- **Automatic (once a day):** the running service checks once a day and installs a new version by itself. If the source
-  can't be reached it tries again an hour later.
+You choose when it is installed:
 
-The setting is for that computer only; set it once on each computer.
+- **Manual** (default): only when you press **Update**.
+- **Automatic (once a day):** the running service checks once a day, even with the page closed, and installs a new version by
+  itself. If the source can't be reached it tries again within an hour. In the **Developer** view you can change **Check
+  every**: a number and days, hours or minutes (for example 7 days, 2 hours, 30 minutes).
+
+**Use on all computers** (Detailed and Developer views) writes the source and the check interval to the shared settings.
+Press **Save** and take `common_config.toml` to the other computers; you don't have to type the address there. If one computer
+needs a different place, choose **Internet** or **My own source** on it; **Shared setting** goes back. The address of a network
+folder (`\\SERVER\share\kovmate` or `smb://server/share/kovmate`) works on both Windows and Linux.
+
+**Manual / Automatic** is chosen separately on each computer.
 
 When the installation finishes, the open page switches to the new version in the same tab. If you have unsaved changes it
 waits until you save them.
 
 **Switching to another version:** the **Specific version…** button lists the versions in the source; pick one and press
 **Install**. It may be an older version; the config is kept and backed up first. If you pick anything but the latest,
-automatic updates are switched to **Manual**, otherwise the latest version would be installed again the next day. The
+automatic updates are switched to **Manual**, otherwise the latest version would be installed again at the next check. The
 **Update** button always takes you to the latest version.
 
 <a id="closed-network"></a>
@@ -397,7 +406,7 @@ below the menu hides it.
 | Advanced › Switch triggers | Edges and corners, Keyboard and mouse | The settings pages below |
 | System | Service | Status; start, stop, restart; enable/disable autostart; log (last N lines or live) |
 | System | Diagnostics | Groups: **Report and hardware**, **Keyboard and mouse tests**, in the Developer view **Developer tools**. **Full diagnostics** (checks everything and writes the report to the logs folder) and **Download diagnostics package (zip)** / **Download as a single file (.md)** / **Copy to clipboard (.md)**, see [Logs folder and full diagnostics](#tani); this computer's hardware; Quick Switch test and keyboard follow test (optionally the service is stopped during the test and started again). In the Developer view also: config check, list devices and monitors, switch a monitor's input, monitor diagnostics (Linux), live pointer position, release keys, **Terminal** (type kovmate commands one after another, ↑/↓ previous commands, Ctrl+C / Stop) |
-| System | Settings | **Appearance and language** (language, light/dark/system theme, Simple/Detailed/Developer view), **Colour theme**, **Update** (source, manual / automatic once a day; see [Updating](#guncelleme)), **Export all settings**, **Window and panel sizes** (widths and heights changed by dragging are kept for the next start; “Reset to default sizes”) |
+| System | Settings | **Appearance and language** (language, light/dark/system theme, Simple/Detailed/Developer view), **Colour theme**, **Update** (source, manual / automatic; see [Updating](#guncelleme)), **Export all settings**, **Window and panel sizes** (widths and heights changed by dragging are kept for the next start; “Reset to default sizes”) |
 | System | Logs | How long logs are kept; **Activity log** (every action done in the app: commands, saving, import, download, editing by hand, history actions; click a line for details) and **Service log** (last N lines or live) tabs |
 | System | About | Version, operating system (with version and build number), **Update** (looks for a new version and installs it; opens Settings → Update if no update source is set), the release page and GitHub address, how to uninstall; in the Developer view also **Installation details** (folders and files as a tree; clicking a file name opens the file manager) |
 
@@ -502,7 +511,7 @@ How it works:
 | `kovmate setup` | Opens the app in the browser; see [The app](#ayar-uygulamasi) |
 | `kovmate history` | Profile history; see [Profile history](#gecmis) |
 | `kovmate restore <no>` | Restores a config from the history |
-| `kovmate update [--check] [-y]` | Looks for a new version and asks before installing; `--check`: only look, `-y`: don't ask. `--list`: versions in the source, `--to <version>`: installs a specific version. `--source <address or folder>` sets the source, `--mode manual\|auto` sets manual / automatic once a day; see [Updating](#guncelleme) |
+| `kovmate update [--check] [-y]` | Looks for a new version and asks before installing; `--check`: only look, `-y`: don't ask. `--list`: versions in the source, `--to <version>`: installs a specific version. `--source <address or folder>` sets the source, `--mode manual\|auto` sets manual / automatic; see [Updating](#guncelleme) |
 | `kovmate diagnose [--zip] [--md]` | Full diagnostics: version, system, config, activation, hardware, screens, service, recent log and activity log in one report, written as `logs/diagnose-<date>.txt`. `--zip`: logs folder + config in one zip (to Downloads); `--md`: the same as one Markdown file (in `logs/`, if a zip can't be sent); see [Logs folder and full diagnostics](#tani) |
 | `kovmate hardware` | Receiver, Bluetooth devices, keyboard, mouse (with role), monitors (built-in display, DDC/CI) and computer type on this computer |
 | `kovmate activate [--force]` | Checks that the config matches this computer's hardware and activates it (`--force`: even if it does not); see [New computer](#yeni-bilgisayar) |
