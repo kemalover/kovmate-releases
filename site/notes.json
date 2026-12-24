@@ -10,5 +10,9 @@
  "2.1-rc52": {
   "tr": ["Güncelleme bitince açık sayfa kendiliğinden yeni sürümle devam eder", "Koyu temada bağlantılar daha kolay okunur"],
   "en": ["After an update the open page continues in the new version by itself", "Links are easier to read in the dark theme"]
+ },
+ "2.1-rc53": {
+  "tr": ["Klavyedeki 1, 2, 3 tuşlarının adı artık “Hızlı Geçiş”", "Hakkında sayfasında sürüm sayfası ve GitHub adresi", "Ayar dosyalarını kopyalamadan önce bütün bilgisayarları rc53'e güncelleyin"],
+  "en": ["Keys 1, 2 and 3 on the keyboard are now called “Quick Switch”", "The About page shows the release page and the GitHub address", "Update every computer to rc53 before you copy settings files between them"]
  }
 }

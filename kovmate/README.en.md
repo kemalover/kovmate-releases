@@ -4,10 +4,10 @@
 
 # kovmate
 
-**Version 2.1-rc52** · Linux + Windows · No network needed · [Türkçe](README.md)
+**Version 2.1-rc53** · Linux + Windows · No network needed · [Türkçe](README.md)
 
-Moves a keyboard and mouse (compatible with Logitech MX devices: MX Keys, MX Master) between Easy-Switch channels (1–3) through the
-**USB receiver (Unifying / Bolt)** or **Bluetooth** connection (mixed works too) on each computer; optionally it switches the **monitor
+Moves a keyboard and mouse that can switch channels between channels 1–3 through the
+**USB receiver** or **Bluetooth** connection (mixed works too) on each computer; optionally it switches the **monitor
 inputs** at the same time. The computers do not need to see each other.
 
 > The program used to be called **mx-edge-switch**. Installing the new version is
@@ -16,24 +16,24 @@ inputs** at the same time. The computers do not need to see each other.
 
 | What it does | How it is triggered |
 |---|---|
-| Moves the keyboard and mouse to another computer | Screen edge / corner, hotkey, Easy-Switch keys on the keyboard |
+| Moves the keyboard and mouse to another computer | Screen edge / corner, hotkey, Quick Switch keys on the keyboard |
 | Switches the monitor inputs (DisplayPort / HDMI) | The same triggers, or a monitor-only hotkey |
 
 <a id="hizli-baslangic"></a>
 
 ## Quick start
 
-1. **Prepare:** pair the keyboard and mouse with every computer (each Easy-Switch key 1, 2, 3 is one computer; USB receiver or
+1. **Prepare:** pair the keyboard and mouse with every computer (each Quick Switch key 1, 2, 3 is one computer; USB receiver or
    Bluetooth).
 2. **Install:** get the latest version from the [download page](https://kemalover.github.io/kovmate-releases/), extract the
    zip into a folder on each computer; on Windows double-click `Install-Windows.cmd`, on Linux
    right-click `Install-Linux.sh` and choose **Run as a Program**. The installation page opens in the browser; press **Install**.
 3. **Set up:** when installation finishes the **kovmate** app opens and the setup wizard starts: this computer, the other
-   computers, monitors, how to switch (screen edge, Easy-Switch keys, mouse). Try it in the last step and press **Save**.
+   computers, monitors, how to switch (screen edge, Quick Switch keys, mouse). Try it in the last step and press **Save**.
    The same settings are later on one page under **Quick setup** in the menu.
 4. **Bring them to the other computers:** **System → Settings → Export all settings** gives one `.json` file; on the other
    computer choose it in the setup wizard with **Import my settings**.
-5. **Use it:** move the pointer to the edge you defined or press an Easy-Switch key; keyboard, mouse and monitors switch together.
+5. **Use it:** move the pointer to the edge you defined or press a Quick Switch key; keyboard, mouse and monitors switch together.
    Home shows your desk as it is now; you can also click a monitor to switch it.
 
 The sections below are for reference: detailed settings, the command line and the config file. If something goes wrong:
@@ -57,7 +57,7 @@ The sections below are for reference: detailed settings, the command line and th
 | **1. [Overview](#genel-bakis)** | [How it works](#nasil-calisir) |
 | **2. [Installation and maintenance](#kurulum)** | [Linux](#kurulum-linux) · [Windows](#kurulum-windows) · [Updating](#guncelleme) · [Uninstalling](#kaldirma) |
 | **3. [Usage](#kullanim)** | [The app (kovmate)](#ayar-uygulamasi) · [Managing the service](#servis) · [Keyboard/mouse commands](#cihaz-komutlari) · [Monitor commands](#monitor-komutlari) |
-| **4. [Configuration](#yapilandirma)** | [Config files](#config-dosyasi) · [New computer](#yeni-bilgisayar) · [Profile history](#gecmis) · [General settings](#genel-ayarlar) · [Language](#dil) · [Zones](#bolgeler) · [Hotkeys](#kisayollar) · [Easy-Switch keys](#easy-switch) · [Monitors](#monitorler) |
+| **4. [Configuration](#yapilandirma)** | [Config files](#config-dosyasi) · [New computer](#yeni-bilgisayar) · [Profile history](#gecmis) · [General settings](#genel-ayarlar) · [Language](#dil) · [Zones](#bolgeler) · [Hotkeys](#kisayollar) · [Quick Switch keys](#switch-keys) · [Monitors](#monitorler) |
 | **5. [Problems](#sorunlar)** | [Debugging](#hata-ayiklama) · [Troubleshooting](#sorun-giderme) |
 
 ---
@@ -83,15 +83,15 @@ partially) and Windows 10/11.
    **left all zones**.
 
 > **Prerequisite:** The keyboard and mouse must be paired with each computer: with its
-> receiver (Logi Options+ or Solaar) or over Bluetooth. Example arrangement, left to right:
+> USB receiver (using the maker's pairing software) or over Bluetooth. Example arrangement, left to right:
 > **Linux (channel 2) | Windows (channel 1) | Windows 2 (channel 3)**
 
 <a id="bluetooth"></a>
 
 **Bluetooth and mixed use:** When a device is connected to a computer directly over
 Bluetooth, without a receiver, the service finds it through the device's own HID++ interface
-(device number `0xFF`) and sends the same `CHANGE_HOST` command from there. Each Easy-Switch
-channel is paired separately, so mixed use works too: for example a Unifying receiver on
+(device number `0xFF`) and sends the same `CHANGE_HOST` command from there. Each
+channel is paired separately, so mixed use works too: for example a USB receiver on
 channel 1 (Windows) and Bluetooth on channel 2 (Ubuntu). The command is always sent from the
 computer the device is connected to at that moment; each computer only has to find the device
 over its own connection. A Bluetooth device disappears from a computer when it moves away and
@@ -154,7 +154,7 @@ when the installation ends.
 **In a terminal:**
 
 ```bash
-unzip ~/Downloads/kovmate-v2.1-rc52.zip -d ~/kovmate-install
+unzip ~/Downloads/kovmate-v2.1-rc53.zip -d ~/kovmate-install
 cd ~/kovmate-install/kovmate
 bash scripts/install-linux.sh --lang en          # install in the terminal
 bash scripts/install-linux.sh --lang en --web    # or install in the browser
@@ -259,14 +259,14 @@ automatically: `config.toml` → `config_<Name>.toml` (name from the computer na
 `ortak.toml` → `common_config.toml`, the old history folder → `config_backup`, this computer's config
 → `settings.json`. Stamps in old files are read too.
 
-Change the version number in the zip name (`v2.1-rc52`) to match the file you downloaded.
+Change the version number in the zip name (`v2.1-rc53`) to match the file you downloaded.
 
 #### Updating from the app and automatically
 
 **System → Settings → Update** updates kovmate without downloading and unpacking the package by hand. There are two places
 updates can come from:
 
-- **Internet (kovmate site):** already selected, no address needed. Updates come from `https://kemalover.github.io/kovmate-releases/`.
+- **Internet:** already selected, no address needed. Updates come from `https://kemalover.github.io/kovmate-releases/`.
 - **My own source:** for computers without internet access. Enter the address of your own server or of a shared folder on the
   network (see [Updating on a closed network](#closed-network) below).
 
@@ -346,7 +346,7 @@ package on the command line: `bash scripts/install-linux.sh --uninstall [--purge
 | | Linux | Windows |
 |---|---|---|
 | Service | Stopped and removed | Stopped |
-| Easy-Switch keys | Released | Released |
+| Quick Switch keys | Released | Released |
 | Program files, commands | Deleted | Deleted |
 | GNOME extension | Deleted | — |
 | udev rule | Deleted (sudo) | — |
@@ -392,14 +392,14 @@ below the menu hides it.
 | Menu | Page | What you do there |
 |---|---|---|
 | | Home | **Getting started** (in the Simple view, step by step on first use: choose this computer, detect the monitors, add the first edge, save), warnings (service not running, config error, unsaved changes), **My desk now** with **Switch now** next to it (stacked in a narrow window) (a desk drawing: each monitor in the colour of the computer it shows, with its name and channel number; click a monitor to switch it to the other computer, with three or more computers you pick the target; the keyboard and mouse show, like links, the computer they are connected to and switch together when clicked if they are on this computer; separately only in the Developer view), **Switch now** (“Everything → X”, “Monitors → this computer”, layouts, the current state marked ✓; in the Detailed view also “Keyboard and mouse → X” and the monitor to switch; mouse/keyboard only in Developer), at the bottom side by side a summary of the triggers on this computer and the service |
-| | Quick setup | The setup wizard's settings on one page: computers (add/remove), monitors (scan, add by hand, serial number), which computer is connected to which monitor input, the default monitor, how to switch (edge/corner, Easy-Switch keys, mouse follow); see [New computer](#yeni-bilgisayar) |
+| | Quick setup | The setup wizard's settings on one page: computers (add/remove), monitors (scan, add by hand, serial number), which computer is connected to which monitor input, the default monitor, how to switch (edge/corner, Quick Switch keys, mouse follow); see [New computer](#yeni-bilgisayar) |
 | Advanced › My desk | Computers and monitors, Behavior, Profile | The settings pages below |
 | Advanced › Switch triggers | Edges and corners, Keyboard and mouse | The settings pages below |
 | System | Service | Status; start, stop, restart; enable/disable autostart; log (last N lines or live) |
-| System | Diagnostics | Groups: **Report and hardware**, **Keyboard and mouse tests**, in the Developer view **Developer tools**. **Full diagnostics** (checks everything and writes the report to the logs folder) and **Download diagnostics package (zip)** / **Download as a single file (.md)** / **Copy to clipboard (.md)**, see [Logs folder and full diagnostics](#tani); this computer's hardware; Easy-Switch test and keyboard follow test (optionally the service is stopped during the test and started again). In the Developer view also: config check, list devices and monitors, switch a monitor's input, monitor diagnostics (Linux), live pointer position, release keys, **Terminal** (type kovmate commands one after another, ↑/↓ previous commands, Ctrl+C / Stop) |
+| System | Diagnostics | Groups: **Report and hardware**, **Keyboard and mouse tests**, in the Developer view **Developer tools**. **Full diagnostics** (checks everything and writes the report to the logs folder) and **Download diagnostics package (zip)** / **Download as a single file (.md)** / **Copy to clipboard (.md)**, see [Logs folder and full diagnostics](#tani); this computer's hardware; Quick Switch test and keyboard follow test (optionally the service is stopped during the test and started again). In the Developer view also: config check, list devices and monitors, switch a monitor's input, monitor diagnostics (Linux), live pointer position, release keys, **Terminal** (type kovmate commands one after another, ↑/↓ previous commands, Ctrl+C / Stop) |
 | System | Settings | **Appearance and language** (language, light/dark/system theme, Simple/Detailed/Developer view), **Colour theme**, **Update** (source, manual / automatic once a day; see [Updating](#guncelleme)), **Export all settings**, **Window and panel sizes** (widths and heights changed by dragging are kept for the next start; “Reset to default sizes”) |
 | System | Logs | How long logs are kept; **Activity log** (every action done in the app: commands, saving, import, download, editing by hand, history actions; click a line for details) and **Service log** (last N lines or live) tabs |
-| System | About | Version, operating system (with version and build number), **Update** (looks for a new version and installs it; opens Settings → Update if no update source is set), how to uninstall; in the Developer view also developer details and **Installation details** (folders and files as a tree; clicking a file name opens the file manager) |
+| System | About | Version, operating system (with version and build number), **Update** (looks for a new version and installs it; opens Settings → Update if no update source is set), the release page and GitHub address, how to uninstall; in the Developer view also **Installation details** (folders and files as a tree; clicking a file name opens the file manager) |
 
 **View** (System → Settings): **Simple / Detailed / Developer**. It only changes how much is
 shown; the settings and files are the same. In the Simple view the descriptions are behind the ⓘ mark
@@ -431,9 +431,9 @@ Settings pages:
 
 | Page | What you do there |
 |---|---|
-| Computers and monitors | The desk setup: monitors (placed by dragging), which monitor is connected to which computer with which input (DisplayPort, HDMI...), which computer the 1/2/3 keys on the keyboard select. Connections can also be made by **drawing a line**: drag from the round handle of a monitor or a computer to the other and you are asked which input the cable is plugged into; drag from the 1/2/3 key on the keyboard or mouse to a computer and that key selects it (it swaps with the computer on that channel; inputs, triggers and layouts go with the computer; Ctrl+Z undoes). In the Detailed view, a collapsed **Monitor presets** section at the bottom of the page: named presets such as “left Ubuntu, right Windows”; click a monitor to choose a computer; bound to a hotkey, an edge/corner or an Easy-Switch key, a preset spreads the monitors across computers in one move. If a preset switches all monitors to one computer, the keyboard and mouse move there too (can be turned off with the box on the card). “Detect” finds the monitors connected to this computer with their serial numbers. Click a computer to open its panel and **import** its `config_<Name>.toml`; you can also **drag and drop** the file onto the computer in the drawing. If the file belongs to another channel, you are asked. In the computer panel, **Type**: Desktop or Laptop (see [Laptop](#dizustu)). |
+| Computers and monitors | The desk setup: monitors (placed by dragging), which monitor is connected to which computer with which input (DisplayPort, HDMI...), which computer the 1/2/3 keys on the keyboard select. Connections can also be made by **drawing a line**: drag from the round handle of a monitor or a computer to the other and you are asked which input the cable is plugged into; drag from the 1/2/3 key on the keyboard or mouse to a computer and that key selects it (it swaps with the computer on that channel; inputs, triggers and layouts go with the computer; Ctrl+Z undoes). In the Detailed view, a collapsed **Monitor presets** section at the bottom of the page: named presets such as “left Ubuntu, right Windows”; click a monitor to choose a computer; bound to a hotkey, an edge/corner or a Quick Switch key, a preset spreads the monitors across computers in one move. If a preset switches all monitors to one computer, the keyboard and mouse move there too (can be turned off with the box on the card). “Detect” finds the monitors connected to this computer with their serial numbers. Click a computer to open its panel and **import** its `config_<Name>.toml`; you can also **drag and drop** the file onto the computer in the drawing. If the file belongs to another channel, you are asked. In the computer panel, **Type**: Desktop or Laptop (see [Laptop](#dizustu)). |
 | Edges and corners | Each computer's screen layout and zones. Click the + mark at a corner, edge or the center of a screen to add a zone; for each zone choose the target computer, the devices to switch, the monitors and the dwell time. Zones where two monitors meet are flagged with a warning. |
-| Keyboard and mouse | Three sections: **Easy-Switch keys** (first, in one frame, who manages the keys and keyboard follow; below, the 1/2/3 keys side by side in one frame: the monitors to switch when pressed on another computer / pressed again on that computer), **Hotkeys** (tips right below the description; a key combination is recorded by pressing it; choose a target computer or a monitor preset) and **Mouse** (monitor and keyboard follow when the mouse switches with its channel button `follow_mouse`, switching with the thumb button `mouse_switch_button`; see [Switching with the mouse](#fare-gecis)). |
+| Keyboard and mouse | Three sections: **Quick Switch keys** (first, in one frame, who manages the keys and keyboard follow; below, the 1/2/3 keys side by side in one frame: the monitors to switch when pressed on another computer / pressed again on that computer), **Hotkeys** (tips right below the description; a key combination is recorded by pressing it; choose a target computer or a monitor preset) and **Mouse** (monitor and keyboard follow when the mouse switches with its channel button `follow_mouse`, switching with the thumb button `mouse_switch_button`; see [Switching with the mouse](#fare-gecis)). |
 | Behavior | Three groups: **Switching behavior** (whether the keyboard/mouse follow the monitors, the monitor to switch on a manual switch, automatic switches only to computers where kovmate was seen), **Timing** (Detailed: dwell and cooldown times, lock screen, default devices in zones), **Hardware** (Developer: read the monitor input first, pointer polling interval and source, receiver/keyboard/mouse selection). A ● appears next to a value that differs from the default; clicking it resets it. |
 | Profile | In the Simple view saving and import/export; clicking one of the files to be written opens its content right below it, clicking again or ✕ closes it. In the Detailed view, on the left, file tabs: `common_config.toml` and each computer's `config_<Name>.toml`; preview, revision, check and **✎ Edit by hand** (the file is written as is, with its comments; it is checked first). Status marks: green ✓ same as saved, yellow ● changed, gray ? unknown (that computer's config has not been read yet; its file is not written), red ✗ error, – not used. At the top right, in its own section, **Import/export** (import files, export the layout, **Download all config files (zip)**: `common_config.toml` and all `config_<Name>.toml` in one zip; on the other computer choose the zip with Import and all configs in it are imported together, then Save); below it, tabs: **This computer** (files to be written and Save), **Other computers** (distributing, downloading one by one). |
 
@@ -490,9 +490,9 @@ How it works:
 |---|---|
 | `kovmate status` | Is the service running, does it start at login, version, last log lines |
 | `kovmate restart` | Checks the config, restarts the service, shows the new log lines |
-| `kovmate stop` | Stops the service (the Easy-Switch keys are released) |
+| `kovmate stop` | Stops the service (the Quick Switch keys are released) |
 | `kovmate start` | Starts the service (checks the config first) |
-| `kovmate pause [minutes]` | Pauses the service: it keeps running but makes no switches; the Easy-Switch keys are left to the keyboard. Without minutes, until “Resume”. See [Safety and pausing](#guvenlik) |
+| `kovmate pause [minutes]` | Pauses the service: it keeps running but makes no switches; the Quick Switch keys are left to the keyboard. Without minutes, until “Resume”. See [Safety and pausing](#guvenlik) |
 | `kovmate resume` | Removes the pause |
 | `kovmate cookies` | Only reads the keyboard and mouse channel marks (CHANGE_HOST cookies) and this computer's record |
 | `kovmate disable` | Stops the service and disables autostart; the program stays installed |
@@ -530,12 +530,12 @@ Only one service can run at a time. A second copy exits saying "the service is a
 | `kovmate list` | Receiver, paired devices and this computer's channel |
 | `kovmate where` | Monitors, zones, hotkeys and the live pointer position |
 | `kovmate switch 1` | Manual switch (`--only mouse` / `--only keyboard`; if that computer has no monitor the default monitor moves too, `--display NAME\|none`) |
-| `kovmate check-easyswitch` | Can the keyboard's Easy-Switch keys be captured? (live test) |
+| `kovmate check-switch-keys` | Can the keyboard's Quick Switch keys be captured? (live test) |
 | `kovmate check-follow` | Does the mouse support the redirect used by keyboard follow? |
-| `kovmate release-keys` | Releases Easy-Switch keys that stayed captured |
+| `kovmate release-keys` | Releases Quick Switch keys that stayed captured |
 | `kovmate -v run` | Runs the service in the foreground with a verbose log (`stop` first) |
 
-Before the `check-*` tests stop the service (`kovmate stop`) or set `easy_switch_mode`
+Before the `check-*` tests stop the service (`kovmate stop`) or set `switch_key_mode`
 to `"native"`; otherwise the service and the test react at the same time.
 
 <a id="monitor-komutlari"></a>
@@ -595,7 +595,7 @@ start; if a file with the same name exists in both places, the one at the top go
 
 | File | Content | Between computers |
 |---|---|---|
-| `common_config.toml` | Computers and their channels, channels in use, monitors (serial number, port → computer), monitor placements, Easy-Switch keys and mode, keyboard follow (on/off), hotkeys, language | Must be **the same everywhere** |
+| `common_config.toml` | Computers and their channels, channels in use, monitors (serial number, port → computer), monitor placements, Quick Switch keys and mode, keyboard follow (on/off), hotkeys, language | Must be **the same everywhere** |
 | `config_<Name>.toml` | A computer's channel, zones, screen layout, dwell times, lock screen, pointer source, receiver/device selection, keyboard follow target, hotkeys valid only on that computer. One file per computer (e.g. `config_Ubuntu.toml`, `config_Windows.toml`); **all of them can live in every folder** | Computer-specific |
 | `settings/settings.json` | Which `config_<Name>.toml` this computer uses, and app preferences (theme). Kept per computer name (hostname); even if the folder is copied to another computer, each computer finds its own entry | Local |
 | `config_backup/` | Profile history; see [Profile history](#gecmis) | Local |
@@ -634,7 +634,7 @@ skipped with a warning in the log. For a laptop these also give warnings (app pr
 - A fixed-coordinate zone that is off screen when only the laptop's own screen is left.
 
 The built-in screen has no DDC/CI input switching; while the external monitor is unplugged, triggers
-with monitors log "not found" and the keyboard and mouse still switch. Each Easy-Switch channel
+with monitors log "not found" and the keyboard and mouse still switch. Each channel
 holds one pairing, so pairing the laptop's channel over Bluetooth keeps it working when you forget the
 receiver.
 - On the command line `--config` can be a folder, a `config_<Name>.toml` or (v1.x) a `config.toml`
@@ -646,9 +646,9 @@ receiver.
 contained a config with the author's own monitors and computer names; installed on another computer,
 the app behaved as if that setup existed). Without a config the app opens with the **setup wizard**:
 
-- **Create new settings:** the wizard scans this computer (operating system, Logitech receiver or
+- **Create new settings:** the wizard scans this computer (operating system, USB receiver or
   Bluetooth device, monitor serial numbers and current inputs, screen layout). You pick the
-  Easy-Switch key of this computer, the keys of the other computers (one or several) and
+  Quick Switch key of this computer, the keys of the other computers (one or several) and
   this computer's name; the monitors (their current input as this computer's input) and the screen
   layout are prepared. Pick the other computers' inputs and save.
 - **Import my settings:** on the other computer **Profile → Export all settings** (or the
@@ -659,7 +659,7 @@ the app behaved as if that setup existed). Without a config the app opens with t
 **Wizard steps and Quick setup:** after creating new settings the wizard continues in five
 steps: 1. This computer, 2. Other computers (add / delete, at most 3), 3. Monitors (rescan, add a
 monitor by hand, each computer's input, default monitor), 4. How to switch? (screen edge, what the
-Easy-Switch keys move, mouse following), 5. Try and save. After an import it goes straight to step 5.
+Quick Switch keys move, mouse following), 5. Try and save. After an import it goes straight to step 5.
 The same settings can later be edited on one page on the **Quick setup** page (right below Home in the menu). Menu: Home · Quick setup ·
 Advanced (My desk, Switch triggers) · System; Advanced starts collapsed in the Simple view.
 
@@ -669,8 +669,8 @@ this computer's entry (`activation`). Only a definite mismatch blocks:
 
 - the config is for a computer with another operating system;
 - the monitors can be read but none of the monitors (serial numbers) in the config is there;
-- there is neither a Logitech receiver nor a Logitech device connected over Bluetooth;
-- the config asks for a specific receiver type (`receiver = "bolt"`) and this computer has another.
+- there is neither a USB receiver nor a compatible keyboard or mouse connected over Bluetooth;
+- the config asks for a specific receiver type (`receiver = "c548"`, the receiver's USB ID) and this computer has another.
 
 If the monitors cannot be read (e.g. they show the other computer at that moment) or some are
 missing, there is only a warning. With a blocked config the service does not switch (`kovmate start`
@@ -684,11 +684,11 @@ Sections:
 
 | Section | File | Purpose | Details |
 |---|---|---|---|
-| `[general]` | both | Channel, timing (local); channels, Easy-Switch mode, `display_force`, language (shared) | [General settings](#genel-ayarlar) |
+| `[general]` | both | Channel, timing (local); channels, Quick Switch mode, `display_force`, language (shared) | [General settings](#genel-ayarlar) |
 | `[devices]` | config | Selection by name if several keyboards/mice are paired | [Troubleshooting](#sorun-giderme) |
 | `[[zone]]` | config | Switching with a screen edge / corner / area | [Zones](#bolgeler) |
 | `[[hotkey]]` | shared (local additions) | Switching with a hotkey | [Hotkeys](#kisayollar) |
-| `[easy_switch.N]` | shared | Monitors to switch on Easy-Switch key N | [Easy-Switch keys](#easy-switch), [Monitors](#monitorler) |
+| `[switch_key.N]` | shared | Monitors to switch on Quick Switch key N | [Quick Switch keys](#switch-keys), [Monitors](#monitorler) |
 | `[[display]]` | shared | Monitor definition: serial number, channel → input, `force` | [Monitors](#monitorler) |
 | `[[layout]]` | shared | Named monitor placement | [Monitors](#monitorler) |
 
@@ -727,21 +727,21 @@ kovmate restore 12           # restore (the current version is added to the hist
 
 ### General settings (`[general]`)
 
-`channels`, `display_force`, `easy_switch_mode`, `easy_switch_devices`, `easy_switch_cids`,
+`channels`, `display_force`, `switch_key_mode`, `switch_key_devices`, `switch_key_cids`,
 `follow_keyboard` and `language` are in **`common_config.toml`** (the same on all computers); the others
 are in `config_<Name>.toml`. In the single-file layout they are all in `config_<Name>.toml`.
 
 | Setting | Default | Description |
 |---|---|---|
 | `this_channel` | — | This computer's channel. If it does not match what the devices report, a warning appears in the log. |
-| `channels` | `[1, 2, 3]` | Channels in use. Zones, hotkeys, Easy-Switch keys and keyboard follow going to a disabled channel are disabled. |
+| `channels` | `[1, 2, 3]` | Channels in use. Zones, hotkeys, Quick Switch keys and keyboard follow going to a disabled channel are disabled. |
 | `dwell_ms` | 250 | Switching happens when the pointer stays in a zone this long. |
 | `cooldown_ms` | 1500 | Minimum time between two switches. |
 | `switch_when_locked` | `true` | Linux: edge and hotkey switching on the lock screen. `false` = off. |
 | `backend` | `auto` | Pointer source: `gnome`, `x11`, `hyprland`, `windows`. |
 | `display_force` | `false` | Monitor input: `false` = read first, no command if already right; `true` = always sent. See [Monitors](#monitorler). |
-| `easy_switch_mode` | `control` | See [Easy-Switch keys](#easy-switch). |
-| `follow_keyboard` | `false` | See [Easy-Switch keys](#easy-switch). |
+| `switch_key_mode` | `control` | See [Quick Switch keys](#switch-keys). |
+| `follow_keyboard` | `false` | See [Quick Switch keys](#switch-keys). |
 | `follow_mouse` | `true` | When the mouse switches with its own channel button, the monitor and keyboard follow. See [Switching with the mouse](#fare-gecis). |
 | `mouse_switch_button` | `"none"` | `"gesture"` = the mouse's thumb (gesture) button switches to the next computer; a control code also works (e.g. `"0x00C3"`). See [Switching with the mouse](#fare-gecis). |
 | `safe_targets` | `true` | Automatic switches (edges and corners, “no monitor left”, mouse follow) never take the keyboard and mouse to a computer where kovmate was never seen. See [Safety and pausing](#guvenlik). |
@@ -769,7 +769,7 @@ translated.
 
 - **Linux:** Follows the setting.
 - **Windows:** On the lock screen the pointer position and hotkeys are hidden from applications,
-  so edge and hotkey switching do not work. The Easy-Switch key on the keyboard works.
+  so edge and hotkey switching do not work. The Quick Switch key on the keyboard works.
 - **UAC prompts:** Zones are paused while one is open.
 
 <a id="bolgeler"></a>
@@ -853,11 +853,11 @@ target_channel = 1
   `/usr/bin/python3 /home/USER/.local/share/kovmate/scripts/kovmate.py switch 1`.
   `~` does not work in shortcut commands.
 
-<a id="easy-switch"></a>
+<a id="switch-keys"></a>
 
-### Easy-Switch keys
+### Quick Switch keys
 
-#### `easy_switch_mode = "control"`
+#### `switch_key_mode = "control"`
 
 When the 1/2/3 keys on the keyboard are pressed, the keyboard does not switch by itself. The key
 is diverted to the service with HID++ `REPROG_CONTROLS_V4` (`0x1B04`); the service moves
@@ -865,7 +865,7 @@ is diverted to the service with HID++ `REPROG_CONTROLS_V4` (`0x1B04`); the servi
 the switch is instant, and the keyboard going to sleep does not move the mouse. Keys, edges and
 hotkeys follow the same rule:
 
-- If the trigger names monitors (`[easy_switch.N]`, or the zone's or hotkey's `displays` /
+- If the trigger names monitors (`[switch_key.N]`, or the zone's or hotkey's `displays` /
   `layout`), those monitors switch.
 - If it names none and the target computer has no screen at that moment, the default monitor
   switches too (`manual_switch_display`; if empty, the first monitor with an input for N). If the
@@ -881,17 +881,17 @@ hotkeys follow the same rule:
 
 ```toml
 [general]
-easy_switch_mode = "control"                  # "control" (default) | "native"
-easy_switch_devices = ["keyboard", "mouse"]   # devices that switch on a key press
-# easy_switch_cids = [0x00D1, 0x00D2, 0x00D3] # if the key codes differ
+switch_key_mode = "control"                  # "control" (default) | "native"
+switch_key_devices = ["keyboard", "mouse"]   # devices that switch on a key press
+# switch_key_cids = [0x00D1, 0x00D2, 0x00D3] # if the key codes differ
 ```
 
 To check it:
 
-1. While the keyboard is on a computer, run `check-easyswitch` there. The command says whether
+1. While the keyboard is on a computer, run `check-switch-keys` there. The command says whether
    the keys can be captured and runs a 20-second live test. First press that computer's own
    channel key; the keyboard must not switch during the test.
-2. If the test fails (the keyboard does not support it), you can set `easy_switch_mode = "native"`
+2. If the test fails (the keyboard does not support it), you can set `switch_key_mode = "native"`
    on **all computers** and restart the services.
 
 Things to know:
@@ -907,7 +907,7 @@ Things to know:
 
 #### `follow_keyboard = true` (keyboard follow)
 
-The Easy-Switch keys work normally; when the keyboard leaves, the mouse follows it. The receiver
+The Quick Switch keys work normally; when the keyboard leaves, the mouse follows it. The receiver
 sees that the keyboard left but cannot see **where** it went. Without a network this is solved
 like this:
 
@@ -935,8 +935,8 @@ go to a channel you can't bring them back from. Three safeguards prevent this:
    service leaves a “kovmate runs on this channel” mark on each device (CHANGE_HOST cookie). Edges and
    corners, the “no monitor left” rule and mouse follow do not take the keyboard and mouse to a
    channel without that mark; the zone's monitors don't switch either, and a warning is logged. The
-   Easy-Switch key, hotkeys and “Switch now” still switch (a key pressed on purpose). A new computer
-   is recognized once the devices go there (e.g. with the Easy-Switch key) while kovmate runs on it.
+   Quick Switch key, hotkeys and “Switch now” still switch (a key pressed on purpose). A new computer
+   is recognized once the devices go there (e.g. with the Quick Switch key) while kovmate runs on it.
    Older devices without cookies are not checked. Each computer also records the marks it saw on the
    device (`settings/seen_channels.json`): if the cookies are wiped when the device is
    turned off and on, switching to a channel seen before is not blocked. A mark is written once per
@@ -954,9 +954,9 @@ go to a channel you can't bring them back from. Three safeguards prevent this:
 
 #### Switching with the mouse
 
-**The channel button under the mouse** switches the mouse by itself; the service cannot capture it
-(on MX Master mice the button is not in the list of divertable controls). A monitor chain is used
-instead (`follow_mouse = true`, the default; in the app: Switch triggers › Keyboard and mouse):
+**The channel button under the mouse** switches the mouse by itself. On some models the service captures it
+and moves keyboard, mouse and monitor together to the next computer, like a Quick Switch key. On
+models where it cannot be captured, a monitor chain is used (`follow_mouse = true`, the default; in the app: Switch triggers › Keyboard and mouse):
 
 1. The mouse moves to B with its channel button. B's service sees the mouse and, if the keyboard did
    not come, pulls the default monitor (or the first monitor with an input for B that shows another
@@ -969,10 +969,10 @@ It also works with three computers and two monitors: A looks at any monitor chan
 monitors that showed A. The service must be running on both computers.
 
 **Thumb (gesture) button** (`mouse_switch_button = "gesture"`, off by default): pressing it moves the
-keyboard, mouse and monitor to the next computer, like an Easy-Switch key. While on, the button's own
-function (Logi Options gestures) does not work. Another button can be given by its control code; the
+keyboard, mouse and monitor to the next computer, like a Quick Switch key. While on, the button's own
+function (assignments made in the mouse's own software) does not work. Another button can be given by its control code; the
 mouse's divertable controls are marked with `*` in the full diagnostics and in
-`kovmate check-easyswitch`. If newer models list the channel button as divertable, it can be used
+`kovmate check-switch-keys`. If newer models list the channel button as divertable, it can be used
 the same way.
 
 <a id="monitorler"></a>
@@ -1027,23 +1027,23 @@ each monitor is connected to.
 | `[[hotkey]]`, `[[zone]]` | `displays = ["right"]` | These monitors switch to the target channel along with the keyboard/mouse |
 | `[[hotkey]]`, `[[zone]]` | `layout = "mixed"` | The layout is applied |
 | `[[hotkey]]`, `[[zone]]` | only `layout` (no `target_channel`) | Monitors only; keyboard/mouse stay. If the layout switches **all monitors to one computer**, the keyboard and mouse move there too (turn off with `move_devices = false`). “Apply a monitor placement” in the app and the `display layout` command behave the same way. |
-| General rule | — | If a trigger (hotkey, zone, Easy-Switch, app button, `display switch N`) switches **all defined monitors to a single other computer**, the keyboard and mouse move there too; otherwise the only way back would be the Easy-Switch key on the keyboard. In addition, after every monitor switch (manual input changes included) **the inputs of the monitors connected to this computer are read**; if they all show the same other computer, the keyboard and mouse move there too (not if a monitor's input can't be read). Turn this off with `devices_follow_displays = false` (`common_config.toml`; in the app: Behavior). `move_devices = false` in a layout turns both off for that layout. |
+| General rule | — | If a trigger (hotkey, zone, Quick Switch, app button, `display switch N`) switches **all defined monitors to a single other computer**, the keyboard and mouse move there too; otherwise the only way back would be the Quick Switch key on the keyboard. In addition, after every monitor switch (manual input changes included) **the inputs of the monitors connected to this computer are read**; if they all show the same other computer, the keyboard and mouse move there too (not if a monitor's input can't be read). Turn this off with `devices_follow_displays = false` (`common_config.toml`; in the app: Behavior). `move_devices = false` in a layout turns both off for that layout. |
 | Duplicate mode | — (detected automatically) | If a computer's monitors are in **duplicate** mode (Windows: "Duplicate these displays"; Linux: same image in GNOME/X11), that computer counts them as one screen. Switches still move only the monitors named in the trigger; the other one keeps showing this computer. Zones defined at another screen position never trigger in duplicate mode; the service log and the app (Edges and corners, Detect) warn about them. |
 | Manual switch | `manual_switch_display = "sag"` (`common_config.toml` `[general]`) | On a manual switch (the “Keyboard and mouse →” button on the Home page or `switch N`), if no defined monitor is on the target computer this monitor moves there too (so the keyboard and mouse don't end up on a computer with no screen). Empty = the first monitor with an input for the target channel, `"none"` = none. In the app: Behavior. |
 | `[[hotkey]]`, `[[zone]]` | `target_channel` = this computer + `displays` | Pulls the monitors to this computer; keyboard/mouse stay |
-| `[easy_switch.N]` | `displays`, `layout` | When Easy-Switch N is pressed |
-| `[easy_switch.N]` | `repeat_displays`, `repeat_layout` | When N is pressed again while already on channel N |
+| `[switch_key.N]` | `displays`, `layout` | When Quick Switch N is pressed |
+| `[switch_key.N]` | `repeat_displays`, `repeat_layout` | When N is pressed again while already on channel N |
 
-The `[easy_switch.N]` settings work when `easy_switch_mode = "control"` (only then do we know
+The `[switch_key.N]` settings work when `switch_key_mode = "control"` (only then do we know
 which channel's key was pressed).
 
 Example: Ubuntu on both monitors, Windows only on the right one.
 
 ```toml
-[easy_switch.1]              # 1: keyboard/mouse and the right monitor to Windows; left stays on Ubuntu
+[switch_key.1]              # 1: keyboard/mouse and the right monitor to Windows; left stays on Ubuntu
 displays = ["right"]
 
-[easy_switch.2]              # 2: keyboard/mouse to Ubuntu; the right monitor stays on Windows
+[switch_key.2]              # 2: keyboard/mouse to Ubuntu; the right monitor stays on Windows
 displays = []
 repeat_displays = ["right"]  # pressing 2 again while on Ubuntu brings the right monitor to Ubuntu too
 ```
@@ -1071,7 +1071,7 @@ The `kovmate check` output shows `+ displays right -> channel 1` next to the zon
 
 Example: on Ubuntu (channel 2), when the mouse reaches the right edge of the left monitor, the
 right monitor should switch to Ubuntu as well; the keyboard/mouse stay. It is the mouse version
-of pressing Easy-Switch 2 twice. The target channel is this computer's own channel:
+of pressing Quick Switch 2 twice. The target channel is this computer's own channel:
 
 ```toml
 [[zone]]
@@ -1154,7 +1154,7 @@ Windows. While the right monitor is on Windows, run `kovmate where` on Ubuntu:
 ### Debugging
 
 When a switch does not behave as expected, look at the log first. The service writes every event
-(zone, hotkey, Easy-Switch, monitor, error) to the log with its time.
+(zone, hotkey, Quick Switch, monitor, error) to the log with its time.
 
 #### 1. Quick look (same on Linux and Windows)
 
@@ -1163,7 +1163,7 @@ When a switch does not behave as expected, look at the log first. The service wr
 | `kovmate status` | Is the service running, does it start at login, version, last 10 log lines |
 | `kovmate log -n 100` | The last 100 lines of the log |
 | `kovmate log -f` | Follows the log live (quit with Ctrl+C) |
-| `kovmate check` | Config errors; which zone, hotkey, display and Easy-Switch settings will be used |
+| `kovmate check` | Config errors; which zone, hotkey, display and Quick Switch settings will be used |
 
 The most useful method: open `kovmate log -f` in a window, repeat the problematic switch
 and look at the lines that appear at that moment.
@@ -1237,7 +1237,7 @@ kovmate -v run
 
 The log streams to the screen. Reproduce the problem, then stop with Ctrl+C and start the
 service again: `kovmate start`. If you close the window instead of pressing Ctrl+C, the
-Easy-Switch keys may stay captured; in that case run `kovmate release-keys`.
+Quick Switch keys may stay captured; in that case run `kovmate release-keys`.
 
 On Linux, to also write the screen output to a file: `kovmate -v run 2>&1 | tee kovmate-debug.txt`.
 
@@ -1250,7 +1250,7 @@ Stop the service (`kovmate stop`) and test the parts separately with these comma
 | `kovmate list` | Is the receiver found, are the keyboard/mouse visible, this computer's channel |
 | `kovmate where` | Monitor coordinates, zones and the live pointer position |
 | `kovmate switch 1` | Keyboard/mouse channel change (independent of the service) |
-| `kovmate check-easyswitch` | Can the Easy-Switch keys be captured |
+| `kovmate check-switch-keys` | Can the Quick Switch keys be captured |
 | `kovmate check-follow` | Does the mouse support the redirect used by keyboard follow |
 | `kovmate display list` | Are the monitors visible over DDC/CI, their current inputs |
 | `kovmate display set SERIAL-RIGHT hdmi1` | Does a single monitor's input change |
@@ -1263,13 +1263,13 @@ When starting, the service writes lines like these; a missing line shows where t
 ```
 kovmate v2.1
 Configuration: /home/user/.config/kovmate/config/config_<Name>.toml
-Receiver: /dev/hidraw3 (Bolt, 046D:C548)
+Receiver: /dev/hidraw3 (…)
 Pointer backend: gnome
-Easy-Switch mode: control (keys are captured, keyboard + mouse switch together)
+Quick Switch mode: control (keys are captured, keyboard + mouse switch together)
 Active channels: 1, 2, 3
 Hotkey: ctrl+alt+shift+1 -> channel 1
 Hotkey: ctrl+alt+shift+u -> layout 'ikisi-ubuntu'
-Easy-Switch keys captured (MX Keys S): channel 1, 2, 3
+Quick Switch keys captured (<keyboard>): channel 1, 2, 3
 Monitors: ...  (primary: 0)
 ```
 
@@ -1277,9 +1277,9 @@ Expected lines for each event:
 
 | Event | Expected lines |
 |---|---|
-| The mouse entered a zone | `Zone 'Top right corner' (1919,2) triggered` → `-> channel 1: MX Keys S, MX Master 3S` |
+| The mouse entered a zone | `Zone 'Top right corner' (1919,2) triggered` → `-> channel 1: <keyboard>, <mouse>` |
 | Hotkey | `Hotkey ctrl+alt+shift+1 -> channel 1` → `-> channel 1: ...` |
-| Easy-Switch key | `Easy-Switch 1 pressed -> channel 1` → `-> channel 1: ...` |
+| Quick Switch key | `Quick Switch 1 pressed -> channel 1` → `-> channel 1: ...` |
 | Monitor switch | `Displays: right -> HDMI-1 (channel 1)` or, if the monitor is already there, `Displays already on the right input, no command sent: right (HDMI-1)` |
 | Screen lock | `locked: zones and hotkeys paused` |
 
@@ -1287,7 +1287,7 @@ Common warnings and what they mean:
 
 | Line | Meaning |
 |---|---|
-| `No Logitech Unifying/Bolt receiver found` / `permission denied` | The receiver is not plugged in or there is no udev permission (on Linux unplug and replug the receiver) |
+| `No USB receiver found` / `permission denied` | The receiver is not plugged in or there is no udev permission (on Linux unplug and replug the receiver) |
 | `Could not register hotkey ...` | The hotkey is used by another application or by GNOME |
 | `Could not reach the GNOME extension` | No logout/login after installation |
 | `... not found on this computer, skipped (slot N: offline ...)` | The device is on another computer or off at that moment; the switch command could not be sent to it. The reason is in parentheses: `offline` (on another computer/off), `response timed out` (connected but busy; the service retries by itself) |
@@ -1322,18 +1322,18 @@ Send these together:
   and replug the receiver. Check access with `ls -l /dev/hidraw*` and `getfacl /dev/hidrawN`.
 - **`list` shows no devices:** A device only responds while it is connected to this computer.
   If several keyboards or mice are paired, select them by name in the `[devices]` section with
-  `keyboard = "MX Keys"` / `mouse = "MX Master"`.
+  `keyboard = "<name>"` / `mouse = "<name>"`.
 - **Command not found on Windows:** After installation open a **new** PowerShell / command
   prompt window; the PATH change does not reach windows that are already open.
 - **The command gives old errors such as "invalid literal":** The installed file is old. As in
   [Updating](#guncelleme), extract the zip into an empty folder and run the installer again.
-- **Solaar / Logi Options+:**
+- **The keyboard and mouse maker's own software:**
   - They can run at the same time as zone and hotkey switching; this tool uses a different HID++
     software ID (`0x0D`).
   - In `control` mode, if these programs also change the keyboard's key settings, they may
     interfere with each other. If there is a problem, close them first and try again.
-- **Ubuntu 20.04 and the Bolt receiver:** The standard 20.04 kernel (5.4) may not include the
-  Logitech driver that recognizes the Bolt receiver. The keyboard/mouse still work and this tool
+- **Ubuntu 20.04 and newer USB receivers:** The standard 20.04 kernel (5.4) may not include the
+  driver that recognizes newer receivers. The keyboard/mouse still work and this tool
   is not affected because it talks to the receiver directly; if you have problems, install the
   HWE kernel (`sudo apt install linux-generic-hwe-20.04`).
 - **Monitor not found / input does not change:**
@@ -1344,7 +1344,7 @@ Send these together:
     `options nvidia NVreg_RegistryDwords=RMUseSwI2c=0x01;RMI2cSpeed=100` into
     `/etc/modprobe.d/nvidia-i2c.conf` and reboot.
 - **More than one receiver:** The service uses the first receiver it finds on each computer. If
-  the keyboard and mouse are on different receivers (Unifying + Bolt), it manages only one of them.
+  the keyboard and mouse are on different receivers, it manages only one of them.
 
 [↑ Contents](#icindekiler)
 
@@ -1352,4 +1352,4 @@ Send these together:
 
 <sub>kovmate · [Back to top](#top)</sub>
 
-<sub>Not an official Logitech product; Logitech, MX, MX Keys and MX Master are trademarks of Logitech; it sends HID++ and DDC/CI commands, use at your own risk.</sub>
+<sub>Sends commands to the keyboard, mouse and monitors; use at your own risk.</sub>

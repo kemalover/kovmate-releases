@@ -6,13 +6,13 @@
 [general]
 channels = [1, 2]                         # channels in use; no switching to a disabled channel
 display_force = false                     # true: send the command even if the monitor is already on that input
-easy_switch_mode = "control"              # "native": the keys switch the keyboard themselves; "control": the service captures them, keyboard + mouse switch together
-easy_switch_devices = ["keyboard", "mouse"]  # devices that switch together in control mode
-follow_keyboard = true                    # when the keyboard switches with an Easy-Switch key, the mouse follows
+switch_key_mode = "control"               # "native": the keys switch the keyboard themselves; "control": the service captures them, keyboard + mouse switch together
+switch_key_devices = ["keyboard", "mouse"]  # devices that switch together in control mode
+follow_keyboard = true                    # when the keyboard switches with a Quick Switch key, the mouse follows
 language = "en"                           # language of the interface, log and config comments: tr | en
 
 # ---------------------------------------------------------------------------
-# COMPUTERS: channel = Easy-Switch key on the keyboard.
+# COMPUTERS: channel = Quick Switch key on the keyboard.
 # ---------------------------------------------------------------------------
 
 [[computer]]
@@ -51,17 +51,17 @@ name = "both-windows"
 displays = { left = 1, right = 1 }
 
 # ---------------------------------------------------------------------------
-# EASY-SWITCH KEYS (when easy_switch_mode = "control"):
+# QUICK SWITCH KEYS (when switch_key_mode = "control"):
 #   displays / layout               : pressing N while on another computer
 #   repeat_displays / repeat_layout : pressing N again while on computer N
 #   devices = [] : monitors only; repeat_skip = true : do nothing when pressed again
 # ---------------------------------------------------------------------------
 
-[easy_switch.1]                           # key 1 -> Windows
+[switch_key.1]                            # key 1 -> Windows
 displays = ["right"]
 repeat_displays = ["left"]
 
-[easy_switch.2]                           # key 2 -> Ubuntu
+[switch_key.2]                            # key 2 -> Ubuntu
 displays = ["left"]
 repeat_displays = ["right"]
 

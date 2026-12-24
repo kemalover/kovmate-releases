@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="kovmate-version" content="2.1-rc52">
+<meta name="kovmate-version" content="2.1-rc53">
 <title>kovmate — Kurulum</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%22-5 -20 210 210%22%3E%3Cdefs%3E%3Cmask id=%22kml%22%3E%3Crect x=%220%22 y=%220%22 width=%22200%22 height=%22144%22 fill=%22%23fff%22/%3E%3Cg fill=%22none%22 stroke=%22%23000%22 stroke-width=%2218%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M58 28V116%22/%3E%3Cpath d=%22M146 28L92 72L146 116%22/%3E%3C/g%3E%3C/mask%3E%3CclipPath id=%22kcl%22%3E%3Crect x=%225%22 y=%225%22 width=%22190%22 height=%22134%22 rx=%2218%22/%3E%3C/clipPath%3E%3C/defs%3E%3Cg mask=%22url%28%23kml%29%22%3E%3Crect x=%225%22 y=%225%22 width=%22190%22 height=%22134%22 rx=%2218%22 fill=%22%230b3d91%22/%3E%3Cpath clip-path=%22url%28%23kcl%29%22 d=%22M92 72L216 -28V172Z%22 fill=%22%232a7fff%22/%3E%3C/g%3E%3Cpath d=%22M100 144V152M70 160H130%22 fill=%22none%22 stroke=%22%23121826%22 stroke-width=%2210%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
 <style>
@@ -114,7 +114,7 @@ const VERSION = document.querySelector('meta[name="kovmate-version"]').content;
 const TX = {
   tr: {
     title: "kovmate kurulumu",
-    lead: "Logitech MX Keys klavyeyi ve MX Master fareyi ekran kenarına gelince bilgisayarlar arasında geçirir; monitör girişlerini de (DDC/CI) değiştirir. Linux (GNOME) ve Windows.",
+    lead: "Klavyeyi, fareyi ve monitörleri bilgisayarlarınız arasında birlikte geçirir: imleci ekran kenarına götürmeniz ya da bir tuşa basmanız yeter. Linux (GNOME) ve Windows.",
     guideHead: "Kurulumu başlatın",
     guideInfo: "Bu sayfa dosyadan açıldı. Kurulum için paketin en üstündeki başlatıcıya çift tıklayın: bu sayfa kurulum ekranı olarak tarayıcıda açılır; dil, kanal, ilerleme ve sonuç orada.",
     unzip: "Zip dosyasını bir klasöre çıkarın (zip'in içinden çalışmaz).",
@@ -149,7 +149,7 @@ const TX = {
     purge: "Ayarları ve config geçmişini de sil", purgeHint: "İşaretlemezseniz config dosyalarınız ve geçmişi kalır: {0} · yeniden kurarsanız kullanılır.",
     unGo: "Kaldır", cancel: "Vazgeç",
     lang: "Dil", langHint: "Program, günlük ve config açıklamalarının dili.",
-    ch: "Bu bilgisayarın kanalı", chHint: "Klavyedeki Easy-Switch tuşu (1/2/3). Yalnız ilk kurulumda, config yokken kullanılır.",
+    ch: "Bu bilgisayarın kanalı", chHint: "Klavyedeki Hızlı Geçiş tuşu (1/2/3). Yalnız ilk kurulumda, config yokken kullanılır.",
     auto: "Otomatik (cihazlardan / işletim sisteminden)",
     pw: "Sudo şifresi", pwHint: "udev kuralları için gerekir; yalnız bu kurulumda kullanılır, saklanmaz.",
     install: "Kur",
@@ -171,7 +171,7 @@ const TX = {
   },
   en: {
     title: "Install kovmate",
-    lead: "Moves a Logitech MX Keys keyboard and MX Master mouse between computers when the pointer reaches a screen edge, and switches monitor inputs (DDC/CI). Linux (GNOME) and Windows.",
+    lead: "Moves your keyboard, mouse and monitors between your computers together: just move the pointer to a screen edge or press a key. Linux (GNOME) and Windows.",
     guideHead: "Start the installation",
     guideInfo: "This page was opened as a file. To install, double-click the launcher at the top of the package: this page then opens in the browser as the installer, with language, channel, progress and result.",
     unzip: "Extract the zip file to a folder (it does not run from inside the zip).",
@@ -206,7 +206,7 @@ const TX = {
     purge: "Also delete the settings and the config history", purgeHint: "If not ticked, your config files and their history stay in {0} and are used if you install again.",
     unGo: "Uninstall", cancel: "Cancel",
     lang: "Language", langHint: "Language of the program, the log and the config comments.",
-    ch: "This computer's channel", chHint: "Easy-Switch key on the keyboard (1/2/3). Only used on the first installation, when there is no config.",
+    ch: "This computer's channel", chHint: "Quick Switch key on the keyboard (1/2/3). Only used on the first installation, when there is no config.",
     auto: "Automatic (from the devices / operating system)",
     pw: "Sudo password", pwHint: "Needed for the udev rules; used only for this installation, not stored.",
     install: "Install",

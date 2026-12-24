@@ -4,10 +4,10 @@
 
 # kovmate
 
-**Sürüm 2.1-rc52** · Linux + Windows · Ağ gerekmez · [English](README.en.md)
+**Sürüm 2.1-rc53** · Linux + Windows · Ağ gerekmez · [English](README.en.md)
 
-Klavye ve fareyi (Logitech MX cihazlarla uyumlu: MX Keys, MX Master), her bilgisayardaki **USB alıcısı (Unifying / Bolt)** ya da
-**Bluetooth** bağlantısı (karışık da olur) üzerinden Easy-Switch kanalları (1–3) arasında geçirir; isterseniz **monitörlerin girişini** de aynı anda
+Kanal geçişi yapabilen klavye ve fareyi, her bilgisayardaki **USB alıcısı** ya da
+**Bluetooth** bağlantısı (karışık da olur) üzerinden kanallar (1–3) arasında geçirir; isterseniz **monitörlerin girişini** de aynı anda
 değiştirir. Bilgisayarların birbirini görmesine gerek yoktur.
 
 > Programın eski adı **mx-edge-switch** idi. Yeni sürümü kurmak yeterli: eski
@@ -15,24 +15,24 @@ değiştirir. Bilgisayarların birbirini görmesine gerek yoktur.
 
 | Ne yapar | Nasıl tetiklenir |
 |---|---|
-| Klavye ve fareyi başka bilgisayara geçirir | Ekran kenarı / köşesi, kısayol tuşu, klavyedeki Easy-Switch tuşları |
+| Klavye ve fareyi başka bilgisayara geçirir | Ekran kenarı / köşesi, kısayol tuşu, klavyedeki Hızlı Geçiş tuşları |
 | Monitörlerin girişini (DisplayPort / HDMI) değiştirir | Aynı tetikleyiciler ya da yalnız monitör kısayolu |
 
 <a id="hizli-baslangic"></a>
 
 ## Hızlı başlangıç
 
-1. **Hazırlık:** klavye ve fare her bilgisayara eşlenmiş olsun (Easy-Switch 1, 2, 3 tuşlarının her biri bir bilgisayar;
+1. **Hazırlık:** klavye ve fare her bilgisayara eşlenmiş olsun (Hızlı Geçiş 1, 2, 3 tuşlarının her biri bir bilgisayar;
    USB alıcısı ya da Bluetooth).
 2. **Kurun:** son sürümü [indirme sayfasından](https://kemalover.github.io/kovmate-releases/) alın, zip'i her
    bilgisayarda bir klasöre çıkarın; Windows'ta `Install-Windows.cmd`'ye çift tıklayın, Linux'ta
    `Install-Linux.sh`'e sağ tıklayıp **Program Olarak Çalıştır**'ı seçin. Kurulum sayfası tarayıcıda açılır, **Kur**'a basın.
 3. **Ayarlayın:** kurulum bitince **kovmate** uygulaması açılır ve kurulum sihirbazı başlar: bu bilgisayar, diğer
-   bilgisayarlar, monitörler, nasıl geçileceği (ekran kenarı, Easy-Switch tuşları, fare). Son adımda deneyip **Kaydet**'e basın.
+   bilgisayarlar, monitörler, nasıl geçileceği (ekran kenarı, Hızlı Geçiş tuşları, fare). Son adımda deneyip **Kaydet**'e basın.
    Aynı ayarlar sonra menüdeki **Hızlı ayar** sayfasında tek sayfada durur.
 4. **Diğer bilgisayarlara taşıyın:** **Sistem → Ayarlar → Tüm ayarları dışa aktar** ile tek bir `.json` dosyası alın; diğer
    bilgisayarda kurulum sihirbazında **Kendi ayarlarımı içe aktar** ile seçin.
-5. **Kullanın:** imleci tanımladığınız kenara götürün ya da Easy-Switch tuşuna basın; klavye, fare ve monitörler birlikte geçer.
+5. **Kullanın:** imleci tanımladığınız kenara götürün ya da Hızlı Geçiş tuşuna basın; klavye, fare ve monitörler birlikte geçer.
    Ana sayfa masanızın o anki hâlini gösterir; bir monitöre tıklayarak da geçebilirsiniz.
 
 Aşağıdaki bölümler başvuru içindir: ayrıntılı ayarlar, komut satırı ve config dosyası. Bir şey ters giderse:
@@ -50,7 +50,7 @@ Aşağıdaki bölümler başvuru içindir: ayrıntılı ayarlar, komut satırı 
 | **1. [Genel bakış](#genel-bakis)** | [Nasıl çalışır](#nasil-calisir) |
 | **2. [Kurulum ve bakım](#kurulum)** | [Linux](#kurulum-linux) · [Windows](#kurulum-windows) · [Güncelleme](#guncelleme) · [Kaldırma](#kaldirma) |
 | **3. [Kullanım](#kullanim)** | [Uygulama (kovmate)](#ayar-uygulamasi) · [Servisi yönetme](#servis) · [Klavye/fare komutları](#cihaz-komutlari) · [Monitör komutları](#monitor-komutlari) |
-| **4. [Yapılandırma (config)](#yapilandirma)** | [Config dosyaları](#config-dosyasi) · [Yeni bilgisayar](#yeni-bilgisayar) · [Profil geçmişi](#gecmis) · [Genel ayarlar](#genel-ayarlar) · [Dil](#dil) · [Bölgeler](#bolgeler) · [Kısayollar](#kisayollar) · [Easy-Switch tuşları](#easy-switch) · [Monitörler](#monitorler) |
+| **4. [Yapılandırma (config)](#yapilandirma)** | [Config dosyaları](#config-dosyasi) · [Yeni bilgisayar](#yeni-bilgisayar) · [Profil geçmişi](#gecmis) · [Genel ayarlar](#genel-ayarlar) · [Dil](#dil) · [Bölgeler](#bolgeler) · [Kısayollar](#kisayollar) · [Hızlı Geçiş tuşları](#switch-keys) · [Monitörler](#monitorler) |
 | **5. [Sorunlar](#sorunlar)** | [Hata ayıklama](#hata-ayiklama) · [Sorun giderme](#sorun-giderme) |
 
 ---
@@ -75,16 +75,16 @@ kısmen) ve Windows 10/11.
 4. Geri sekmeyi önlemek için geçişten sonra imleç tüm bölgelerin **dışına çıkmadan**
    yeni kenar geçişi yapılmaz.
 
-> **Ön koşul:** Klavye ve fare her bilgisayara eşlenmiş olmalı: alıcısına (Logi Options+
-> veya Solaar ile) ya da Bluetooth ile. Örnek yerleşim, soldan sağa:
+> **Ön koşul:** Klavye ve fare her bilgisayara eşlenmiş olmalı: USB alıcısıyla (üreticinin
+> eşleme programıyla) ya da Bluetooth ile. Örnek yerleşim, soldan sağa:
 > **Linux (kanal 2) | Windows (kanal 1) | Windows 2 (kanal 3)**
 
 <a id="bluetooth"></a>
 
 **Bluetooth ve karışık kullanım:** Cihaz bir bilgisayara alıcı olmadan, doğrudan
 Bluetooth ile bağlıysa servis onu kendi HID++ arayüzünden bulur (cihaz numarası `0xFF`) ve
-aynı `CHANGE_HOST` komutunu oradan gönderir. Her Easy-Switch kanalı ayrı eşlendiği için
-karışık kullanım da olur: örneğin kanal 1'de (Windows) Unifying alıcısı, kanal 2'de (Ubuntu)
+aynı `CHANGE_HOST` komutunu oradan gönderir. Her kanal ayrı eşlendiği için
+karışık kullanım da olur: örneğin kanal 1'de (Windows) USB alıcısı, kanal 2'de (Ubuntu)
 Bluetooth. Komut her zaman cihazın o an bağlı olduğu bilgisayardan gider; her bilgisayar
 cihazı kendi bağlantı yolundan bulması yeter. Bluetooth cihazı başka bilgisayara geçince
 o bilgisayarda görünmez olur; geri gelince servis birkaç saniye içinde yeniden bulur.
@@ -145,7 +145,7 @@ bu kullanıcıya ait geçici bir dosyada durur ve kurulum bitince silinir.
 **Terminalde:**
 
 ```bash
-unzip ~/İndirilenler/kovmate-v2.1-rc52.zip -d ~/kovmate-kurulum
+unzip ~/İndirilenler/kovmate-v2.1-rc53.zip -d ~/kovmate-kurulum
 cd ~/kovmate-kurulum/kovmate
 bash scripts/install-linux.sh            # terminalde kurulum
 bash scripts/install-linux.sh --web      # ya da tarayıcıda kurulum
@@ -248,13 +248,13 @@ Sürüm değişirken (güncelleme ya da eski sürüme geçiş) config dosyaları
 `common_config.toml`, eski geçmiş klasörü → `config_backup`, bu bilgisayarın config'i →
 `settings.json`. Eski dosyalardaki damgalar da okunur.
 
-Zip adındaki sürüm numarasını (`v2.1-rc52`) indirdiğiniz dosyaya göre değiştirin.
+Zip adındaki sürüm numarasını (`v2.1-rc53`) indirdiğiniz dosyaya göre değiştirin.
 
 #### Uygulamadan ve otomatik güncelleme
 
 **Sistem → Ayarlar → Güncelleme**: paketi elle indirip açmadan güncellersiniz. Güncellemelerin alınacağı yer iki seçenektir:
 
-- **İnternet (kovmate sitesi):** hazır seçilidir, adres yazmanız gerekmez. Güncellemeler `https://kemalover.github.io/kovmate-releases/` adresinden gelir.
+- **İnternet:** hazır seçilidir, adres yazmanız gerekmez. Güncellemeler `https://kemalover.github.io/kovmate-releases/` adresinden gelir.
 - **Kendi kaynağım:** internete çıkmayan bilgisayarlar için. Kendi sunucunuzun ya da ağdaki bir paylaşılan klasörün adresini
   yazarsınız (aşağıda [Kapalı ağda güncelleme](#kapali-ag)).
 
@@ -333,7 +333,7 @@ Windows'ta **Ayarlar → Uygulamalar → kovmate → Kaldır** de kullanılabili
 | | Linux | Windows |
 |---|---|---|
 | Servis | Durdurulur ve kaldırılır | Durdurulur |
-| Easy-Switch tuşları | Serbest bırakılır | Serbest bırakılır |
+| Hızlı Geçiş tuşları | Serbest bırakılır | Serbest bırakılır |
 | Program dosyaları, komutlar | Silinir | Silinir |
 | GNOME eklentisi | Silinir | — |
 | udev kuralı | Silinir (sudo) | — |
@@ -377,14 +377,14 @@ bulunur. Grup başlıkları da ▸/▾ ile açılıp kapanır; menü, altındaki
 | Menü | Sayfa | Ne yapılır |
 |---|---|---|
 | | Ana sayfa | **Başlarken** (Basit görünümde, ilk kullanımda adım adım: bu bilgisayarı seç, monitörleri algıla, ilk kenarı ekle, kaydet), uyarılar (servis çalışmıyor, config hatası, kaydedilmemiş değişiklik), **Masam şu an** ve yanında **Hemen geçir** (dar pencerede alt alta) (masa çizimi: her monitör gösterdiği bilgisayarın rengiyle, adı ve kanal numarasıyla; monitöre tıklayınca diğer bilgisayara geçer, üç ve daha çok bilgisayarda hedef seçilir; klavye ve fare bağlantı gibi bağlı oldukları bilgisayarı gösterir, bu bilgisayardaysa tıklayınca birlikte geçer; ayrı ayrı yalnız Geliştirici görünümünde), **Hemen geçir** (“Her şey → X”, “Monitörler → bu bilgisayar”, yerleşimler, şu anki durum ✓ ile; Detaylı görünümde ayrıca “Klavye ve fare → X” ve geçecek monitör; Geliştirici'de yalnız fare/klavye), altta yan yana bu bilgisayardaki tetikleyicilerin özeti ve servis |
-| | Hızlı ayar | Kurulum sihirbazındaki ayarların tek sayfası: bilgisayarlar (ekle/sil), monitörler (tara, elle ekle, seri no), monitörlerin hangi girişine hangi bilgisayarın bağlı olduğu, varsayılan monitör, nasıl geçileceği (kenar/köşe, Easy-Switch tuşları, fare takibi); bkz. [Yeni bilgisayar](#yeni-bilgisayar) |
+| | Hızlı ayar | Kurulum sihirbazındaki ayarların tek sayfası: bilgisayarlar (ekle/sil), monitörler (tara, elle ekle, seri no), monitörlerin hangi girişine hangi bilgisayarın bağlı olduğu, varsayılan monitör, nasıl geçileceği (kenar/köşe, Hızlı Geçiş tuşları, fare takibi); bkz. [Yeni bilgisayar](#yeni-bilgisayar) |
 | Gelişmiş › Masam | Bilgisayarlar ve monitörler, Davranış, Profil | Aşağıdaki ayar sayfaları |
 | Gelişmiş › Geçiş tetikleyicileri | Kenar ve köşeler, Klavye ve fare | Aşağıdaki ayar sayfaları |
 | Sistem | Servis | Durum; başlat, durdur, yeniden başlat; açılışta başlatmayı aç/kapat; günlük (son N satır ya da canlı) |
-| Sistem | Tanılama | Gruplar: **Rapor ve donanım**, **Klavye ve fare testleri**, Geliştirici görünümünde **Geliştirici araçları**. **Tam tanı** (her şeyi denetleyip raporu günlük klasörüne yazar) ve **Tanı paketini indir (zip)** / **Tek dosya olarak indir (.md)** / **Panoya kopyala (.md)**, bkz. [Günlük klasörü ve tam tanı](#tani); bu bilgisayarın donanımı; Easy-Switch testi ve klavye takibi testi (isteğe bağlı olarak servis test süresince durdurulup sonra başlatılır). Geliştirici görünümünde ayrıca: config denetimi, cihazları ve monitörleri listele, bir monitörün girişini değiştir, monitör tanısı (Linux), canlı imleç konumu, tuşları serbest bırak, **Terminal** (kovmate komutlarını art arda yazıp çalıştırma, ↑/↓ önceki komutlar, Ctrl+C / Durdur) |
+| Sistem | Tanılama | Gruplar: **Rapor ve donanım**, **Klavye ve fare testleri**, Geliştirici görünümünde **Geliştirici araçları**. **Tam tanı** (her şeyi denetleyip raporu günlük klasörüne yazar) ve **Tanı paketini indir (zip)** / **Tek dosya olarak indir (.md)** / **Panoya kopyala (.md)**, bkz. [Günlük klasörü ve tam tanı](#tani); bu bilgisayarın donanımı; Hızlı Geçiş testi ve klavye takibi testi (isteğe bağlı olarak servis test süresince durdurulup sonra başlatılır). Geliştirici görünümünde ayrıca: config denetimi, cihazları ve monitörleri listele, bir monitörün girişini değiştir, monitör tanısı (Linux), canlı imleç konumu, tuşları serbest bırak, **Terminal** (kovmate komutlarını art arda yazıp çalıştırma, ↑/↓ önceki komutlar, Ctrl+C / Durdur) |
 | Sistem | Ayarlar | **Görünüm ve dil** (dil, açık/koyu/sistem tema, görünüm Basit/Detaylı/Geliştirici), **Renk teması**, **Güncelleme** (kaynak, elle / günde bir otomatik; bkz. [Güncelleme](#guncelleme)), **Tüm ayarları dışa aktar**, **Pencere ve panel boyutları** (sürüklenerek değiştirilen genişlik ve yükseklikler sonraki açılışta da kalır; “Varsayılan boyutlara dön”) |
 | Sistem | Kayıtlar | Günlük kaydının ne kadar saklanacağı; **İşlem kaydı** (uygulamadan yapılan her işlem: komutlar, kaydetme, içe aktarma, indirme, elle düzenleme, geçmiş işlemleri; ayrıntı için satıra tıklanır) ve **Servis günlüğü** (son N satır ya da canlı) sekmeleri |
-| Sistem | Hakkında | Sürüm, işletim sistemi (sürüm ve derleme numarasıyla), **Güncelle** (yeni sürüme bakar, varsa kurar; güncelleme kaynağı yazılmamışsa Ayarlar → Güncelleme'yi açar), kaldırma yolu; Geliştirici görünümünde ayrıca geliştirici bilgileri ve **Kurulum ayrıntıları** (klasörler ve dosyalar ağaç olarak; dosya adına tıklayınca dosya gezgini açılır) |
+| Sistem | Hakkında | Sürüm, işletim sistemi (sürüm ve derleme numarasıyla), **Güncelle** (yeni sürüme bakar, varsa kurar; güncelleme kaynağı yazılmamışsa Ayarlar → Güncelleme'yi açar), sürüm sayfası ve GitHub adresi, kaldırma yolu; Geliştirici görünümünde ayrıca **Kurulum ayrıntıları** (klasörler ve dosyalar ağaç olarak; dosya adına tıklayınca dosya gezgini açılır) |
 
 **Görünüm** (Sistem → Ayarlar): **Basit / Detaylı / Geliştirici**. Yalnız ne kadarının
 gösterildiğini değiştirir; ayarlar ve dosyalar aynıdır. Basit görünümde açıklamalar başlığın
@@ -417,9 +417,9 @@ Ayar sayfaları:
 
 | Sayfa | Ne yapılır |
 |---|---|
-| Bilgisayarlar ve monitörler | Masadaki düzen: monitörler (sürükleyerek yerleştirilir), hangi monitörün hangi bilgisayara hangi girişle (DisplayPort, HDMI...) bağlı olduğu, klavyedeki 1/2/3 tuşlarının hangi bilgisayarı seçtiği. Bağlantılar **hat çekerek** de yapılır: monitörün ya da bilgisayarın yuvarlak ucundan diğerine sürükleyince hangi girişe takılı olduğu sorulur; klavye ya da faredeki 1/2/3 tuşundan bir bilgisayara sürükleyince o tuş o bilgisayarı seçer (o kanaldaki bilgisayarla yer değiştirir; girişler, tetikleyiciler ve yerleşimler bilgisayarla gider; Ctrl+Z geri alır). Detaylı görünümde sayfanın altında kapalı **Hazır monitör ayarları** bölümü: “sol Ubuntu, sağ Windows” gibi adlandırılmış ayarlar; monitöre tıklayarak bilgisayar seçilir; bir kısayola, kenar/köşeye ya da Easy-Switch tuşuna bağlanınca monitörler tek hareketle farklı bilgisayarlara dağıtılır. Ayar tüm monitörleri tek bir bilgisayara geçiriyorsa klavye ve fare de o bilgisayara geçer (kart üzerindeki kutuyla kapatılabilir). “Algıla” bu bilgisayara bağlı monitörleri seri numaralarıyla bulur. Bir bilgisayara tıklayınca açılan panelden o bilgisayarın `config_<Ad>.toml`'u **içe aktarılır**; dosyayı çizimde bilgisayarın üzerine **sürükleyip bırakmak** da olur. Dosya başka kanalın config'iyse sorulur. Bilgisayar panelinde **Tür**: Masaüstü ya da Dizüstü (bkz. [Dizüstü](#dizustu)). |
+| Bilgisayarlar ve monitörler | Masadaki düzen: monitörler (sürükleyerek yerleştirilir), hangi monitörün hangi bilgisayara hangi girişle (DisplayPort, HDMI...) bağlı olduğu, klavyedeki 1/2/3 tuşlarının hangi bilgisayarı seçtiği. Bağlantılar **hat çekerek** de yapılır: monitörün ya da bilgisayarın yuvarlak ucundan diğerine sürükleyince hangi girişe takılı olduğu sorulur; klavye ya da faredeki 1/2/3 tuşundan bir bilgisayara sürükleyince o tuş o bilgisayarı seçer (o kanaldaki bilgisayarla yer değiştirir; girişler, tetikleyiciler ve yerleşimler bilgisayarla gider; Ctrl+Z geri alır). Detaylı görünümde sayfanın altında kapalı **Hazır monitör ayarları** bölümü: “sol Ubuntu, sağ Windows” gibi adlandırılmış ayarlar; monitöre tıklayarak bilgisayar seçilir; bir kısayola, kenar/köşeye ya da Hızlı Geçiş tuşuna bağlanınca monitörler tek hareketle farklı bilgisayarlara dağıtılır. Ayar tüm monitörleri tek bir bilgisayara geçiriyorsa klavye ve fare de o bilgisayara geçer (kart üzerindeki kutuyla kapatılabilir). “Algıla” bu bilgisayara bağlı monitörleri seri numaralarıyla bulur. Bir bilgisayara tıklayınca açılan panelden o bilgisayarın `config_<Ad>.toml`'u **içe aktarılır**; dosyayı çizimde bilgisayarın üzerine **sürükleyip bırakmak** da olur. Dosya başka kanalın config'iyse sorulur. Bilgisayar panelinde **Tür**: Masaüstü ya da Dizüstü (bkz. [Dizüstü](#dizustu)). |
 | Kenar ve köşeler | Her bilgisayarın ekran düzeni ve bölgeleri. Ekranın köşesindeki, kenarındaki ya da ortasındaki + işaretine tıklayarak bölge eklenir; her bölge için hedef bilgisayar, geçecek cihazlar, monitörler ve bekleme süresi seçilir. İki monitörün birleştiği yerdeki bölgeler için uyarı gösterilir. |
-| Klavye ve fare | Üç bölüm: **Easy-Switch tuşları** (önce tek çerçevede tuşları kimin yönettiği ve klavye takibi; altında 1/2/3 tuşları tek çerçevede yan yana: başka bilgisayardayken / o bilgisayardayken tekrar basılınca geçecek monitörler), **Kısayollar** (ipuçları açıklamanın hemen altında; tuş kombinasyonu basılarak kaydedilir; hedef bilgisayar ya da hazır monitör ayarı seçilir) ve **Fare** (kanal düğmesiyle geçince monitör ve klavyenin de gelmesi `follow_mouse`, başparmak düğmesiyle geçiş `mouse_switch_button`; bkz. [Fareyle geçiş](#fare-gecis)). |
+| Klavye ve fare | Üç bölüm: **Hızlı Geçiş tuşları** (önce tek çerçevede tuşları kimin yönettiği ve klavye takibi; altında 1/2/3 tuşları tek çerçevede yan yana: başka bilgisayardayken / o bilgisayardayken tekrar basılınca geçecek monitörler), **Kısayollar** (ipuçları açıklamanın hemen altında; tuş kombinasyonu basılarak kaydedilir; hedef bilgisayar ya da hazır monitör ayarı seçilir) ve **Fare** (kanal düğmesiyle geçince monitör ve klavyenin de gelmesi `follow_mouse`, başparmak düğmesiyle geçiş `mouse_switch_button`; bkz. [Fareyle geçiş](#fare-gecis)). |
 | Davranış | Üç grup: **Geçiş davranışı** (monitörlerle klavye/fare birlikte geçsin mi, elle geçişte geçecek monitör, yalnız kovmate'in görüldüğü bilgisayarlara kendiliğinden geçiş), **Zamanlama** (Detaylı: bekleme ve iki geçiş arası süreler, kilit ekranı, bölgelerde varsayılan cihazlar), **Donanım** (Geliştirici: monitör girişini önce okuma, imleç okuma aralığı ve kaynağı, alıcı/klavye/fare seçimi). Varsayılandan farklı değerin yanında ● çıkar; tıklayınca varsayılana döner. |
 | Profil | Basit görünümde kaydetme ve içe/dışa aktarma; yazılacak dosyalardan birine tıklayınca içeriği hemen altında açılır, yeniden tıklayınca ya da ✕ ile kapanır. Detaylı görünümde solda dosya sekmeleri: `common_config.toml` ve her bilgisayarın `config_<Ad>.toml`'u; önizleme, revizyon, denetim ve **✎ Elle düzenle** (dosya olduğu gibi, açıklamalarıyla yazılır; önce denetlenir). Durum işaretleri: yeşil ✓ kayıtlı hâliyle aynı, sarı ● değişti, gri ? belirsiz (o bilgisayarın config'i henüz okunmadı; dosyası yazılmaz), kırmızı ✗ hata, – kullanılmıyor. Sağ üstte ayrı bir bölümde **İçe/dışa aktar** (dosya içe aktarma, düzeni dışa aktarma, **Tüm config dosyalarını indir (zip)**: `common_config.toml` ve tüm `config_<Ad>.toml` tek zip'te; diğer bilgisayarda İçe aktar ile zip seçilince içindeki tüm config'ler birlikte alınır, sonra Kaydet); altında sekmeler: **Bu bilgisayar** (yazılacak dosyalar ve Kaydet), **Diğer bilgisayarlar** (dağıtma, tek tek indirme). |
 
@@ -476,9 +476,9 @@ Nasıl çalışır:
 |---|---|
 | `kovmate status` | Servis çalışıyor mu, açılışta başlıyor mu, sürüm, son günlük satırları |
 | `kovmate restart` | Config'i kontrol eder, servisi yeniden başlatır, yeni günlük satırlarını gösterir |
-| `kovmate stop` | Servisi durdurur (Easy-Switch tuşları serbest bırakılır) |
+| `kovmate stop` | Servisi durdurur (Hızlı Geçiş tuşları serbest bırakılır) |
 | `kovmate start` | Servisi başlatır (önce config'i kontrol eder) |
-| `kovmate pause [dakika]` | Servisi duraklatır: çalışmaya devam eder ama hiçbir geçiş yapmaz, Easy-Switch tuşları klavyeye bırakılır. Dakika verilmezse “Devam et”e kadar. Bkz. [Güvenlik ve duraklatma](#guvenlik) |
+| `kovmate pause [dakika]` | Servisi duraklatır: çalışmaya devam eder ama hiçbir geçiş yapmaz, Hızlı Geçiş tuşları klavyeye bırakılır. Dakika verilmezse “Devam et”e kadar. Bkz. [Güvenlik ve duraklatma](#guvenlik) |
 | `kovmate resume` | Duraklatmayı kaldırır |
 | `kovmate cookies` | Klavye ve farenin kanal işaretlerini (CHANGE_HOST çerezleri) ve bu bilgisayarın kaydını yalnız okur |
 | `kovmate disable` | Servisi durdurur ve açılışta başlatmayı kapatır; program kurulu kalır |
@@ -517,12 +517,12 @@ Aynı anda yalnızca bir servis çalışabilir. İkinci bir kopya başlatılırs
 | `kovmate list` | Alıcı, eşli cihazlar ve bu bilgisayarın kanalı |
 | `kovmate where` | Monitörler, bölgeler, kısayollar ve canlı imleç konumu |
 | `kovmate switch 1` | Elle geçiş (`--only mouse` / `--only keyboard`; o bilgisayarda hiç monitör yoksa varsayılan monitör de geçer, `--display AD\|none`) |
-| `kovmate check-easyswitch` | Klavyenin Easy-Switch tuşları yakalanabiliyor mu? (canlı test) |
+| `kovmate check-switch-keys` | Klavyenin Hızlı Geçiş tuşları yakalanabiliyor mu? (canlı test) |
 | `kovmate check-follow` | Fare, klavye takibindeki yönlendirmeyi destekliyor mu? |
-| `kovmate release-keys` | Yakalı kalan Easy-Switch tuşlarını serbest bırakır |
+| `kovmate release-keys` | Yakalı kalan Hızlı Geçiş tuşlarını serbest bırakır |
 | `kovmate -v run` | Servisi ayrıntılı günlükle ön planda çalıştırır (önce `stop`) |
 
-`check-*` testlerinden önce servisi durdurun (`kovmate stop`) ya da `easy_switch_mode`
+`check-*` testlerinden önce servisi durdurun (`kovmate stop`) ya da `switch_key_mode`
 ayarını `"native"` yapın; aksi hâlde servis ile test aynı anda tepki verir.
 
 <a id="monitor-komutlari"></a>
@@ -583,7 +583,7 @@ klasör) eskisi gibi her şey o klasörde aranır.
 
 | Dosya | İçerik | Bilgisayarlar arasında |
 |---|---|---|
-| `common_config.toml` | Bilgisayarlar ve kanalları, kullanılan kanallar, monitörler (seri numarası, port → bilgisayar), monitör yerleşimleri, Easy-Switch tuşları ve modu, klavye takibi (açık/kapalı), kısayollar, dil | **Hepsinde aynı** olmalı |
+| `common_config.toml` | Bilgisayarlar ve kanalları, kullanılan kanallar, monitörler (seri numarası, port → bilgisayar), monitör yerleşimleri, Hızlı Geçiş tuşları ve modu, klavye takibi (açık/kapalı), kısayollar, dil | **Hepsinde aynı** olmalı |
 | `config_<Ad>.toml` | Bir bilgisayarın kanalı, bölgeleri, ekran düzeni, bekleme süreleri, kilit ekranı, imleç kaynağı, alıcı/cihaz seçimi, klavye takibinde hedef, yalnız o bilgisayarda geçerli kısayollar. Her bilgisayar için bir dosya (ör. `config_Ubuntu.toml`, `config_Windows.toml`); **hepsi her klasörde durabilir** | Bilgisayara özel |
 | `settings/settings.json` | Bu bilgisayarın hangi `config_<Ad>.toml`'u kullandığı ve uygulama tercihleri (tema). Bilgisayar adına (hostname) göre tutulur; klasör başka bilgisayara kopyalansa da her bilgisayar kendi kaydını bulur | Yerel |
 | `config_backup/` | Profil geçmişi; bkz. [Profil geçmişi](#gecmis) | Yerel |
@@ -620,7 +620,7 @@ Dizüstünde ayrıca şunlar uyarı verir (uygulama önizlemesi ve `kovmate chec
 - Yalnız kendi ekranı kaldığında ekranın dışında kalan sabit koordinatlı bölge.
 
 Kendi ekranında DDC/CI ile giriş değiştirme yoktur; harici monitör takılı değilken monitör içeren
-tetikleyiciler günlüğe "bulunamadı" yazar, klavye ve fare yine geçer. Her Easy-Switch kanalı tek
+tetikleyiciler günlüğe "bulunamadı" yazar, klavye ve fare yine geçer. Her kanal tek
 eşleşme tuttuğu için dizüstünün kanalını Bluetooth ile eşlemek, alıcıyı unuttuğunuzda da çalışmasını
 sağlar.
 - Komut satırında `--config` bir klasör, bir `config_<Ad>.toml` ya da (v1.x) `config.toml` yolu olabilir;
@@ -632,9 +632,9 @@ sağlar.
 geliştiricinin kendi monitörleri ve bilgisayar adlarıyla config vardı; başka bilgisayara kurulunca
 uygulama o düzen varmış gibi çalışıyordu). Config yoksa uygulama **kurulum sihirbazı** ile açılır:
 
-- **Yeni ayar oluştur:** sihirbaz bu bilgisayarı tarar (işletim sistemi, Logitech alıcısı ya da
+- **Yeni ayar oluştur:** sihirbaz bu bilgisayarı tarar (işletim sistemi, USB alıcısı ya da
   Bluetooth cihazı, monitörlerin seri numaraları ve şu anki girişleri, ekran düzeni). Bu bilgisayarın
-  Easy-Switch tuşunu, diğer bilgisayarların tuşlarını (bir ya da birkaç) ve bu bilgisayarın
+  Hızlı Geçiş tuşunu, diğer bilgisayarların tuşlarını (bir ya da birkaç) ve bu bilgisayarın
   adını seçersiniz; monitörler, şu anki girişleri bu bilgisayarın girişi olarak ve ekran düzeni
   hazırlanır. Diğer bilgisayarların girişlerini seçip kaydedin.
 - **Kendi ayarlarımı içe aktar:** diğer bilgisayarda **Profil → Tüm ayarları dışa aktar**
@@ -644,7 +644,7 @@ uygulama o düzen varmış gibi çalışıyordu). Config yoksa uygulama **kurulu
 
 **Sihirbaz adımları ve Hızlı ayar:** yeni ayar oluşturulunca sihirbaz beş adımla sürer:
 1. Bu bilgisayar, 2. Diğer bilgisayarlar (ekle / sil, en fazla 3), 3. Monitörler (yeniden tara, elle
-monitör ekle, her bilgisayarın girişi, varsayılan monitör), 4. Nasıl geçilsin? (ekran kenarı, Easy-Switch
+monitör ekle, her bilgisayarın girişi, varsayılan monitör), 4. Nasıl geçilsin? (ekran kenarı, Hızlı Geçiş
 tuşlarında ne geçsin, fare takibi), 5. Dene ve kaydet. İçe aktarınca doğrudan 5. adıma gelinir. Aynı
 ayarlar sonradan **Hızlı ayar** sayfasında (menüde Ana sayfa'nın altında) tek sayfada düzenlenir. Menü: Ana sayfa · Hızlı ayar ·
 Gelişmiş (Masam, Geçiş tetikleyicileri) · Sistem; Gelişmiş Basit görünümde kapalı başlar.
@@ -655,8 +655,8 @@ bilgisayarın kaydında (`activation`) saklanır. Yalnız kesin uyuşmazlık eng
 
 - config başka işletim sisteminin bilgisayarı için;
 - monitörler okunabildiği hâlde config'teki monitörlerin (seri numarası) hiçbiri yok;
-- Logitech alıcısı da Bluetooth'a bağlı Logitech cihazı da yok;
-- config belirli bir alıcı türü istiyor (`receiver = "bolt"`), bu bilgisayardaki başka tür.
+- USB alıcısı da Bluetooth'a bağlı uyumlu klavye/fare de yok;
+- config belirli bir alıcı türü istiyor (`receiver = "c548"`, alıcının USB kimliği), bu bilgisayardaki başka tür.
 
 Monitörler okunamıyorsa (ör. o an diğer bilgisayarı gösteriyorlar) ya da bir kısmı eksikse yalnız
 uyarılır. Engellenen config'te servis geçiş yapmaz (`kovmate start` başlatmaz, servis açılışta
@@ -670,11 +670,11 @@ Bölümler:
 
 | Bölüm | Dosya | Ne için | Ayrıntı |
 |---|---|---|---|
-| `[general]` | ikisi | Kanal, zamanlama (yerel); kanallar, Easy-Switch modu, `display_force`, dil (ortak) | [Genel ayarlar](#genel-ayarlar) |
+| `[general]` | ikisi | Kanal, zamanlama (yerel); kanallar, Hızlı Geçiş modu, `display_force`, dil (ortak) | [Genel ayarlar](#genel-ayarlar) |
 | `[devices]` | config | Birden çok klavye/fare eşliyse adla seçim | [Sorun giderme](#sorun-giderme) |
 | `[[zone]]` | config | Ekran kenarı / köşesi / alanı ile geçiş | [Bölgeler](#bolgeler) |
 | `[[hotkey]]` | ortak (yerel ek) | Kısayol tuşu ile geçiş | [Kısayollar](#kisayollar) |
-| `[easy_switch.N]` | ortak | Easy-Switch N tuşunda geçecek monitörler | [Easy-Switch tuşları](#easy-switch), [Monitörler](#monitorler) |
+| `[switch_key.N]` | ortak | Hızlı Geçiş N tuşunda geçecek monitörler | [Hızlı Geçiş tuşları](#switch-keys), [Monitörler](#monitorler) |
 | `[[display]]` | ortak | Monitör tanımı: seri numarası, kanal → giriş, `force` | [Monitörler](#monitorler) |
 | `[[layout]]` | ortak | Adlandırılmış monitör yerleşimi | [Monitörler](#monitorler) |
 
@@ -713,21 +713,21 @@ kovmate restore 12           # geri yükle (mevcut hâl de geçmişe eklenir), s
 
 ### Genel ayarlar (`[general]`)
 
-`channels`, `display_force`, `easy_switch_mode`, `easy_switch_devices`, `easy_switch_cids`,
+`channels`, `display_force`, `switch_key_mode`, `switch_key_devices`, `switch_key_cids`,
 `follow_keyboard` ve `language` **`common_config.toml`**'dadır (tüm bilgisayarlarda aynı); diğerleri `config_<Ad>.toml`'da.
 Tek dosya düzeninde hepsi `config_<Ad>.toml`'dadır.
 
 | Ayar | Varsayılan | Açıklama |
 |---|---|---|
 | `this_channel` | — | Bu bilgisayarın kanalı. Cihazların bildirdiğiyle uyuşmazsa günlükte uyarı çıkar. |
-| `channels` | `[1, 2, 3]` | Kullanılan kanallar. Kapalı kanala giden bölge, kısayol, Easy-Switch tuşu ve klavye takibi devre dışı kalır. |
+| `channels` | `[1, 2, 3]` | Kullanılan kanallar. Kapalı kanala giden bölge, kısayol, Hızlı Geçiş tuşu ve klavye takibi devre dışı kalır. |
 | `dwell_ms` | 250 | İmleç bölgede bu kadar kalınca geçiş olur. |
 | `cooldown_ms` | 1500 | İki geçiş arasındaki en kısa süre. |
 | `switch_when_locked` | `true` | Linux: kilit ekranında kenar ve kısayol geçişi. `false` = kapalı. |
 | `backend` | `auto` | İmleç kaynağı: `gnome`, `x11`, `hyprland`, `windows`. |
 | `display_force` | `false` | Monitör girişi: `false` = önce okunur, zaten doğruysa komut gönderilmez; `true` = her seferinde gönderilir. Bkz. [Monitörler](#monitorler). |
-| `easy_switch_mode` | `control` | Bkz. [Easy-Switch tuşları](#easy-switch). |
-| `follow_keyboard` | `false` | Bkz. [Easy-Switch tuşları](#easy-switch). |
+| `switch_key_mode` | `control` | Bkz. [Hızlı Geçiş tuşları](#switch-keys). |
+| `follow_keyboard` | `false` | Bkz. [Hızlı Geçiş tuşları](#switch-keys). |
 | `follow_mouse` | `true` | Fare kendi kanal düğmesiyle geçince monitör ve klavye de izler. Bkz. [Fareyle geçiş](#fare-gecis). |
 | `mouse_switch_button` | `"none"` | `"gesture"` = farenin başparmak (hareket) düğmesi sıradaki bilgisayara geçirir; tuş kodu da verilebilir (ör. `"0x00C3"`). Bkz. [Fareyle geçiş](#fare-gecis). |
 | `safe_targets` | `true` | Otomatik geçişler (kenar ve köşeler, “monitör kalmayınca”, fare takibi) klavye ve fareyi kovmate'in hiç görülmediği bilgisayara götürmez. Bkz. [Güvenlik ve duraklatma](#guvenlik). |
@@ -754,7 +754,7 @@ yeniden yazılır. Kullanıcının verdiği adlar (bölge, monitör, düzen) çe
 
 - **Linux:** Ayara göre davranır.
 - **Windows:** Kilit ekranında imleç konumu ve kısayollar uygulamalardan gizlendiği için
-  kenar ve kısayol geçişi çalışmaz. Klavyedeki Easy-Switch tuşu çalışır.
+  kenar ve kısayol geçişi çalışmaz. Klavyedeki Hızlı Geçiş tuşu çalışır.
 - **UAC izin pencereleri:** Açıkken bölgeler duraklatılır.
 
 <a id="bolgeler"></a>
@@ -837,18 +837,18 @@ target_channel = 1
   `/usr/bin/python3 /home/KULLANICI/.local/share/kovmate/scripts/kovmate.py switch 1`.
   `~` işareti kısayol komutlarında çalışmaz.
 
-<a id="easy-switch"></a>
+<a id="switch-keys"></a>
 
-### Easy-Switch tuşları
+### Hızlı Geçiş tuşları
 
-#### `easy_switch_mode = "control"` (varsayılan)
+#### `switch_key_mode = "control"` (varsayılan)
 
 Klavyedeki 1/2/3 tuşlarına basıldığında klavye kendisi geçmez. Tuş HID++
 `REPROG_CONTROLS_V4` (`0x1B04`) ile servise yönlendirilir; servis **klavye ile fareyi
 birlikte** basılan kanala geçirir. Hedef kesin bilinir, geçiş anında olur ve klavyenin
 uykuya geçmesi fareyi taşımaz. Tuş, kenar ve kısayol aynı kurala uyar:
 
-- Tetikleyicide monitör yazılıysa (`[easy_switch.N]`, bölgenin ya da kısayolun `displays` /
+- Tetikleyicide monitör yazılıysa (`[switch_key.N]`, bölgenin ya da kısayolun `displays` /
   `layout`'u) o monitörler geçer.
 - Monitör yazılı değilse ve hedef bilgisayarda o an hiç ekran yoksa varsayılan monitör de geçer
   (`manual_switch_display`; boşsa N girişi tanımlı ilk monitör). Hedefte zaten bir ekran varsa
@@ -863,17 +863,17 @@ klavyenin kendi işini görür (yalnız klavye geçer) ve günlüğe uyarı yaz�
 
 ```toml
 [general]
-easy_switch_mode = "control"                  # "control" (varsayılan) | "native"
-easy_switch_devices = ["keyboard", "mouse"]   # basılınca geçecek cihazlar
-# easy_switch_cids = [0x00D1, 0x00D2, 0x00D3] # tuş kodları farklıysa
+switch_key_mode = "control"                  # "control" (varsayılan) | "native"
+switch_key_devices = ["keyboard", "mouse"]   # basılınca geçecek cihazlar
+# switch_key_cids = [0x00D1, 0x00D2, 0x00D3] # tuş kodları farklıysa
 ```
 
 Denetlemek için:
 
-1. Klavye bir bilgisayardayken orada `check-easyswitch` çalıştırın. Komut tuşların
+1. Klavye bir bilgisayardayken orada `check-switch-keys` çalıştırın. Komut tuşların
    yakalanıp yakalanamadığını söyler ve 20 saniyelik canlı test yapar. Önce o bilgisayarın
    kendi kanal tuşuna basın; test sırasında klavye geçmemeli.
-2. Test başarısızsa (klavye desteklemiyorsa) **tüm bilgisayarlarda** `easy_switch_mode = "native"`
+2. Test başarısızsa (klavye desteklemiyorsa) **tüm bilgisayarlarda** `switch_key_mode = "native"`
    yapıp servisleri yeniden başlatabilirsiniz.
 
 Bilmeniz gerekenler:
@@ -888,7 +888,7 @@ Bilmeniz gerekenler:
 
 #### `follow_keyboard = true` (klavye takibi)
 
-Easy-Switch tuşları normal çalışır; klavye ayrılınca fare de peşinden gider. Alıcı klavyenin
+Hızlı Geçiş tuşları normal çalışır; klavye ayrılınca fare de peşinden gider. Alıcı klavyenin
 ayrıldığını görür ama **nereye** gittiğini göremez. Bu, ağ kullanmadan şöyle çözülür:
 
 1. Klavye ayrılınca servis farenin hafızasına (HID++ `CHANGE_HOST` çerezleri) "kanal X'ten
@@ -912,9 +912,9 @@ bir kanala gidebilir. Bunu önlemek için üç önlem var:
 1. **Görülmemiş bilgisayara otomatik geçiş yok** (`safe_targets = true`, varsayılan; Davranış). Servis
    her cihaza “kovmate bu kanalda çalışıyor” işareti bırakır (CHANGE_HOST çerezi). Kenar ve köşeler,
    “monitör kalmayınca” kuralı ve fare takibi, işareti olmayan kanala klavye ve fareyi götürmez;
-   bölgenin monitörleri de geçmez, günlüğe uyarı yazılır. Easy-Switch tuşu, kısayol ve “Hemen geçir”
+   bölgenin monitörleri de geçmez, günlüğe uyarı yazılır. Hızlı Geçiş tuşu, kısayol ve “Hemen geçir”
    yine geçirir (bilerek basılan tuş). Yeni bilgisayar, orada kovmate çalışırken cihazlar bir kez
-   (ör. Easy-Switch tuşuyla) oraya gidince tanınır. Çerezi olmayan eski cihazlarda denetim yapılmaz.
+   (ör. Hızlı Geçiş tuşuyla) oraya gidince tanınır. Çerezi olmayan eski cihazlarda denetim yapılmaz.
    Her bilgisayar cihazda gördüğü işaretleri kendi kaydına da yazar
    (`settings/seen_channels.json`): cihaz kapanıp açılınca çerezler silinse bile daha önce görülmüş
    kanala geçiş engellenmez. İşaret cihaz ve kanal başına bir kez yazılır (önce okunur), kayıt da
@@ -931,8 +931,8 @@ bir kanala gidebilir. Bunu önlemek için üç önlem var:
 
 #### Fareyle geçiş
 
-**Farenin alttaki kanal düğmesi** fareyi kendisi geçirir; servis bu düğmeyi yakalayamaz (MX Master
-farelerde düğme yönlendirilebilir tuşlar listesinde yok). Bunun yerine monitör zinciri kullanılır
+**Farenin alttaki kanal düğmesi** fareyi kendisi geçirir. Bazı modellerde servis bu düğmeyi yakalar ve Hızlı Geçiş tuşu
+gibi klavye, fare ve monitörü birlikte sıradaki bilgisayara geçirir. Yakalanamayan modellerde monitör zinciri kullanılır
 (`follow_mouse = true`, varsayılan; uygulamada Geçiş tetikleyicileri › Klavye ve fare):
 
 1. Fare kanal düğmesiyle B'ye geçer. B'deki servis fareyi görür, klavye gelmemişse varsayılan monitörü
@@ -945,9 +945,9 @@ farelerde düğme yönlendirilebilir tuşlar listesinde yok). Bunun yerine monit
 değişikliğine bakar. İki bilgisayarda da servis çalışmalıdır.
 
 **Başparmak (hareket) düğmesi** (`mouse_switch_button = "gesture"`, varsayılan kapalı): düğmeye basınca
-klavye, fare ve monitör sıradaki bilgisayara geçer, Easy-Switch tuşu gibi. Açıkken düğmenin kendi
-işi (Logi Options hareketleri) çalışmaz. Başka bir düğme için tuş kodu yazılabilir; farenin
-yönlendirilebilir tuşları tam tanıda ve `kovmate check-easyswitch` çıktısında `*` ile görünür.
+klavye, fare ve monitör sıradaki bilgisayara geçer, Hızlı Geçiş tuşu gibi. Açıkken düğmenin kendi
+işi (farenin kendi yazılımındaki atamalar) çalışmaz. Başka bir düğme için tuş kodu yazılabilir; farenin
+yönlendirilebilir tuşları tam tanıda ve `kovmate check-switch-keys` çıktısında `*` ile görünür.
 Yeni modellerde kanal düğmesi yönlendirilebilir olarak görünürse aynı yolla kullanılabilir.
 
 <a id="monitorler"></a>
@@ -1001,23 +1001,23 @@ olduğu kanallar yazılır.
 | `[[hotkey]]`, `[[zone]]` | `displays = ["sag"]` | Klavye/fareyle birlikte bu monitörler de hedef kanala geçer |
 | `[[hotkey]]`, `[[zone]]` | `layout = "karma"` | Düzen uygulanır |
 | `[[hotkey]]`, `[[zone]]` | yalnız `layout` (`target_channel` yok) | Yalnız monitörler; klavye/fare yerinde kalır. Düzen **tüm monitörleri tek bir bilgisayara** geçiriyorsa klavye ve fare de oraya geçer (`move_devices = false` ile kapatılır). Uygulamadaki “Monitör yerleşimi uygula” ve `display layout` komutu da aynı şekilde davranır. |
-| Genel kural | — | Bir tetikleyici (kısayol, bölge, Easy-Switch, uygulama düğmesi, `display switch N`) **tanımlı tüm monitörleri bu bilgisayar dışında tek bir bilgisayara** geçiriyorsa klavye ve fare de oraya geçer; yoksa geri dönmek yalnız klavyedeki Easy-Switch tuşuyla mümkün olurdu. Ayrıca her monitör geçişinden sonra (elle giriş değiştirme dahil) **bu bilgisayara bağlı monitörlerin girişleri okunur**; hepsi aynı başka bilgisayarı gösteriyorsa klavye ve fare de oraya geçer (bir monitörün girişi okunamazsa geçmez). Kapatmak için `devices_follow_displays = false` (`common_config.toml`; uygulamada Davranış). Düzende `move_devices = false` o düzen için ikisini de kapatır. |
+| Genel kural | — | Bir tetikleyici (kısayol, bölge, Hızlı Geçiş, uygulama düğmesi, `display switch N`) **tanımlı tüm monitörleri bu bilgisayar dışında tek bir bilgisayara** geçiriyorsa klavye ve fare de oraya geçer; yoksa geri dönmek yalnız klavyedeki Hızlı Geçiş tuşuyla mümkün olurdu. Ayrıca her monitör geçişinden sonra (elle giriş değiştirme dahil) **bu bilgisayara bağlı monitörlerin girişleri okunur**; hepsi aynı başka bilgisayarı gösteriyorsa klavye ve fare de oraya geçer (bir monitörün girişi okunamazsa geçmez). Kapatmak için `devices_follow_displays = false` (`common_config.toml`; uygulamada Davranış). Düzende `move_devices = false` o düzen için ikisini de kapatır. |
 | Çoğalt modu | — (kendiliğinden algılanır) | Bir bilgisayarda monitörler **çoğalt** modundaysa (Windows: "Bu ekranları çoğalt"; Linux: GNOME/X11'de aynı görüntü) o bilgisayar onları tek ekran sayar. Geçişlerde yine yalnız tetikleyicide yazan monitörler geçer; diğeri bu bilgisayarın görüntüsünü göstermeye devam eder. Başka bir ekran konumuna tanımlı bölgeler çoğalt modunda tetiklenmez; servis günlüğü ve uygulama (Kenar ve köşeler, Algıla) bunu uyarır. |
 | Elle geçiş | `manual_switch_display = "sag"` (`common_config.toml` `[general]`) | Ana sayfadaki “Klavye ve fare →” düğmesiyle ya da `switch N` ile elle geçişte, hedef bilgisayarda hiç monitör yoksa bu monitör de oraya geçer (klavye/fare ekransız bir bilgisayarda kalmasın). Boşsa hedef kanala girişi tanımlı ilk monitör, `"none"` ise hiçbiri. Uygulamada: Davranış. |
 | `[[hotkey]]`, `[[zone]]` | `target_channel` = bu bilgisayar + `displays` | Monitörleri bu bilgisayara çeker; klavye/fare yerinde kalır |
-| `[easy_switch.N]` | `displays`, `layout` | Easy-Switch N'e basınca |
-| `[easy_switch.N]` | `repeat_displays`, `repeat_layout` | Zaten kanal N'deyken N'e tekrar basınca |
+| `[switch_key.N]` | `displays`, `layout` | Hızlı Geçiş N'e basınca |
+| `[switch_key.N]` | `repeat_displays`, `repeat_layout` | Zaten kanal N'deyken N'e tekrar basınca |
 
-`[easy_switch.N]` ayarları `easy_switch_mode = "control"` iken çalışır (tuşun hangi kanala
+`[switch_key.N]` ayarları `switch_key_mode = "control"` iken çalışır (tuşun hangi kanala
 basıldığını ancak o zaman biliriz).
 
 Örnek: Ubuntu iki monitörde, Windows yalnız sağda.
 
 ```toml
-[easy_switch.1]              # 1: klavye/fare ve sağ monitör Windows'a; sol Ubuntu'da kalır
+[switch_key.1]              # 1: klavye/fare ve sağ monitör Windows'a; sol Ubuntu'da kalır
 displays = ["sag"]
 
-[easy_switch.2]              # 2: klavye/fare Ubuntu'ya; sağ monitör Windows'ta kalır
+[switch_key.2]              # 2: klavye/fare Ubuntu'ya; sağ monitör Windows'ta kalır
 displays = []
 repeat_displays = ["sag"]    # Ubuntu'dayken 2'ye tekrar basınca sağ monitör de Ubuntu'ya
 ```
@@ -1044,7 +1044,7 @@ displays = ["sag"]           # yeni satır; yazılmazsa monitörlere dokunulmaz
 #### Yalnız fareyle monitörü bu bilgisayara almak
 
 Örnek: Ubuntu'da (kanal 2) fare sol monitörün sağ kenarına gelince sağ monitör de Ubuntu'ya
-geçsin; klavye/fare yerinde kalsın. Easy-Switch 2'ye iki kez basmanın fareyle yapılanıdır.
+geçsin; klavye/fare yerinde kalsın. Hızlı Geçiş 2'ye iki kez basmanın fareyle yapılanıdır.
 Hedef kanal bu bilgisayarın kendi kanalıdır:
 
 ```toml
@@ -1126,7 +1126,7 @@ bağlıdır. Sağ monitör Windows'tayken Ubuntu'da `kovmate where` çalıştır
 ### Hata ayıklama
 
 Bir geçiş beklendiği gibi olmadığında önce günlüğe bakın. Servis her olayı (bölge, kısayol,
-Easy-Switch, monitör, hata) zamanıyla birlikte günlüğe yazar.
+Hızlı Geçiş, monitör, hata) zamanıyla birlikte günlüğe yazar.
 
 #### 1. Hızlı bakış (Linux ve Windows'ta aynı)
 
@@ -1135,7 +1135,7 @@ Easy-Switch, monitör, hata) zamanıyla birlikte günlüğe yazar.
 | `kovmate status` | Servis çalışıyor mu, açılışta başlıyor mu, sürüm, son 10 günlük satırı |
 | `kovmate log -n 100` | Günlüğün son 100 satırı |
 | `kovmate log -f` | Günlüğü canlı izler (Ctrl+C ile çıkılır) |
-| `kovmate check` | Config hataları; hangi bölge, kısayol, ekran ve Easy-Switch ayarının kullanılacağı |
+| `kovmate check` | Config hataları; hangi bölge, kısayol, ekran ve Hızlı Geçiş ayarının kullanılacağı |
 
 En kullanışlı yöntem: bir pencerede `kovmate log -f` açın, sorunlu geçişi tekrarlayın ve
 o anda düşen satırlara bakın.
@@ -1208,7 +1208,7 @@ kovmate -v run
 ```
 
 Günlük ekrana akar. Sorunu tekrarlayın, sonra Ctrl+C ile durdurun ve servisi geri başlatın:
-`kovmate start`. Pencereyi Ctrl+C yerine kapatırsanız Easy-Switch tuşları yakalı
+`kovmate start`. Pencereyi Ctrl+C yerine kapatırsanız Hızlı Geçiş tuşları yakalı
 kalabilir; o durumda `kovmate release-keys` çalıştırın.
 
 Linux'ta ekrana akanı dosyaya da yazmak için: `kovmate -v run 2>&1 | tee kovmate-debug.txt`.
@@ -1222,7 +1222,7 @@ Servisi durdurup (`kovmate stop`) şu komutlarla parçaları ayrı ayrı deneyin
 | `kovmate list` | Alıcı bulunuyor mu, klavye/fare görünüyor mu, bu bilgisayarın kanalı |
 | `kovmate where` | Monitör koordinatları, bölgeler ve canlı imleç konumu |
 | `kovmate switch 1` | Klavye/fare kanal değişimi (servisten bağımsız) |
-| `kovmate check-easyswitch` | Easy-Switch tuşları yakalanabiliyor mu |
+| `kovmate check-switch-keys` | Hızlı Geçiş tuşları yakalanabiliyor mu |
 | `kovmate check-follow` | Fare, klavye takibindeki yönlendirmeyi destekliyor mu |
 | `kovmate display list` | Monitörler DDC/CI ile görünüyor mu, şu anki girişleri |
 | `kovmate display set SERIAL-RIGHT hdmi1` | Tek monitörün girişi değişiyor mu |
@@ -1235,13 +1235,13 @@ Servis başlarken şuna benzer satırlar yazar; eksik olan satır sorunun yerini
 ```
 kovmate v2.1
 Yapılandırma: /home/<kullanıcı>/.config/kovmate/config/config_<Ad>.toml
-Alıcı: /dev/hidraw3 (Bolt, 046D:C548)
+Alıcı: /dev/hidraw3 (…)
 İmleç arka ucu: gnome
-Easy-Switch modu: control (tuşlar yakalanır, klavye + fare birlikte geçer)
+Hızlı Geçiş modu: control (tuşlar yakalanır, klavye + fare birlikte geçer)
 Etkin kanallar: 1, 2, 3
 Kısayol: ctrl+alt+shift+1 -> kanal 1
 Kısayol: ctrl+alt+shift+u -> düzen 'ikisi-ubuntu'
-Easy-Switch tuşları yakalandı (MX Keys S): kanal 1, 2, 3
+Hızlı Geçiş tuşları yakalandı (<klavye>): kanal 1, 2, 3
 Monitörler: ...  (birincil: 0)
 ```
 
@@ -1249,9 +1249,9 @@ Her olay için beklenen satırlar:
 
 | Olay | Beklenen satırlar |
 |---|---|
-| Fare bölgeye girdi | `Bölge 'Sağ üst köşe' (1919,2) tetiklendi` → `-> kanal 1: MX Keys S, MX Master 3S` |
+| Fare bölgeye girdi | `Bölge 'Sağ üst köşe' (1919,2) tetiklendi` → `-> kanal 1: <klavye>, <fare>` |
 | Kısayol | `Kısayol ctrl+alt+shift+1 -> kanal 1` → `-> kanal 1: ...` |
-| Easy-Switch tuşu | `Easy-Switch 1 basıldı -> kanal 1` → `-> kanal 1: ...` |
+| Hızlı Geçiş tuşu | `Hızlı Geçiş 1 basıldı -> kanal 1` → `-> kanal 1: ...` |
 | Monitör geçişi | `Ekranlar: sag -> HDMI-1 (kanal 1)` ya da monitör zaten oradaysa `Ekranlar zaten doğru girişte, komut gönderilmedi: sag (HDMI-1)` |
 | Ekran kilidi | `Ekran kilitlendi: bölgeler ve kısayollar duraklatıldı` |
 
@@ -1293,19 +1293,19 @@ Sık görülen uyarılar ve anlamları:
 - **"Alıcı bulunamadı" / izin hatası (Linux):** udev kuralı kurulduktan sonra alıcıyı çıkarıp
   takın. `ls -l /dev/hidraw*` ve `getfacl /dev/hidrawN` ile erişimi kontrol edin.
 - **`list` cihaz göstermiyor:** Cihaz yalnızca o an bu bilgisayara bağlıysa yanıt verir.
-  Birden çok klavye veya fare eşliyse `[devices]` bölümünde `keyboard = "MX Keys"` /
-  `mouse = "MX Master"` ile adla seçin.
+  Birden çok klavye veya fare eşliyse `[devices]` bölümünde `keyboard = "<ad>"` /
+  `mouse = "<ad>"` ile adla seçin.
 - **Windows'ta komut bulunamıyor:** Kurulumdan sonra **yeni** bir PowerShell / komut istemi
   penceresi açın; PATH değişikliği açık pencerelere yansımaz.
 - **Komut "invalid literal" gibi eski hatalar veriyor:** Kurulu dosya eski. [Güncelleme](#guncelleme)
   bölümündeki gibi zip'i boş bir klasöre açıp kurulumu yeniden çalıştırın.
-- **Solaar / Logi Options+:**
+- **Klavye ve farenin kendi yazılımı (üreticinin ayar programı):**
   - Bölge ve kısayol geçişleriyle aynı anda çalışabilirler; bu araç farklı bir HID++ yazılım
     kimliği (`0x0D`) kullanır.
   - `control` modunda bu programlar da klavyenin tuş ayarlarını değiştirirse birbirini
     bozabilir. Sorun olursa önce onları kapatıp deneyin.
-- **Ubuntu 20.04 ve Bolt alıcısı:** 20.04'ün standart çekirdeği (5.4) Bolt alıcısını tanıyan
-  Logitech sürücüsünü içermeyebilir. Klavye/fare yine çalışır ve bu araç alıcıyla doğrudan
+- **Ubuntu 20.04 ve yeni USB alıcıları:** 20.04'ün standart çekirdeği (5.4) yeni alıcıları tanıyan
+  sürücüyü içermeyebilir. Klavye/fare yine çalışır ve bu araç alıcıyla doğrudan
   konuştuğu için etkilenmez; sorun yaşarsanız HWE çekirdeğini kurun
   (`sudo apt install linux-generic-hwe-20.04`).
 - **Monitör bulunamıyor / giriş değişmiyor:**
@@ -1316,7 +1316,7 @@ Sık görülen uyarılar ve anlamları:
     `/etc/modprobe.d/nvidia-i2c.conf` içine
     `options nvidia NVreg_RegistryDwords=RMUseSwI2c=0x01;RMI2cSpeed=100` yazıp yeniden başlatın.
 - **Birden fazla alıcı:** Servis her bilgisayarda bulduğu ilk alıcıyı kullanır. Klavye ve fare
-  farklı alıcılardaysa (Unifying + Bolt) yalnız birini yönetir.
+  farklı alıcılardaysa yalnız birini yönetir.
 
 [↑ İçindekiler](#icindekiler)
 
@@ -1324,5 +1324,5 @@ Sık görülen uyarılar ve anlamları:
 
 <sub>kovmate · [Başa dön](#top)</sub>
 
-<sub>Logitech'in resmi ürünü değildir; Logitech, MX, MX Keys ve MX Master Logitech'in ticari markalarıdır; HID++ ve DDC/CI komutları gönderir, kullanım sorumluluğu
+<sub>Klavye, fare ve monitöre komut gönderir; kullanım sorumluluğu
 size aittir.</sub>

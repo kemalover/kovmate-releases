@@ -1,5 +1,5 @@
 # kovmate — Ubuntu (kanal 2): BU BİLGİSAYARA ÖZEL ayarlar.
-# Ortak ayarlar (bilgisayarlar, monitörler, Easy-Switch, kısayollar) yandaki common_config.toml'da.
+# Ortak ayarlar (bilgisayarlar, monitörler, Hızlı Geçiş, kısayollar) yandaki common_config.toml'da.
 # Ayar uygulamasıyla üretildi (kovmate setup); elle de
 # düzenlenebilir. Değişiklikten sonra:  kovmate check  ve  kovmate restart
 
@@ -13,9 +13,9 @@ switch_when_locked = true                 # ekran kilitliyken bölge ve kısayol
 follow_keyboard_target = 1                # klavye takibinde farenin önce gideceği kanal
 
 [devices]
-receiver = "auto"                         # auto | "bolt" | "unifying" | "/dev/hidraw3"
-keyboard = "auto"                         # auto | slot numarası (1..6) | ad parçası, ör. "MX Keys"
-mouse = "auto"                            # auto | slot numarası | ad parçası, ör. "MX Master"
+receiver = "auto"                         # auto | "c548" | "/dev/hidraw3"
+keyboard = "auto"                         # auto | slot numarası (1..6) | ad parçası, ör. "Keys"
+mouse = "auto"                            # auto | slot numarası | ad parçası, ör. "Mouse"
 devices = ["keyboard", "mouse"]           # bölgelerde varsayılan olarak geçirilecek cihazlar
 
 # ---------------------------------------------------------------------------

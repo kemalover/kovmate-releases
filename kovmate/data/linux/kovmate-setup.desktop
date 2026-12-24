@@ -7,4 +7,4 @@ Exec=@BIN@ setup
 Icon=@ICON@
 Terminal=false
 Categories=Settings;HardwareSettings;
-Keywords=kovmate;logitech;keyboard;mouse;monitor;klavye;fare;monitör;
+Keywords=kovmate;kvm;keyboard;mouse;monitor;klavye;fare;monitör;
