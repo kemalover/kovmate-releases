@@ -4,7 +4,7 @@
 
 # kovmate
 
-**Version 2.2** · Linux + Windows · No network needed · [Türkçe](README.md)
+**Version 26.12** · Linux + Windows · No network needed · [Türkçe](README.md)
 
 Moves a keyboard and mouse that can switch channels between channels 1–3 through the
 **USB receiver** or **Bluetooth** connection (mixed works too) on each computer; optionally it switches the **monitor
@@ -56,7 +56,7 @@ The sections below are for reference: detailed settings, the command line and th
 | **[Quick start](#hizli-baslangic)** | Install and start using it in five steps |
 | **1. [Overview](#genel-bakis)** | [How it works](#nasil-calisir) |
 | **2. [Installation and maintenance](#kurulum)** | [Linux](#kurulum-linux) · [Windows](#kurulum-windows) · [Updating](#guncelleme) · [Uninstalling](#kaldirma) |
-| **3. [Usage](#kullanim)** | [The app (kovmate)](#ayar-uygulamasi) · [Managing the service](#servis) · [Keyboard/mouse commands](#cihaz-komutlari) · [Monitor commands](#monitor-komutlari) |
+| **3. [Usage](#kullanim)** | [The app (kovmate)](#ayar-uygulamasi) · [Flying clipboard](#ucan-pano) · [Managing the service](#servis) · [Keyboard/mouse commands](#cihaz-komutlari) · [Monitor commands](#monitor-komutlari) |
 | **4. [Configuration](#yapilandirma)** | [Config files](#config-dosyasi) · [New computer](#yeni-bilgisayar) · [Profile history](#gecmis) · [General settings](#genel-ayarlar) · [Language](#dil) · [Zones](#bolgeler) · [Hotkeys](#kisayollar) · [Quick Switch keys](#switch-keys) · [Monitors](#monitorler) |
 | **5. [Problems](#sorunlar)** | [Debugging](#hata-ayiklama) · [Troubleshooting](#sorun-giderme) |
 
@@ -154,7 +154,7 @@ when the installation ends.
 **In a terminal:**
 
 ```bash
-unzip ~/Downloads/kovmate-v2.2.zip -d ~/kovmate-install
+unzip ~/Downloads/kovmate-v26.12.zip -d ~/kovmate-install
 cd ~/kovmate-install/kovmate
 bash scripts/install-linux.sh --lang en          # install in the terminal
 bash scripts/install-linux.sh --lang en --web    # or install in the browser
@@ -259,12 +259,12 @@ automatically: `config.toml` → `config_<Name>.toml` (name from the computer na
 `ortak.toml` → `common_config.toml`, the old history folder → `config_backup`, this computer's config
 → `settings.json`. Stamps in old files are read too.
 
-Change the version number in the zip name (`v2.2`) to match the file you downloaded.
+Change the version number in the zip name (`v26.12`) to match the file you downloaded.
 
 #### Updating from the app and automatically
 
-**System → Settings → Update** updates kovmate without downloading and unpacking the package by hand. There are two places
-updates can come from:
+**System → About → Update** updates kovmate without downloading and unpacking the package by hand. The ⚙ button next to it opens
+the update settings. There are two places updates can come from:
 
 - **Internet:** already selected, no address needed. Updates come from `https://kemalover.github.io/kovmate-releases/`.
 - **My own source:** for computers without internet access. Enter the address of your own server or of a shared folder on the
@@ -281,12 +281,12 @@ You choose when it is installed:
   itself. If the source can't be reached it tries again within an hour. In the **Developer** view you can change **Check
   every**: a number and days, hours or minutes (for example 7 days, 2 hours, 30 minutes).
 
-**Use on all computers** (Detailed and Developer views) writes the source and the check interval to the shared settings.
-Press **Save** and take `common_config.toml` to the other computers; you don't have to type the address there. If one computer
-needs a different place, choose **Internet** or **My own source** on it; **Shared setting** goes back. The address of a network
+The source and the check interval are for all computers: they are written to the `[update]` section of `common_config.toml`, so
+you don't have to type the address again after taking the file to the other computers. If one computer needs a different place,
+tick **Only on this computer** there (Detailed and Developer views); untick it to go back to the shared one. The address of a network
 folder (`\\SERVER\share\kovmate` or `smb://server/share/kovmate`) works on both Windows and Linux.
 
-**Manual / Automatic** is chosen separately on each computer.
+**Manual / Automatic** is chosen separately on each computer. The same settings in the files: [Update settings](#update).
 
 When the installation finishes, the open page switches to the new version in the same tab. If you have unsaved changes it
 waits until you save them.
@@ -405,11 +405,11 @@ below the menu hides it.
 | | Quick setup | The setup wizard's settings on one page: computers (add/remove), monitors (scan, add by hand, serial number), which computer is connected to which monitor input, the default monitor, how to switch (edge/corner, Quick Switch keys, mouse follow); see [New computer](#yeni-bilgisayar) |
 | Advanced › My desk | Computers and monitors, Behavior, Profile | The settings pages below |
 | Advanced › Switch triggers | Edges and corners, Keyboard and mouse | The settings pages below |
-| System | Service | Status; start, stop, restart; enable/disable autostart; log (last N lines or live) |
+| System | Service | Status; start, stop, restart; enable/disable autostart; the **Live log** button opens System → Logs → Service log |
 | System | Diagnostics | Groups: **Report and hardware**, **Keyboard and mouse tests**, in the Developer view **Developer tools**. **Full diagnostics** (checks everything and writes the report to the logs folder) and **Download diagnostics package (zip)** / **Download as a single file (.md)** / **Copy to clipboard (.md)**, see [Logs folder and full diagnostics](#tani); this computer's hardware; Quick Switch test and keyboard follow test (optionally the service is stopped during the test and started again). In the Developer view also: config check, list devices and monitors, switch a monitor's input, monitor diagnostics (Linux), live pointer position, release keys, **Terminal** (type kovmate commands one after another, ↑/↓ previous commands, Ctrl+C / Stop) |
-| System | Settings | **Appearance and language** (language, light/dark/system theme, Simple/Detailed/Developer view), **Colour theme**, **Update** (source, manual / automatic; see [Updating](#guncelleme)), **Export all settings**, **Window and panel sizes** (widths and heights changed by dragging are kept for the next start; “Reset to default sizes”) |
-| System | Logs | How long logs are kept; **Activity log** (every action done in the app: commands, saving, import, download, editing by hand, history actions; click a line for details) and **Service log** (last N lines) tabs. Both refresh on their own while open; **Refresh** reloads at once, **↓ Newest first / ↑ Newest last** changes the order and is remembered. Enlarging the window shows all actions |
-| System | About | Version, operating system (with version and build number), **Update** (looks for a new version and installs it; opens Settings → Update if no update source is set), the release page and GitHub address, how to uninstall; in the Developer view also **Installation details** (folders and files as a tree; clicking a file name opens the file manager) |
+| System | Settings | **Appearance** (language, light/dark/system, level of detail Simple/Detailed/Developer, colour theme, window and panel sizes: widths and heights changed by dragging are kept for the next start; “Reset to default sizes”), **Shared folder** (see [Flying clipboard](#ucan-pano)), **Export all settings** |
+| System | Logs | How long logs are kept; **Activity log** (every action done in the app: commands, saving, import, download, editing by hand, history actions; click a line for details) and **Service log** (last N lines, live; **Clear screen** only empties the window, on Windows **Delete log** deletes the history; on Linux journald keeps the log) tabs. Both refresh on their own while open; in the **Options ▾** menu **Refresh** reloads at once, **↓ Newest first / ↑ Newest last** changes the order and is remembered. Enlarging the window shows all actions |
+| System | About | Version, operating system (with version and build number), **Update** (looks for a new version and installs it), the ⚙ next to it opens the update settings (source, manual / automatic; see [Updating](#guncelleme)), the release page and GitHub address, how to uninstall; in the Developer view also **Installation details** (folders and files as a tree; clicking a file name opens the file manager) |
 
 **View** (System → Settings): **Simple / Detailed / Developer**. It only changes how much is
 shown; the settings and files are the same. In the Simple view the descriptions are behind the ⓘ mark
@@ -426,13 +426,16 @@ end by themselves (live log, pointer position) are interrupted with **Stop**.
 
 Monitor and device commands use the **saved** config; if there are unsaved settings changes, a
 warning appears on the page. One command runs at a time. Lines in the output consoles are colored by
-level (info normal, warning yellow, error red, debug dim) and can be filtered with the **Info /
-Warning / Error / Debug** buttons (they also explain the colors); the box next to them shows only
-lines containing its text, and **Clear filter** brings everything back. The activity log
-has All / Successful / Failed and a text filter too. System → Logs → Log setting also applies to the
+level (info normal, warning yellow, error red, debug dim). Every log window has the same top row: on
+the left the title, **● Live** (hover for the last refresh time) and **Filter ▾**; on the right **Copy** and
+**Options ▾**. The filter menu has a text box and the **Info / Warning / Error / Debug** buttons (they also
+explain the colors), and **Clear filter** brings everything back; while a filter is on, the button is
+colored and shows what is selected. In the activity log the filter is All / Successful / Failed and text.
+Options holds, depending on the window, the number of lines, order, Refresh, Clear screen and delete. System → Logs → Log setting also applies to the
 activity log: “Do not keep a log” records no actions, “Last N days” deletes older ones. The terminal only runs kovmate commands (it is not a shell).
 
-System → Settings selects the **language** (TR / EN; written to `common_config.toml`, all computers),
+System → Settings selects the **language** (TR / EN; written to `common_config.toml`, all computers; choose
+a different one for a single computer on the Behavior page),
 the **theme** (Light / Dark / System; this computer only, `settings.json`), the **colour theme** and the
 **view** (Simple / Detailed / Developer; this computer only). Changing the theme does not change a config
 file, so it does not count as an unsaved change.
@@ -491,6 +494,48 @@ How it works:
 - For a computer without defined screens, “Create from monitors” on “Edges and corners” creates
   an estimated screen layout from the desk arrangement of the monitors connected to it.
 - The app closes by itself when the page is closed (or with “Close” at the top right).
+
+<a id="ucan-pano"></a>
+
+### Flying clipboard
+
+Even if the two computers are not on the same network, text you copy is carried to the other computer through a
+folder both can reach (a network share or a synced folder). First, in **System → Settings → Shared folder**, enter the
+folder's path on each computer (`\\server\share\folder`, `smb://server/share/folder` or `/mnt/share/folder`), press
+**Test the folder** on each computer and save. Once at least two computers see the folder, **Flying clipboard** appears in
+the left menu; turn each computer on in its **Settings** tab.
+
+- **With a shortcut (default):** select text and press **Ctrl+Alt+C** to copy and send it; paste it on the other
+  computer with **Ctrl+Alt+V**. Ctrl+C / Ctrl+V stay with each computer's own clipboard; pasting does not change the
+  local clipboard. Backup shortcuts Ctrl+Alt+Shift+C / V; all four can be changed or left empty.
+- **Every copy automatically:** every Ctrl+C is written to the folder; when you switch to the other computer (keyboard
+  or mouse arrives) it is taken into the clipboard if it was copied within 30 minutes and there is no newer copy there.
+- **History:** the last 20 entries across all computers (who copied, who took or pasted it and when); when full the
+  oldest is deleted. Entries can be copied again. **Clear history** deletes this computer's entries at once and the
+  others' while kovmate runs there.
+- Only text is carried, up to 20,000 characters. Copies marked by a password manager are not sent.
+- **Encryption** (Detailed view, off by default): turn it on if others can reach the folder and enter the same password
+  on every computer. The password never leaves the computer and is not written to settings files or diagnostics.
+
+Where the shortcuts do not work: windows running as administrator (Windows), remote desktop / Citrix windows, a few
+programs that ignore Ctrl+Insert / Shift+Insert. If the selection cannot be copied, only text copied with Ctrl+C in the
+last 30 seconds is sent. On Windows AltGr = Ctrl+Alt, so if AltGr+C / AltGr+V types a character in your keyboard layout
+the app warns you; you can change the shortcut. On GNOME, log out and back in once for the new extension; on other Linux
+desktops only the automatic option works (needs `wl-clipboard` or `xclip`). Security software on company computers
+may block sending virtual keys.
+
+<a id="ortak-profil"></a>
+
+### Carrying the profile through a shared folder
+
+If the computers have a shared folder set, settings can be carried over without copying files: **Profile → Import/export → Shared folder**.
+
+- **Send to the shared folder** puts the saved settings in the folder. With **Send automatically on every save** they go by themselves after Save.
+- When kovmate is opened on the other computer it shows **New profile available**. **See the differences and take** lists what will change; nothing
+  changes until you press **Take**. The previous settings stay in the profile history.
+- If the profile also changes the update address, you are asked separately whether to keep the old one.
+- If settings were changed on both computers, you choose which one stays.
+- Shared settings are carried over. Each computer's own file (zones, fine tuning) is in the folder only as a backup.
 
 <a id="servis"></a>
 
@@ -622,7 +667,9 @@ Rules:
 
 - If there is no `common_config.toml`, everything is read from `config_<Name>.toml` (single-file layout; v1.8
   and earlier).
-- If a shared setting is also written in `config_<Name>.toml`, the one in `common_config.toml` applies; `check`
+- Behavior settings, the language, the flying clipboard and the update settings can differ per computer: what is written in
+  `config_<Name>.toml` replaces the shared value on that computer (list: [General settings](#genel-ayarlar)).
+- If any other shared setting (channels, monitors, Quick Switch keys, keyboard follow) is also written in `config_<Name>.toml`, the one in `common_config.toml` applies; `check`
   says which line was ignored. A computer-specific setting written in `common_config.toml` is ignored.
 - Hotkeys in `config_<Name>.toml` are added to the shared hotkeys; if the same keys are also in
   `common_config.toml`, the shared one applies.
@@ -738,8 +785,12 @@ kovmate restore 12           # restore (the current version is added to the hist
 ### General settings (`[general]`)
 
 `channels`, `display_force`, `quick_switch_mode`, `quick_switch_devices`, `quick_switch_cids`,
-`follow_keyboard` and `language` are in **`common_config.toml`** (the same on all computers); the others
-are in `config_<Name>.toml`. In the single-file layout they are all in `config_<Name>.toml`.
+`follow_keyboard`, `follow_mouse`, `mouse_switch_button`, `safe_targets` and `language` are in **`common_config.toml`** (all
+computers); the others are in `config_<Name>.toml`. In the single-file layout they are all in `config_<Name>.toml`.
+
+**A value for one computer:** `language`, `display_force`, `follow_mouse`, `mouse_switch_button`, `safe_targets`,
+`devices_follow_displays` and `manual_switch_display` can also be written in a computer's `config_<Name>.toml`; what is written
+there applies on that computer only. In the app, click the computer's column on the Behavior page; ↺ goes back to the shared value.
 
 | Setting | Default | Description |
 |---|---|---|
@@ -757,6 +808,18 @@ are in `config_<Name>.toml`. In the single-file layout they are all in `config_<
 | `safe_targets` | `true` | Automatic switches (edges and corners, “no monitor left”, mouse follow) never take the keyboard and mouse to a computer where kovmate was never seen. See [Safety and pausing](#guvenlik). |
 | `language` | `tr` | Language of the messages, the log, the settings app and the config comments: `tr` or `en`. See [Language](#dil). |
 
+<a id="update"></a>
+
+**Update settings (`[update]`):** in `common_config.toml` for all computers; a line written in a computer's `config_<Name>.toml`
+replaces it on that computer only.
+
+```toml
+[update]
+source = "internet"   # the built-in address; or your own: "http://…", "smb://server/share/kovmate"
+period = "1d"         # how often automatic update checks: "30m", "12h", "1d"
+mode = "manual"       # "manual" | "auto"; only in config_<Name>.toml
+```
+
 **Removing / adding back a computer:** In the config of every remaining computer change the
 `channels` list, e.g. `channels = [1, 2]` when removing channel 3. Then run
 `kovmate restart`. You do not need to delete the zones and hotkeys for channel 3; the
@@ -766,7 +829,7 @@ service skips them. When the computer comes back, add it to the list again.
 
 **Language (`language`):** Turkish is the default. For English write `language = "en"` under
 `[general]` in `common_config.toml` (or click **EN** in the settings app), then `kovmate restart`.
-The language is the same on all computers; the commands, the log, notifications, the settings
+The language is for all computers; to use a different one on a computer, write the same line in its `config_<Name>.toml`. The commands, the log, notifications, the settings
 app and the config comments generated by the settings app use it. The installers take the
 language from the existing config; on first installation `--lang en` (Linux) / `-Lang en`
 (Windows) can be given, which also writes it to the config. To see a single command in another

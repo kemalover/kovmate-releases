@@ -51,6 +51,20 @@ try:
 except ImportError:  # pragma: no cover
     kovmate_monitor = None
 
+try:
+    import kovmate_clipboard
+except ImportError:  # pragma: no cover
+    kovmate_clipboard = None
+try:
+    import kovmate_shared
+except ImportError:  # pragma: no cover
+    kovmate_shared = None
+
+try:
+    import kovmate_profile
+except ImportError:  # pragma: no cover
+    kovmate_profile = None
+
 MODEL_VERSION = 1
 HERE = os.path.dirname(os.path.abspath(__file__))
 UI_FILE = (kovmate_i18n.data_file("setup_ui.html") if kovmate_i18n
@@ -65,6 +79,8 @@ LOCAL_GENERAL_FIELDS = [
     ("cooldown_ms", 1500, "iki geçiş arası en az süre (ms)"),
     ("switch_when_locked", True, "ekran kilitliyken bölge ve kısayollarla geçiş yapılsın mı"),
     ("follow_keyboard_target", None, "klavye takibinde farenin önce gideceği kanal"),
+    ("clipboard", None, 'uçan pano bu bilgisayarda: "off" | "both" (gönder ve al) | "send" | "receive"'),
+    ("shared_folder", None, "bilgisayarların ortak klasörü, bu bilgisayardaki yoluyla (uçan pano kovmate-clip/ alt klasörünü kullanır)"),
 ]
 SHARED_GENERAL_FIELDS = [
     ("quick_switch_mode", "control",
@@ -83,8 +99,14 @@ SHARED_GENERAL_FIELDS = [
      "klavye ve fareyi götürmesin (varsayılan true)"),
     ("mouse_switch_button", None, 'farenin bu düğmesine basınca sıradaki bilgisayara geçilir: '
      '"none" | "gesture" (başparmak hareket düğmesi) | tuş kodu, ör. 0x00C3'),
-    ("update_source", None, 'güncellemelerin alınacağı yer: "internet" | "http://…" | "smb://sunucu/paylasim/kovmate"'),
-    ("update_period", None, "otomatik güncelleme açıksa kaç dakikada bir bakılsın (1440 = günde bir)"),
+    ("clipboard_send", None, 'uçan pano: "key" = kısayolla kopyala ve gönder / ortak alandan yapıştır, '
+     '"auto" = her kopya gönderilir, geçişte panoya alınır'),
+    ("clipboard_send_keys", None, 'uçan pano: kopyala ve gönder kısayolları (varsayılan ["Ctrl+Alt+C", "Ctrl+Alt+Shift+C"])'),
+    ("clipboard_paste_keys", None, 'uçan pano: ortak alandan yapıştır kısayolları (varsayılan ["Ctrl+Alt+V", "Ctrl+Alt+Shift+V"])'),
+    ("clipboard_max_chars", None, "uçan panoda en uzun metin (karakter, varsayılan 20000)"),
+    ("clipboard_max_age", None, "gelen metin kaç dakika içinde kendiliğinden panoya alınsın (varsayılan 30)"),
+    ("clipboard_history", None, "uçan pano geçmişinde tutulan kayıt (bütün bilgisayarlarda toplam, varsayılan 20)"),
+    ("clipboard_encrypt", None, "uçan pano kayıtları şifrelensin (her bilgisayarda aynı parola girilir)"),
 ]
 GENERAL_FIELDS = LOCAL_GENERAL_FIELDS + SHARED_GENERAL_FIELDS
 DEVICE_FIELDS = [
@@ -99,7 +121,7 @@ SHARED_KEYS = set(core.SHARED_GENERAL)
 SHARED_ONLY = SHARED_KEYS - set(core.OVERRIDABLE_GENERAL)
 DEVICE_KEYS = {k for k, _, _ in DEVICE_FIELDS}
 KNOWN_TABLES = {"general", "devices", "zone", "hotkey", "display", "layout", "quick_switch",
-                "computer", "screen"}
+                "computer", "screen", "update"}
 
 CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
 EDGES = ("left", "right", "top", "bottom")
@@ -268,14 +290,21 @@ def primary_index(computer):
 
 def sem_hash(text):
     """Dosyanın AYAR içeriğinin imzası: açıklamalar, damga, boşluklar ve varsayılan dil satırı
-    sayılmaz. Yalnız açıklaması değişen (ör. sürüm satırı) dosya "değişmemiş" kabul edilir."""
+    sayılmaz. Yalnız açıklaması değişen (ör. sürüm satırı) dosya "değişmemiş" kabul edilir. Güncelleme ayarının
+    [general]'daki eski yazılışı ile [update] bölümü aynı içeriktir."""
     try:
         data = parse_config_text(text)
     except SetupError:
         return None
     g = data.get("general")
-    if isinstance(g, dict) and g.get("language", "tr") == "tr":
+    shared = isinstance(g, dict) and "this_channel" not in g      # bilgisayara özel değer varsayılana eşitken de anlamlıdır
+    if shared and g.get("language", "tr") == "tr":
         g.pop("language", None)
+    if shared and g.get("update_source"):
+        if kovmate_update and g["update_source"] == kovmate_update.DEFAULT_SOURCE:
+            g["update_source"] = "internet"
+        if g.get("update_period") == 1440:
+            g.pop("update_period")
     raw = json.dumps(data, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12]
 
@@ -283,9 +312,7 @@ def sem_hash(text):
 def parse_config_text(text):
     text = text.lstrip("﻿")
     try:
-        if core.tomllib is not None:
-            return core.tomllib.loads(text)
-        return core._mini_toml_loads(text)
+        return core.flat_update(core.tomllib.loads(text) if core.tomllib is not None else core._mini_toml_loads(text))
     except Exception as e:
         raise SetupError(T('config okunamadı: {0}').format(e))
 
@@ -819,6 +846,26 @@ def _sep(L, *lines):
     L.append("# " + "-" * 75)
 
 
+def _update_lines(source, period, mode=None, local=False):
+    """[update] bölümü; hiç ayarlanmamışsa yazılmaz (var olan config'e kendiliğinden eklenmez). local: config_<Ad>.toml,
+    yalnız ortak değerin yerine geçen alanlar."""
+    if source is None and period is None and mode is None:
+        return []
+    if source == "internet" and kovmate_update:
+        source = kovmate_update.DEFAULT_SOURCE
+    L = ["", "[update]".ljust(40) + "  # " + T("bu bilgisayara özel; yazılmayan alan common_config.toml'dan gelir") if local else "[update]"]
+    if source is not None:
+        L.append(_line("source", source, T('güncellemelerin alınacağı yer: "http://…" | "smb://sunucu/paylasim/kovmate"')))
+        period = 1440 if period is None and not local else period
+    if period is not None:
+        good = isinstance(period, int) and not isinstance(period, bool) and period > 0
+        L.append(_line("period", core.period_text(period) if good else period,
+                       T('otomatik güncelleme açıksa denetim aralığı: "30m" dakika, "12h" saat, "1d" gün')))
+    if mode is not None:
+        L.append(_line("mode", mode, T('"manual" = yalnız siz isteyince, "auto" = servis kendiliğinden kurar')))
+    return L
+
+
 def generate_shared(model):
     """common_config.toml gövdesi (damgasız). Tüm bilgisayarlarda aynı olmalıdır."""
     names = {c["channel"]: c["name"] for c in model["computers"]}
@@ -835,6 +882,7 @@ def generate_shared(model):
     msd = sg.get("manual_switch_display")
     if msd not in (None, "none") and msd not in {m.get("name") for m in model["monitors"]}:
         sg["manual_switch_display"] = None   # silinen / yeniden adlandırılan monitör
+    upd = _update_lines(sg.pop("update_source", None), sg.pop("update_period", None))
     for k, default, comment in SHARED_GENERAL_FIELDS:
         v = sg.pop(k, default)
         if v is not None:
@@ -842,6 +890,7 @@ def generate_shared(model):
     for k, v in sg.items():
         if v is not None and k in SHARED_KEYS:
             L.append(_line(k, v))
+    L += upd
     _sep(L, T("BİLGİSAYARLAR: kanal = klavyedeki Hızlı Geçiş tuşu."))
     for c in model["computers"]:
         L += ["", "[[computer]]", _line("channel", c["channel"]), _line("name", c["name"]),
@@ -914,6 +963,7 @@ def generate_local(model, channel):
          "", "[general]",
          _line("this_channel", ch, T("bu bilgisayarın kanal numarası (klavyedeki 1/2/3)"))]
     g = dict(comp.get("general") or {})
+    upd = _update_lines(g.pop("update_source", None), g.pop("update_period", None), g.pop("update_mode", None), local=True)
     for k, default, comment in LOCAL_GENERAL_FIELDS:
         v = g.pop(k, default)
         if v is not None:
@@ -922,7 +972,7 @@ def generate_local(model, channel):
         if k in ("this_channel",) or k in SHARED_ONLY or v is None:
             continue
         L.append(_line(k, v, T("bu bilgisayara özel; ortak değerin yerine geçer") if k in SHARED_KEYS else None))
-    L += ["", "[devices]"]
+    L += upd + ["", "[devices]"]
     d = dict(comp.get("devices") or {})
     for k, default, comment in DEVICE_FIELDS:
         L.append(_line(k, d.pop(k, default), T(comment)))
@@ -1149,13 +1199,14 @@ def locate_errors(check, local_text, shared_text):
                     break
             break
         else:
-            m = re.match(r"([a-z_]+)\s*=", msg)
+            m = re.match(r"(?:\[update\] )?([a-z_]+)\s*=", msg)
             if m:
-                e["page"] = "settings"
-                e["field"] = {"t": "setting", "name": m.group(1), "f": m.group(1)}
+                upd = msg.startswith("[update]")
+                e["page"] = "about" if upd else "settings"
+                e["field"] = {"t": "setting", "name": "update" if upd else m.group(1), "f": m.group(1)}
                 for f, text in (("local", local_text), ("common", shared_text)):
                     i = next((i for i, l in enumerate((text or "").split("\n"))
-                              if re.match(rf"\s*{m.group(1)}\s*=", l)), None)
+                              if re.match(rf"\s*{'(?:update_)?' if upd else ''}{m.group(1)}\s*=", l)), None)
                     if i is not None:
                         e["file"], e["from"], e["to"] = f, i, i
                         break
@@ -1568,6 +1619,8 @@ def load_state(cfg_path):
     fresh = model is None
     if model is None:
         model = new_model()
+    if cfg_text is None and sh_text is None:       # yeni config: [update] bölümü baştan yazılır
+        model["shared_general"].setdefault("update_source", "internet")
     this_ch = None
     try:
         if sh_text is not None and kovmate_history.body_hash(sh_text) != model.get("shared_hash"):
@@ -1662,6 +1715,19 @@ def _known(c, this_ch):
             or c.get("stamp") is not None or bool(c.get("zones")))
 
 
+def restart_service(d):
+    """Kaydedilen ya da alınan ayarlar kullanılsın diye servisi yeniden başlatır: {"ok", "output"}."""
+    script = os.path.join(HERE, "kovmate.py")
+    try:
+        r = subprocess.run([_python_for_commands(), script, "--config", d, "restart"],
+                           capture_output=True, text=True, timeout=90,
+                           env=dict(os.environ, KOVMATE_STOP_REASON="save"),
+                           creationflags=core.WIN_NO_WINDOW if core.IS_WINDOWS else 0)
+        return {"ok": r.returncode == 0, "output": (r.stdout + r.stderr).strip()}
+    except (OSError, subprocess.SubprocessError) as e:
+        return {"ok": False, "output": str(e)}
+
+
 def save_this(cfg_path, model, channel, restart=False):
     """Klasöre yazar: common_config.toml ve bilinen tüm bilgisayarların config_<Ad>.toml'u
     (ayarları değişmeyen dosya olduğu gibi kalır). Bilgisayar adı değiştiyse eski dosya silinir
@@ -1673,6 +1739,11 @@ def save_this(cfg_path, model, channel, restart=False):
     me = find_computer(model, ch)
     if me is None:
         raise SetupError(T("kanal {0} için bilgisayar yok").format(ch))
+    if kovmate_update:
+        g = me.setdefault("general", {})
+        kovmate_update.adopt_legacy(d, g)
+        if not os.path.exists(cfg_path):      # ilk kayıttan önce seçilen kaynak ve aralık bütün bilgisayarlar için
+            model["shared_general"].update({k: g.pop(k) for k in ("update_source", "update_period") if k in g})
     # Ayarları değişmeyen dosya (yalnız açıklaması farklı olsa da) olduğu gibi bırakılır
     shared = None
     old_sp = core.shared_path(cfg_path)
@@ -1750,6 +1821,8 @@ def save_this(cfg_path, model, channel, restart=False):
         os.remove(cfg_path)                            # v1.x config_<Ad>.toml
         removed.append(cfg_path)
     core.set_local_settings(d, active_config=os.path.basename(my_path), channel=ch)
+    if kovmate_update:
+        kovmate_update.drop_legacy(d)
     os.makedirs(os.path.dirname(setup_path(my_path)), exist_ok=True)
     with open(setup_path(my_path), "w", encoding="utf-8") as f:
         json.dump(model, f, ensure_ascii=False, indent=1)
@@ -1765,16 +1838,68 @@ def save_this(cfg_path, model, channel, restart=False):
         if a.get("state") == "blocked":
             restart = False        # servis zaten başlamaz; nedenini uygulama gösterir
     if restart:
-        script = os.path.join(HERE, "kovmate.py")
-        try:
-            r = subprocess.run([_python_for_commands(), script, "--config", d, "restart"],
-                               capture_output=True, text=True, timeout=90,
-                               env=dict(os.environ, KOVMATE_STOP_REASON="save"),
-                               creationflags=core.WIN_NO_WINDOW if core.IS_WINDOWS else 0)
-            res["restart"] = {"ok": r.returncode == 0, "output": (r.stdout + r.stderr).strip()}
-        except (OSError, subprocess.SubprocessError) as e:
-            res["restart"] = {"ok": False, "output": str(e)}
+        res["restart"] = restart_service(d)
     return res
+
+
+def save_update(d, changes, shared=False):
+    """Güncelleme ayarlarını değiştirip kaydeder (Güncelleme kartı, `kovmate update`): bu bilgisayarın config_<Ad>.toml'unda
+    ya da (shared) common_config.toml'da.
+    Dönüş: None = yazıldı, "" = yazılacak config yok (yok ya da eski düzende), metin = hata."""
+    path = core.resolve_config_arg(d)
+    lang = kovmate_i18n.language() if kovmate_i18n else None
+    try:
+        if not os.path.exists(path) or not os.path.exists(os.path.join(d, core.SHARED_FILE)):
+            return ""
+        st = load_state(path)
+        me = find_computer(st["model"], st["this_channel"]) if st["this_channel"] else None
+        if me is None:
+            return ""
+        g = me.setdefault("general", {})
+        old = {k: v for k, v in core.local_settings(d).items() if k in kovmate_update.LEGACY_KEYS}
+        kovmate_update.adopt_legacy(d, g)
+        if shared:
+            g = st["model"]["shared_general"]
+        for k, v in changes.items():
+            if v is None:
+                g.pop(k, None)
+            else:
+                g[k] = v
+        kovmate_update.drop_legacy(d)          # save_this kaldırılan alanı eskisinden geri koymasın
+        ok = False
+        try:
+            r = save_this(path, st["model"], st["this_channel"])
+            ok = r["ok"]
+        finally:
+            if not ok and old:
+                core.set_local_settings(d, **old)
+        return None if ok else r["check"]
+    finally:
+        if lang:
+            core.i18n_set_language(lang)
+
+
+def model_language(model, channel):
+    """Bu bilgisayarın dili: kendine özel yazılmışsa o, yoksa ortak."""
+    c = (find_computer(model, channel) if channel and model.get("computers") else None) or {}
+    return (c.get("general") or {}).get("language") or (model.get("shared_general") or {}).get("language") or "tr"
+
+
+def update_sync(cfg_path):
+    """Güncelleme ayarları sayfanın dışında da yazılır (kart, `kovmate update`): sayfadaki model dosyalarla eşitlensin."""
+    def part(text):
+        g = parse_config_text(text).get("general") or {}
+        return g, {"general": {k: g[k] for k in ("update_source", "update_period", "update_mode") if k in g},
+                   "stamp": kovmate_history.parse_stamp(text), "hash": kovmate_history.body_hash(text), "sem": sem_hash(text)}
+    try:
+        g, mine = part(_read(cfg_path))
+        _, common = part(_read(os.path.join(os.path.dirname(os.path.abspath(cfg_path)), core.SHARED_FILE)))
+        if common["general"].get("update_source") == getattr(kovmate_update, "DEFAULT_SOURCE", None):
+            common["general"]["update_source"] = "internet"         # modeldeki yazılışı
+        common["general"].pop("update_mode", None)
+        return {"channel": int(g["this_channel"]), "local": mine, "shared": common}
+    except (OSError, SetupError, KeyError, TypeError, ValueError):
+        return None
 
 
 def export_files(model, channel, this_ch, cfg_dir=None):
@@ -2333,6 +2458,7 @@ def system_info(cfg_path):
     info["settings_path"] = core.settings_path(d)
     info["home_dir"] = core.home_of(d)
     info["update"] = kovmate_update.info(d) if kovmate_update else None
+    info["update_sync"] = update_sync(core.resolve_config_arg(cfg_path))
     info["activity_path"] = Activity(d).path
     try:
         h = kovmate_history.History(cfg_dir=d)
@@ -2857,14 +2983,119 @@ class SetupServer:
     def url(self):
         return f"http://127.0.0.1:{self.port}/?t={self.token}"
 
-    @staticmethod
-    def _set_lang(model):
+    def _set_lang(self, model):
         if kovmate_i18n and isinstance(model, dict):
-            core.i18n_set_language((model.get("shared_general") or {}).get("language", "tr"))
+            core.i18n_set_language(model_language(model, core.local_settings(self.cfg_dir).get("channel")))
 
     @property
     def cfg_dir(self):
         return os.path.dirname(os.path.abspath(self.cfg_path))
+
+    def shared_api(self, req):
+        """Ortak klasör: status (klasöre dokunmaz, hatırlanan), check (kimlik yazar + görülenler; "Klasörü dene" ve açılış).
+        Klasör sayfadaki (kaydedilmemiş olabilir) hâlden gelir, yoksa kayıtlı config'ten."""
+        if kovmate_shared is None:
+            raise SetupError(T("HATA: kovmate_shared.py bulunamadı (programla aynı klasörde olmalı)"))
+        try:
+            saved = core.load_config(self.cfg_path) if os.path.exists(self.cfg_path) else dict(core.DEFAULTS)
+        except (SystemExit, Exception):
+            saved = dict(core.DEFAULTS)
+        folder = req["folder"] if "folder" in req else kovmate_shared.folder_of(saved)
+        folder = folder.strip() if isinstance(folder, str) and folder.strip() else None
+        me = str(req.get("me") or core.this_computer_name(saved))
+        if str(req.get("action") or "status") == "check":
+            return kovmate_shared.check(folder, me, core.machine_dir())
+        return kovmate_shared.cached(folder, me, core.machine_dir())
+
+    def clipboard_api(self, req):
+        """Uçan pano: durum, klasörü dene, geçmiş, temizle, geçmişten kopyala, parola. Klasör ve ayarlar sayfadaki
+        (kaydedilmemiş olabilir) hâlden gelir; metin içeriği yalnız geçmiş ve kopyalama yanıtında döner."""
+        if kovmate_clipboard is None:
+            raise SetupError(T("HATA: kovmate_clipboard.py bulunamadı (programla aynı klasörde olmalı)"))
+        C = kovmate_clipboard
+        act = str(req.get("action") or "status")
+        cfg = {k: v for k, v in (req.get("cfg") or {}).items() if str(k).startswith("clipboard") or k == "shared_folder"}
+        try:
+            saved = core.load_config(self.cfg_path) if os.path.exists(self.cfg_path) else dict(core.DEFAULTS)
+        except (SystemExit, Exception):
+            saved = dict(core.DEFAULTS)
+        me = str(req.get("me") or core.this_computer_name(saved))
+        local = core.local_settings(self.cfg_dir)
+        if act == "status":
+            st = C.status(cfg, local, core.clipboard_state_path())
+            st["me"] = me
+            return st
+        if act == "password":
+            pw = req.get("password")
+            if not pw:
+                core.set_local_settings(self.cfg_dir, clipboard_key=None)
+                self.log("clipboard", T("uçan pano parolası silindi"), True)
+                return {"ok": True, "key_set": False}
+            try:
+                key = C.key_from_password(pw)
+            except C.ClipError as e:
+                return {"ok": False, "error": str(e)}
+            core.set_local_settings(self.cfg_dir, clipboard_key=key)
+            self.log("clipboard", T("uçan pano parolası girildi"), True)
+            return {"ok": True, "key_set": True, "key_check": C.key_check(key)}
+        try:
+            C.check_config(cfg)
+        except ValueError as e:
+            return {"ok": False, "error": str(e)}
+        folder = C.settings_of(cfg)["folder"]
+        if not folder:
+            return {"ok": False, "error": T("Ortak klasör yazılmamış.")}
+        if act == "test":
+            return C.test_folder(folder, me)
+        if act == "history":
+            return C.history(cfg, local, me)
+        if act == "clear":
+            r = C.clear_history(cfg, me)
+            self.log("clipboard", T("uçan pano geçmişi temizlendi"), bool(r.get("ok")))
+            return r
+        if act == "copy":
+            r = C.find_text(cfg, local, me, str(req.get("id") or ""))
+            if not r.get("ok"):
+                return r
+            try:
+                C.system_clipboard().set_text(r["text"])
+            except Exception as e:
+                return {"ok": False, "error": T("Panoya yazılamadı: {0}").format(e)}
+            return {"ok": True}
+        raise SetupError(T("geçersiz değer: {0}").format(act))
+
+    def profile_api(self, req):
+        """Profilin ortak klasörü: durum, kendiliğinden gönderme ayarı, gönder, al."""
+        P = kovmate_profile
+        if P is None:
+            raise SetupError(T("HATA: kovmate_profile.py bulunamadı (programla aynı klasörde olmalı)"))
+        act = str(req.get("action") or "status")
+        try:
+            if act == "status":
+                return P.status(self.cfg_path)
+            if act == "settings":
+                core.set_local_settings(self.cfg_dir, profile_autosend=True if req.get("auto") else None)
+                return P.status(self.cfg_path)
+            if act == "send":
+                r = P.send(self.cfg_path, req.get("replace"))
+                if r["ok"]:
+                    self.log("profile", T("profil ortak klasöre gönderildi: {0}").format(r["folder"]))
+                return r
+            if act == "take":
+                r = P.take(self.cfg_path, req.get("seen"), req.get("update"))
+                if r.get("taken"):
+                    if core.activation_gated(self.cfg_dir) and (core.activation_state(self.cfg_path) or {}).get("state") in (None, "blocked"):
+                        core.activate(self.cfg_path)
+                    if req.get("restart") and (core.activation_state(self.cfg_path) or {}).get("state") != "blocked":
+                        r["restart"] = restart_service(self.cfg_dir)
+                    self.log("profile", T("profil ortak klasörden alındı: {0}").format(r.get("writer") or r["folder"]),
+                             r.get("restart", {}).get("ok", True), r.get("restart", {}).get("output"))
+                return r
+        except P.ProfileError as e:
+            # "error" alanı sayfada bildirim açar; klasöre ulaşılamaması kartın içinde gösterilir
+            return {"ok": False, "state": "error", "problem": str(e), "folder": P.find_folder(self.cfg_path),
+                    "auto": bool(core.local_settings(self.cfg_dir).get("profile_autosend"))}
+        raise SetupError(T("geçersiz değer: {0}").format(act))
 
     def log(self, action, detail="", ok=True, output=None):
         try:
@@ -2961,7 +3192,7 @@ class SetupServer:
             self.log("history", T("config geçmişinin tamamı silindi"))
             return {"ok": True}
         if path == "/api/run":
-            lang = ((req.get("model") or {}).get("shared_general") or {}).get("language")
+            lang = model_language(req["model"], core.local_settings(self.cfg_dir).get("channel")) if req.get("model") else None
             steps = build_command(req.get("cmd"), req.get("params") or {})
             return self.jobs.start(steps, self.cfg_dir, lang, title=req.get("title") or req.get("cmd"),
                                    on_done=self._job_done).info(0)
@@ -3087,9 +3318,15 @@ class SetupServer:
             self.log("edit", T("elle düzenlendi: {0}").format(req.get("name")), res["ok"],
                      None if res["ok"] else res.get("check"))
             return res
+        if path == "/api/shared":
+            return self.shared_api(req)
+        if path == "/api/clipboard":
+            return self.clipboard_api(req)
+        if path == "/api/profile":
+            return self.profile_api(req)
         if path == "/api/prefs":
             prefs = {k: v for k, v in (req.get("prefs") or {}).items() if k in ("theme", "color_theme", "log_days", "ui_sizes", "ui_level", "keys_layout", "log_order",
-                                                                               "update_source", "update_from", "update_mode", "update_period")}
+                                                                               "update_source", "update_from", "update_mode", "update_period", "update_own")}
             if "ui_sizes" in prefs:
                 prefs["ui_sizes"] = clean_ui_sizes(prefs["ui_sizes"])
             if prefs.get("theme") not in (None, "light", "dark", "system"):
@@ -3106,12 +3343,11 @@ class SetupServer:
                 n = prefs["update_period"]
                 if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= 365 * 24 * 60:
                     raise SetupError(T("geçersiz değer: {0}").format(n))
-            if prefs.get("update_from") not in (None, "internet", "own", "shared"):
-                raise SetupError(T("geçersiz değer: {0}").format(prefs["update_from"]))
+            if prefs.get("update_from") not in (None, "internet") or prefs.get("update_own") not in (None, True, False):
+                raise SetupError(T("geçersiz değer: {0}").format(prefs.get("update_from") or prefs.get("update_own")))
             if "update_source" in prefs and kovmate_update:
-                prefs.setdefault("update_from", "own")      # adres yazan kendi kaynağını kullanıyordur
                 try:
-                    prefs["update_source"] = kovmate_update.clean_source(prefs["update_source"]) or None
+                    kovmate_update.clean_source(prefs["update_source"])
                 except kovmate_update.UpdateError as e:
                     raise SetupError(str(e))
             if prefs.get("keys_layout") not in (None, "frames", "table"):
@@ -3126,15 +3362,28 @@ class SetupServer:
                     prefs["log_days"] = -2
                 if not -1 <= prefs["log_days"] <= 3650:
                     raise SetupError(T("geçersiz değer: {0}").format(req["prefs"]["log_days"]))
-            core.set_local_settings(self.cfg_dir, **prefs)
-            if prefs.get("update_mode") == "auto" and kovmate_update:
+            asked = dict(prefs)
+            # güncelleme ayarları config_<Ad>.toml [update]'te (26.12); diğer tercihler settings.json'da
+            upd = {k[7:]: prefs.pop(k) for k in [k for k in prefs if k.startswith("update_")]}
+            if upd.pop("from", None) == "internet":
+                upd["source"] = "internet"
+            if not upd.get("source"):
+                upd.pop("source", None)                 # adres silinince son kaynak geçerli kalır
+            if prefs:
+                core.set_local_settings(self.cfg_dir, **prefs)
+            if upd and kovmate_update:
+                try:
+                    kovmate_update.save(self.cfg_dir, **upd)
+                except kovmate_update.UpdateError as e:
+                    raise SetupError(str(e))
+            if upd.get("mode") == "auto" and kovmate_update:
                 kovmate_update.forget_check()
-            if "ui_sizes" in prefs and prefs["ui_sizes"] is not None or set(prefs) == {"log_order"}:
+            if "ui_sizes" in prefs and prefs["ui_sizes"] is not None or set(asked) == {"log_order"}:
                 pass  # boyut sürüklemeleri ve günlük sırası işlem kaydını doldurmasın; yalnız sıfırlama yazılır
-            elif prefs:
+            elif asked:
                 self.log("prefs", ", ".join(
                     (f"{k} = {v}" if k != "ui_sizes" else T("pencere ve panel boyutları varsayılana döndü"))
-                    for k, v in prefs.items()))
+                    for k, v in asked.items()))
             return {"prefs": core.local_settings(self.cfg_dir)}
         if path == "/api/activity":
             act = Activity(self.cfg_dir)

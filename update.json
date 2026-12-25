@@ -1,33 +1,39 @@
 {
- "version": "2.2",
- "built": "2026-12-24T20:15:33Z",
- "date": "2026-12-24",
+ "version": "26.12",
+ "built": "2026-12-25T18:43:58Z",
+ "date": "2026-12-25",
  "zip": {
-  "file": "archive/kovmate-v2.2.zip",
-  "sha256": "707b6d9e1e1b93334e2a99ef03ad8c80c9834cb33624032448147028668b37d3"
+  "file": "archive/kovmate-v26.12.zip",
+  "sha256": "d544225e58fdc175dd5ca87e5fa8f936bec472709df215a8012e9eb7cbe27d87"
  },
  "changes": {
   "tr": [
-   "Resmî sürüm: 2.1 adaylarındaki bütün yenilikler",
-   "Klavye, fare ya da alıcı kapatılıp açılınca, uyuyunca geçişler şaşmıyor",
-   "Günlükler canlı yenileniyor; sayfa her açıldığında yeni sürüme bakılıyor",
-   "Güncelleme bildiriminde sürümün üzerine gelince yenilikler görünür"
+   "Uçan pano: kopyaladığınız metin ortak bir klasör üzerinden diğer bilgisayara gider (Ctrl+Alt+C gönder, Ctrl+Alt+V yapıştır)",
+   "Pano geçmişi: son 20 kayıt, kim kopyaladı, kim aldı; listeden yeniden kopyalama",
+   "Ayarlar ortak klasörden taşınır: gönderin, diğer bilgisayarda farkları görüp alın",
+   "İsteğe bağlı şifreleme; sürüm numarası artık yıl.ay (26.12)",
+   "Güncelleme ayarları Hakkında sayfasında ⚙ düğmesinde; Ayarlar sayfası yeniden düzenlendi",
+   "Ortak ayarlar istenirse tek bir bilgisayarda farklı olabilir (dil, davranış, güncelleme kaynağı)",
+   "Günlük pencereleri sadeleşti: Filtre ve Seçenekler menüleri; servis günlüğünü silme"
   ],
   "en": [
-   "Official release: everything from the 2.1 candidates",
-   "Switching stays correct after the keyboard, mouse or receiver sleeps or is turned off and on",
-   "Logs refresh live; a new version is looked for every time the page opens",
-   "Point at the version in the update note to see what is new"
+   "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
+   "Clipboard history: the last 20 entries, who copied and who received; copy again from the list",
+   "Settings travel through the shared folder: send them, see the differences on the other computer and take them",
+   "Optional encryption; version numbers are now year.month (26.12)",
+   "Update settings are on the About page behind the ⚙ button; the Settings page has a new layout",
+   "Shared settings can differ on a single computer if you want (language, behavior, update source)",
+   "Simpler log windows: Filter and Options menus; delete the service log"
   ]
  },
  "files": {
   "folder": "kovmate",
   "sha256": {
-   "data/BUILD": "f0a7779e24fc37f19584b5dc6243ba540833ce43e70f30a2e89c03f401fa27c5",
-   "data/VERSION": "5d43fc4b98938fad12641b4620e757b00d80de17a0715bf7ed816b33ac41df47",
-   "data/gnome-extension/kovmate@local/extension.js": "3967796eaceb9625e9e077dcc99bcb65c1e1c3fb41c6c986bf3ea69e64799225",
+   "data/BUILD": "783fdbab69cad597e8db39760948e8d55d1a118905e09ccc6a677fc3c1b01ffa",
+   "data/VERSION": "ecded27a6c811c2baef137a0bf34628bfdfe5b3ab91c4d967439de17d3bf6cdf",
+   "data/gnome-extension/kovmate@local/extension.js": "c33ae577b430c3074475f846f911fa7fd81d74595045776c0c39146b42117841",
    "data/gnome-extension/kovmate@local/metadata.json": "f828f70139e577a39e62dd36a237f0af4546405a2c27f419bb63d154c535006e",
-   "data/gnome-extension/legacy/kovmate@local/extension.js": "dccad58be4e90ea6fd4a59cee7b9155cb0a257fb57cc6d39c51cb2226dce4116",
+   "data/gnome-extension/legacy/kovmate@local/extension.js": "251fc9e782b26816504b7d51e248696c6172ac58243a9a11687c7de5fdfb1dfb",
    "data/gnome-extension/legacy/kovmate@local/metadata.json": "d509399be65befe444ade249b4d9b610c0ea8a7e32ded44318d525123caebdc1",
    "data/icons/kovmate-explain-dark.svg": "24138e1c546e2e7bc5010f1921f01120879cc242a8f2e1e4028a6e2a49392982",
    "data/icons/kovmate-explain.svg": "c5a29cc42c884c8c3ab8b8ddb85242ebb4e3da4d6ac5c1da03b20d547e33bd76",
@@ -38,27 +44,53 @@
    "data/icons/kovmate-logo-text-dark.svg": "da147744cff5bd45b3540d213f2e1304bb68754ec591cac3bcef6a3ab9decf8e",
    "data/icons/kovmate-logo-text.svg": "79feabf6846036e2f90b81616815a8b6ef80b273f9bae6a2a0bd517cc61ea113",
    "data/icons/kovmate-logo.svg": "ead100827c9dd7ed9cd5215dbb59ab84a7fd129f8e22109645351d87433b7981",
-   "data/install.html": "d719dce294167f2a74d49fa7ce23b004add92db424715e46cbc477016ae1e699",
-   "data/lang.tr_en.json": "cdeb84a614c7821fccf273eb164fea4d5679b4c45c733aa8d5b7bb6c1a05cf81",
+   "data/install.html": "2d5e7a2e7b36f6b7b78530c6cc42cb3fedf70a8c6b19b1c0c4d857865c8e3115",
+   "data/lang.tr_en.json": "ad52bee2f32d0571fc7aed342354c638e1561c6b33fe6c3c2c5322d21574a693",
    "data/linux/60-kovmate-i2c.rules": "d31d7aace6cd12cf4b2f1df38193c36b60dc7039cfabc76c87db01c4714c65d6",
    "data/linux/70-kovmate.rules": "664f56a9bbc652d96bd8788e0c9300af418fb648ac225b23f55eb1b27624dfe2",
    "data/linux/kovmate-setup.desktop": "f919c5082995814513e2eadbd764afbfc572b75b9169e1a126035e15426ce988",
    "data/linux/kovmate-uninstall.desktop": "c4ec65623b9b9398e0040c37ada7d6ebe08035016c158cb1e781ac4ad7fd6ad2",
    "data/linux/kovmate.service": "1718f9883863da1e2e83ea02b10c6d169ceeeef9e9e775b2187f8f8918a69437",
-   "data/setup_ui.html": "5ad45d64512ad9b51338423d5b5091d2397d3022389cd79fbbcf19d092c79a2d",
-   "scripts/install-linux.sh": "c178e161abaec309f3555cd0e1fee730065e148d3dfa8e37dcf65bf72c1a666d",
-   "scripts/install-windows.ps1": "b0ab7e5d2e752b4184df26262e96bf664a5e773182cd1a751cf71458810b5cef",
+   "data/setup_ui.html": "0ed662cf12183bff349ee621f560c1cc5a94f534ff532fabd0c7b899c757e3dc",
+   "scripts/install-linux.sh": "e31d4063989b007b8472f145d6353bc06c7610ba35bd643e17545eee747ab8ad",
+   "scripts/install-windows.ps1": "a02ff3e1c9c4a3929516e10b3a1339f6467337d0872ac9a7d3d6eed966900f06",
    "scripts/install_server.py": "9ca02810a00e7a5e36cb610b81f26bf51487dc264ca38896f01e87f0d0d32de2",
-   "scripts/kovmate.py": "fa2382e0cb0d36b605cea95f101477bb1377b095c65de1e629544068a287e855",
-   "scripts/kovmate_history.py": "22a8d2012a421e831a466e1ef6d27cc456ed5b4aa9536df293c36d001264bd72",
+   "scripts/kovmate.py": "afc7f8362342a9e469f33373bc1199f9751811c866bf81fb78fb3ea741957496",
+   "scripts/kovmate_clipboard.py": "22e0342484ae622a950521f1db08405b1076cff6ac9bd98ac23ed744d1089d1b",
+   "scripts/kovmate_history.py": "fa4005e7d99aba8f695e43a369ce901fd8e10cf8a71774666cbbe5ebdcc8d94e",
    "scripts/kovmate_i18n.py": "01495328460d3e39aeb905e39674cc0a0084fa60f4f688eaebaab07f7e539e87",
    "scripts/kovmate_monitor.py": "48ca73a3cd46cd1bdd084706c73b35e4b132715fccdf1320f4009815a5623096",
-   "scripts/kovmate_setup.py": "377d887c65c25914ecac865c7e3daf8cd628a4a1f4eb796d4350077e665655f1",
-   "scripts/kovmate_update.py": "a60607df4cec3a8d15ea9f2eb88977926cee87735a2868bc1ad92384a8ce4b2a"
+   "scripts/kovmate_profile.py": "785ac0b518231961f8e8b61c5a09effea17059cfab5df9170bb371f5af6fe40b",
+   "scripts/kovmate_setup.py": "33e768f91083be75bfda6b7c0b480d306340ae6cd8ae7abfa0cfca9e9f2ab543",
+   "scripts/kovmate_shared.py": "bac54772d27bf6ce82630d713d58b1872efaf2a0485ab04919ec97545ecc9ca4",
+   "scripts/kovmate_update.py": "f8c9fffd86624d3d42068b75faae38c64c42fd8ba6c0fd0abc68dcdd9627a831"
   }
  },
  "method": "zip",
  "versions": [
+  {
+   "version": "2.2",
+   "built": "2026-12-24T20:15:33Z",
+   "date": "2026-12-24",
+   "zip": {
+    "file": "archive/kovmate-v2.2.zip",
+    "sha256": "707b6d9e1e1b93334e2a99ef03ad8c80c9834cb33624032448147028668b37d3"
+   },
+   "changes": {
+    "tr": [
+     "Resmî sürüm: 2.1 adaylarındaki bütün yenilikler",
+     "Klavye, fare ya da alıcı kapatılıp açılınca, uyuyunca geçişler şaşmıyor",
+     "Günlükler canlı yenileniyor; sayfa her açıldığında yeni sürüme bakılıyor",
+     "Güncelleme bildiriminde sürümün üzerine gelince yenilikler görünür"
+    ],
+    "en": [
+     "Official release: everything from the 2.1 candidates",
+     "Switching stays correct after the keyboard, mouse or receiver sleeps or is turned off and on",
+     "Logs refresh live; a new version is looked for every time the page opens",
+     "Point at the version in the update note to see what is new"
+    ]
+   }
+  },
   {
    "version": "2.1-rc54",
    "date": "2026-12-24",

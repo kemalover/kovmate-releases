@@ -164,7 +164,7 @@ progress 10
 say "==> Program dosyaları: $APP_DIR" "==> Program files: $APP_DIR"
 # 2.1-rc9 düzeni: betikler scripts/, veri dosyaları data/ altında
 mkdir -p "$APP_DIR/scripts" "$APP_DIR/data" "$CFG_DIR" "$UNIT_DIR"
-for f in kovmate.py kovmate_monitor.py kovmate_setup.py kovmate_history.py kovmate_i18n.py kovmate_update.py; do
+for f in kovmate.py kovmate_monitor.py kovmate_setup.py kovmate_history.py kovmate_i18n.py kovmate_update.py kovmate_clipboard.py kovmate_shared.py kovmate_profile.py; do
   install -m 0644 "$f" "$APP_DIR/scripts/$f"
 done
 chmod 0755 "$APP_DIR/scripts/kovmate.py"

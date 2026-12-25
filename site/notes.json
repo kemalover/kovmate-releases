@@ -68,5 +68,25 @@
    "Logs refresh live; a new version is looked for every time the page opens",
    "Point at the version in the update note to see what is new"
   ]
+ },
+ "26.12": {
+  "tr": [
+   "Uçan pano: kopyaladığınız metin ortak bir klasör üzerinden diğer bilgisayara gider (Ctrl+Alt+C gönder, Ctrl+Alt+V yapıştır)",
+   "Pano geçmişi: son 20 kayıt, kim kopyaladı, kim aldı; listeden yeniden kopyalama",
+   "Ayarlar ortak klasörden taşınır: gönderin, diğer bilgisayarda farkları görüp alın",
+   "İsteğe bağlı şifreleme; sürüm numarası artık yıl.ay (26.12)",
+   "Güncelleme ayarları Hakkında sayfasında ⚙ düğmesinde; Ayarlar sayfası yeniden düzenlendi",
+   "Ortak ayarlar istenirse tek bir bilgisayarda farklı olabilir (dil, davranış, güncelleme kaynağı)",
+   "Günlük pencereleri sadeleşti: Filtre ve Seçenekler menüleri; servis günlüğünü silme"
+  ],
+  "en": [
+   "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
+   "Clipboard history: the last 20 entries, who copied and who received; copy again from the list",
+   "Settings travel through the shared folder: send them, see the differences on the other computer and take them",
+   "Optional encryption; version numbers are now year.month (26.12)",
+   "Update settings are on the About page behind the ⚙ button; the Settings page has a new layout",
+   "Shared settings can differ on a single computer if you want (language, behavior, update source)",
+   "Simpler log windows: Filter and Options menus; delete the service log"
+  ]
  }
 }

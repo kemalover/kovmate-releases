@@ -59,11 +59,19 @@ except ImportError:  # pragma: no cover
     kovmate_history = None
 
 try:
+    import kovmate_clipboard  # uçan pano: ortak klasör üzerinden pano taşıma
+except ImportError:  # pragma: no cover
+    kovmate_clipboard = None
+try:
+    import kovmate_shared  # ortak klasör: hangi bilgisayarlar görüyor (26.12)
+except ImportError:  # pragma: no cover
+    kovmate_shared = None
+try:
     import kovmate_update  # güncelleme denetimi ve kurulumu; programla aynı klasörde
 except ImportError:  # pragma: no cover
     kovmate_update = None
 
-__version__ = "2.2"
+__version__ = "26.12"
 
 LOG = logging.getLogger("kovmate")
 IS_WINDOWS = os.name == "nt"
@@ -969,6 +977,7 @@ class GnomeBackend(CursorBackend):
             return
         self._hk_expected = sum(1 for x in ok if x)
         for h, good in zip(self._hk, ok):
+            h.registered = bool(good)
             if good:
                 (LOG.info if first else LOG.debug)(T("Kısayol: %s -> %s"), h.keys, h.describe())
             else:
@@ -1160,7 +1169,8 @@ class WindowsBackend(CursorBackend):
         def loop():
             for i, h in enumerate(hotkeys):
                 mods, vk = h.win_mods, h.win_vk
-                if u.RegisterHotKey(None, i + 1, mods | 0x4000, vk):   # 0x4000 = MOD_NOREPEAT
+                h.registered = bool(u.RegisterHotKey(None, i + 1, mods | 0x4000, vk))   # 0x4000 = MOD_NOREPEAT
+                if h.registered:
                     LOG.info(T("Kısayol: %s -> %s"), h.keys, h.describe())
                 else:
                     err = c.get_last_error()
@@ -1636,6 +1646,8 @@ class Hotkey:
         self.win_vk = vk
 
     def describe(self):
+        if getattr(self, "clip", None):
+            return T("uçan pano: kopyala ve gönder") if self.clip == "send" else T("uçan pano: ortak alandan yapıştır")
         parts = [T('kanal {0}').format(self.target)] if self.target is not None else []
         if self.displays:
             parts.append("ekranlar " + ", ".join(self.displays))
@@ -1712,6 +1724,22 @@ DEFAULTS = {
     "safe_targets": True,      # 2.1-rc22: kovmate görülmemiş kanala otomatik geçiş cihaz götürmez
     # farenin bir düğmesi Hızlı Geçiş tuşu gibi: basınca sıradaki bilgisayar (2.1-rc20)
     "mouse_switch_button": "none",
+    # Uçan pano: kopyalanan metin ortak klasör üzerinden diğer bilgisayara taşınır.
+    # Bu bilgisayar: "off" | "both" | "send" | "receive"; klasör bu bilgisayardaki yoluyla.
+    "clipboard": "off",
+    "shared_folder": None,
+    # ortak: "key" = kısayolla kopyala ve gönder / ortak alandan yapıştır (iki pano ayrı),
+    # "auto" = her kopya gönderilir, klavye/fare gelince panoya alınır
+    "clipboard_send": "key",
+    # kullanıcı (2026-12-25): "4 tus kombinasyonu backup olarak dursun"
+    "clipboard_send_keys": ["Ctrl+Alt+C", "Ctrl+Alt+Shift+C"],
+    "clipboard_paste_keys": ["Ctrl+Alt+V", "Ctrl+Alt+Shift+V"],
+    # ortak: en uzun metin (karakter), gelen metnin kendiliğinden panoya alınacağı süre (dakika),
+    # geçmişteki kayıt sayısı (bütün bilgisayarlarda toplam; dolunca en eskisi silinir), şifreleme
+    "clipboard_max_chars": 20000,
+    "clipboard_max_age": 30,
+    "clipboard_history": 20,
+    "clipboard_encrypt": False,
 }
 
 
@@ -2513,10 +2541,17 @@ def toml_load(path):
 SHARED_FILE = "common_config.toml"
 SHARED_GENERAL = ("channels", "display_force", "quick_switch_mode", "quick_switch_devices",
                   "quick_switch_cids", "follow_keyboard", "language", "manual_switch_display",
-                  "devices_follow_displays", "follow_mouse", "mouse_switch_button", "safe_targets", "update_source", "update_period")
+                  "devices_follow_displays", "follow_mouse", "mouse_switch_button", "safe_targets", "update_source", "update_period",
+                  "clipboard_send", "clipboard_send_keys", "clipboard_paste_keys", "clipboard_max_chars", "clipboard_max_age",
+                  "clipboard_history", "clipboard_encrypt")
 # 2.1-rc30 (kullanıcı: Davranış tablosu, "her bilgisayarin altindaki kutu"): bu ortak ayarlar
-# config_<Ad>.toml'da yazılırsa o bilgisayar için ortak değerin yerine geçer
-OVERRIDABLE_GENERAL = ("devices_follow_displays", "manual_switch_display", "safe_targets", "follow_mouse")
+# config_<Ad>.toml'da yazılırsa o bilgisayar için ortak değerin yerine geçer. 26.12 (kullanıcı: "ortak alandaki tum
+# parametreleri customize edebilecek mi?", "bilgisayarlar kendisi icin hangi ayari degistiriyor ise o ayar kendi konfigine
+# eklenecek"): bir bilgisayarda farklı olması düzeni bozmayan her ayar. Bütün bilgisayarların aynı bilmesi gerekenler ortak
+# kalır: kanallar, Hızlı Geçiş, klavye takibi, uçan panonun şifrelemesi ve geçmiş sınırı
+OVERRIDABLE_GENERAL = ("devices_follow_displays", "manual_switch_display", "safe_targets", "follow_mouse",
+                       "language", "display_force", "mouse_switch_button", "update_source", "update_period",
+                       "clipboard_send", "clipboard_send_keys", "clipboard_paste_keys", "clipboard_max_chars", "clipboard_max_age")
 SHARED_TABLES = ("computer", "display", "layout", "quick_switch")
 LOCAL_ONLY_TABLES = ("zone", "devices", "screen")
 
@@ -2532,11 +2567,52 @@ def _hk_norm(keys):
     return frozenset(t.strip().lower() for t in str(keys).split("+") if t.strip())
 
 
+PERIOD_UNITS = {"m": 1, "h": 60, "d": 1440}
+
+
+def period_minutes(v):
+    """"30m" / "12h" / "1d" -> dakika; sayı dakikadır. Anlaşılmayan değer olduğu gibi döner (denetim hata verir)."""
+    m = re.fullmatch(r"\s*(\d+)\s*([mhd])\s*", v, re.I) if isinstance(v, str) else None
+    return int(m.group(1)) * PERIOD_UNITS[m.group(2).lower()] if m else v
+
+
+def period_text(minutes):
+    """Dakika -> en büyük tam birimle yazılışı: 1440 -> "1d", 90 -> "90m"."""
+    unit = next(u for u in ("d", "h", "m") if minutes % PERIOD_UNITS[u] == 0)
+    return "%d%s" % (minutes // PERIOD_UNITS[unit], unit)
+
+
+def flat_update(data):
+    """[update] source / period / mode -> program içinde [general] update_source / update_period (dakika) / update_mode.
+    Bölüm iki dosyada da olabilir: config_<Ad>.toml'da yazılan alan ortak değerin yerine geçer; mode yalnız orada.
+    v2.2 bu iki ayarı doğrudan [general]'a yazıyordu: okunur, ikisi de yazılıysa [update] geçerlidir.
+    [update]'teki tanınmayan adlar yerinde kalır (unknown_shared söyler)."""
+    u = data.get("update")
+    if not isinstance(u, dict):
+        return data
+    data, rest = dict(data), dict(u)
+    g = dict(data.get("general") or {})
+    if "source" in rest:
+        g["update_source"] = rest.pop("source")
+    if "period" in rest:
+        g["update_period"] = period_minutes(rest.pop("period"))
+    if "mode" in rest:
+        g["update_mode"] = rest.pop("mode")
+    data["general"] = g
+    if rest:
+        data["update"] = rest
+    else:
+        del data["update"]
+    return data
+
+
 def unknown_shared(shared):
     """common_config.toml'daki tanınmayan bölümler ve [general] ayarları (ör. yazım hatası): yok sayılırlar."""
-    known = SHARED_TABLES + LOCAL_ONLY_TABLES + ("general", "hotkey")
-    g = shared.get("general")
-    return ["[general] " + k for k in (g if isinstance(g, dict) else {}) if k not in SHARED_GENERAL and k not in DEFAULTS] \
+    known = SHARED_TABLES + LOCAL_ONLY_TABLES + ("general", "hotkey", "update")
+    shared = flat_update(shared)
+    g, u = shared.get("general"), shared.get("update")
+    return ["[general] " + k for k in (g if isinstance(g, dict) else {}) if k not in SHARED_GENERAL and k not in DEFAULTS and k != "update_mode"] \
+        + ["[update]" + (" " + k if k else "") for k in (u if isinstance(u, dict) else [""] if u is not None else [])] \
         + ["[%s]" % t for t in shared if t not in known]
 
 
@@ -2545,8 +2621,8 @@ def merge_config_data(local, shared):
     Ortak dosyanın tanımladığı ortak ayarlar geçerlidir; yerel dosyada tekrarlanırsa yok sayılır
     ve not düşülür. Yerel kısayollar ortak kısayollara eklenir (aynı tuşlar hariç)."""
     if shared is None:
-        return local, []
-    notes = []
+        return flat_update(local), []
+    local, shared, notes = flat_update(local), flat_update(shared), []
     data = {k: v for k, v in local.items() if k not in SHARED_TABLES}
     g = dict(local.get("general", {}))
     sg = shared.get("general", {})
@@ -2557,6 +2633,8 @@ def merge_config_data(local, shared):
             if k in g and g[k] != v:
                 notes.append(T("config_<Ad>.toml [general] {0}: common_config.toml'daki değer ({1!r}) geçerli, buradaki ({2!r}) yok sayıldı").format(k, v, g[k]))
             g[k] = v
+        elif k == "update_mode":         # ortak dosyayla taşınıp başka bilgisayarda kendiliğinden kurulumu açmasın
+            notes.append(T("common_config.toml [update] mode: bilgisayara özel bir ayar, ortak dosyada yok sayıldı (config_<Ad>.toml'a yazın)"))
         elif k in DEFAULTS:
             notes.append(T("common_config.toml [general] {0}: bilgisayara özel bir ayar, ortak dosyada yok sayıldı (config_<Ad>.toml'a yazın)").format(k))
     data["general"] = g
@@ -2595,7 +2673,7 @@ def read_config_data(path):
             raise ValueError(T('{0} okunamadı: {1}').format(SHARED_FILE, e))
         data, notes = merge_config_data(local, shared)
         return data, notes, sp
-    return local, [], None
+    return flat_update(local), [], None
 
 
 def layout_device_target(layout):
@@ -2681,6 +2759,36 @@ def _channel_key(k, where):
     if not 1 <= ch <= 3:
         raise ValueError(T('{0}: kanal {1} geçersiz (1, 2, 3)').format(where, ch))
     return ch
+
+
+CLIP_KEY_ACTIONS = (("clipboard_send_keys", "send"), ("clipboard_paste_keys", "paste"))
+
+
+def clipboard_hotkeys(cfg):
+    """Uçan panonun kısayolları: [Hotkey] (hedefi yok, .clip = "send" | "paste"). Geçersizse ValueError."""
+    out = []
+    for key, action in CLIP_KEY_ACTIONS:
+        keys = cfg.get(key, DEFAULTS[key])
+        if keys is None:
+            keys = []
+        if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys):
+            raise ValueError(T("{0} = {1!r} geçersiz; kısayol listesi olmalı, ör. [\"Ctrl+Alt+C\"]").format(key, keys))
+        for k in keys:
+            if not k.strip():
+                continue
+            try:
+                h = Hotkey(k, 1, [])
+            except ValueError as e:
+                raise ValueError("%s: %s" % (key, e))
+            h.target, h.clip = None, action
+            out.append(h)
+    seen = {}
+    for h in out:
+        sig = (tuple(h.mods), h.win_vk)
+        if sig in seen:
+            raise ValueError(T("Uçan pano kısayolu {0} iki kez yazılmış").format(h.keys))
+        seen[sig] = h
+    return out
 
 
 def parse_display_config(cfg):
@@ -2783,9 +2891,23 @@ def parse_display_config(cfg):
             if src is not None and not (isinstance(src, str) and (src.strip().lower() == "internet" or upd.clean_source(src))):
                 raise upd.UpdateError()
         except upd.UpdateError:
-            raise ValueError(T('update_source = {0!r} geçersiz; "internet", adres (http://…) ya da klasör yolu olmalı').format(src))
+            raise ValueError(T('[update] source = {0!r} geçersiz; "internet", adres (http://…) ya da klasör yolu olmalı').format(src))
         if per is not None and (isinstance(per, bool) or not isinstance(per, int) or not 1 <= per <= upd.MAX_PERIOD):
-            raise ValueError(T('update_period = {0!r} geçersiz; dakika olarak 1 ile {1} arası olmalı').format(per, upd.MAX_PERIOD))
+            raise ValueError(T('[update] period = {0!r} geçersiz; "30m" (dakika), "12h" (saat) ya da "1d" (gün) biçiminde, en çok 365 gün olmalı').format(per))
+    if cfg.get("update_mode") not in (None, "manual", "auto"):
+        raise ValueError(T('[update] mode = {0!r} geçersiz; "manual" ya da "auto" olmalı').format(cfg.get("update_mode")))
+    if kovmate_clipboard is not None:
+        cs = kovmate_clipboard.check_config(cfg)
+        cks = clipboard_hotkeys(cfg)
+        if cks and cs["mode"] != "off" and cs["send"] == "key":
+            for h in cfg.get("hotkeys", []):
+                try:
+                    hk = Hotkey(h.get("keys", ""), 1, [])
+                except ValueError:
+                    continue
+                for ck in cks:
+                    if (hk.mods, hk.win_vk) == (ck.mods, ck.win_vk):
+                        raise ValueError(T("Uçan pano kısayolu {0} bir [[hotkey]] kısayoluyla aynı").format(ck.keys))
     if not isinstance(cfg.get("safe_targets", True), bool):
         raise ValueError(T('safe_targets = {0!r} geçersiz; true veya false olmalı').format(cfg.get("safe_targets")))
     if not isinstance(cfg.get("follow_mouse", True), bool):
@@ -3032,6 +3154,8 @@ class App:
         self.displays = DisplayManager(disp, layouts, self.active) if disp else None
         self.rx = None
         self.rx_info = None
+        self.clip = None          # uçan pano (yalnız serviste)
+        self.presence = None      # ortak klasör kimlik dosyası (yalnız serviste)
         self.devices = {}         # slot -> DeviceInfo
         self.refresh_interval = 10.0   # geç yanıt veren cihazları yeniden deneme aralığı (sn)
         self.events = queue.Queue()
@@ -3275,6 +3399,8 @@ class App:
 
     def follow_arrived(self, role):
         """role bu bilgisayara bağlandı: bekleyen gönderme varsa zamanı kurulur, ötekininki iptal olur."""
+        if self.clip is not None:
+            self.clip.arrived()       # uçan pano: diğer bilgisayardan gelen metne bakılır (beklemez)
         self._follow_later.pop("mouse" if role == "keyboard" else "keyboard", None)
         if role in self._follow_later:
             self._follow_due[role] = time.monotonic() + self.FOLLOW_LATER_S
@@ -3445,6 +3571,10 @@ class App:
             pass
 
     def shutdown(self):
+        if self.clip is not None:
+            self.clip.stop()
+        if self.presence is not None:
+            self.presence.stop()
         if self._service:
             self.save_home()
             self._service = False
@@ -4031,7 +4161,14 @@ class App:
                           h.keys, h.target)
             else:
                 hotkeys.append(h)   # kendi kanalına giden kısayol yalnız ekranları geçirir
+        clip_hks = []
+        if self.clip is not None and self.clip.s["send"] == "key":
+            clip_hks = [h for h in clipboard_hotkeys(cfg)
+                        if (h.clip == "send" and self.clip.sends) or (h.clip == "paste" and self.clip.receives)]
+            hotkeys += clip_hks
         backend.register_hotkeys(hotkeys)
+        if self.clip is not None:
+            self.clip.hotkeys_registered({h.keys: getattr(h, "registered", None) for h in clip_hks})
 
         quiet = False
         while not self.open_receiver(quiet=quiet, allow_empty=True):
@@ -4507,6 +4644,11 @@ class App:
                     pressed = []
                 if pressed and locked:
                     LOG.info(T("Ekran kilitli, kısayol yok sayıldı"))
+                    pressed = []
+                if pressed and getattr(hotkeys[pressed[-1]], "clip", None):
+                    ch = hotkeys[pressed[-1]]
+                    LOG.info(T("Kısayol %s -> %s"), ch.keys, ch.describe())
+                    (self.clip.send_key if ch.clip == "send" else self.clip.paste_key)()
                     pressed = []
                 if pressed:
                     h = hotkeys[pressed[-1]]
@@ -5375,6 +5517,8 @@ def config_check(cfg_path, quiet=False, history=True):
     else:
         out(T("  ortak ayarlar: tek dosya düzeni ({0} yok; tüm ayarlar config_<Ad>.toml'da)").format(SHARED_FILE))
     for n in cfg.get("config_notes", []):
+        out(T('  UYARI: {0}').format(n))
+    for n in kovmate_clipboard.config_notes(cfg) if kovmate_clipboard else []:
         out(T('  UYARI: {0}').format(n))
     if this_ch and is_laptop(cfg, this_ch):
         out(T("  bu bilgisayar dizüstü: harici monitör çıkarılınca ve alıcı takılı değilken denetlendi"))
@@ -6301,7 +6445,7 @@ def diagnose_report(cfg_path):
             print("python-path.txt : " + _tail_file(os.path.join(machine_dir(), "python-path.txt"), 1))
 
     def settings():
-        print(json.dumps(read_settings(d), ensure_ascii=False, indent=1))
+        print(redact_secrets(json.dumps(read_settings(d), ensure_ascii=False, indent=1)))
         print(T("Bu bilgisayarın kaydı: machines.{0}").format(machine_name()))
 
     def check():
@@ -6438,6 +6582,16 @@ def write_diagnose(cfg_path):
     return path, text
 
 
+SECRET_SETTINGS = ("clipboard_key",)
+
+
+def redact_secrets(text):
+    """Tanıya giren settings.json'da uçan pano anahtarı gizlenir (paylaşılan tanıdan pano okunamasın)."""
+    for k in SECRET_SETTINGS:
+        text = re.sub(r'("%s"\s*:\s*)"[^"]*"' % k, r'\1"***"', text)
+    return text
+
+
 def diagnostics_zip(cfg_dir):
     """logs/ klasörü + config dosyaları + settings.json: (dosya adı, zip baytları). Sorun
     bildirirken gönderilecek tek dosya."""
@@ -6460,8 +6614,12 @@ def diagnostics_zip(cfg_dir):
                 z.write(os.path.join(cfg_dir, fn), os.path.join(CONFIG_SUBDIR, fn))
         sd = settings_dir(cfg_dir)
         for fn in (SETTINGS_FILE, SETUP_FILE, "python-path.txt"):
-            if os.path.isfile(os.path.join(sd, fn)):
-                z.write(os.path.join(sd, fn), os.path.join(SETTINGS_SUBDIR, fn))
+            p = os.path.join(sd, fn)
+            if os.path.isfile(p) and fn == SETTINGS_FILE:
+                with open(p, encoding="utf-8", errors="replace") as f:
+                    z.writestr(os.path.join(SETTINGS_SUBDIR, fn), redact_secrets(f.read()))
+            elif os.path.isfile(p):
+                z.write(p, os.path.join(SETTINGS_SUBDIR, fn))
     return name, buf.getvalue()
 
 
@@ -6537,6 +6695,8 @@ def diagnostics_markdown(cfg_path, report=None):
     out += ["", "## 1. " + T("Tam tanı"), "", _md_fence(report)]
     for i, (rel, p, lang) in enumerate(files):
         text, note = _md_file_text(p)
+        if os.path.basename(p) == SETTINGS_FILE:
+            text = redact_secrets(text)
         out += ["", "## %d. `%s`" % (i + 2, rel), ""]
         if note:
             out += ["_%s_" % note, ""]
@@ -6985,7 +7145,7 @@ def main(argv=None):
     upp.add_argument("-y", "--yes", action="store_true", help=T("onay sorma"))
     upp.add_argument("--list", action="store_true", help=T("kaynaktaki sürümleri listele"))
     upp.add_argument("--to", metavar=T("SÜRÜM"), help=T("son sürüm yerine kaynaktaki bu sürümü kur (eskisi de olabilir)"))
-    upp.add_argument("--source", metavar="internet|shared|URL|" + T("klasör"), help=T("güncelleme kaynağını ayarla: update.json'un bulunduğu yer, “internet” (kovmate sitesi) ya da “shared” (common_config.toml'daki ortak ayar)"))
+    upp.add_argument("--source", metavar="internet|shared|URL|" + T("klasör"), help=T("güncelleme kaynağını ayarla: update.json'un bulunduğu yer, “internet” (kovmate sitesi) ya da “shared” (bu bilgisayara özel ayarı kaldırır, ortak ayara döner)"))
     upp.add_argument("--mode", choices=["manual", "auto"], help=T("manual = elle, auto = düzenli denetle (varsayılan günde bir) ve kendiliğinden kur"))
     upp.add_argument("--auto", action="store_true", help=argparse.SUPPRESS)      # servisin otomatik denetimi
     ic = sub.add_parser("init-config", help="-")       # kurulum yardımcısı; yardımda gösterilmez
@@ -7188,6 +7348,58 @@ def cmd_restore(args, cfg_path):
     return 0
 
 
+def clipboard_state_path():
+    return os.path.join(machine_dir(), kovmate_clipboard.STATE_FILE) if kovmate_clipboard else None
+
+
+def this_computer_name(cfg):
+    """Bu bilgisayarın config'teki adı (uçan pano kayıtlarında kaynak / alan); yoksa makine adı."""
+    ch = cfg.get("this_channel")
+    for c in cfg.get("computer_defs") or []:
+        if ch is not None and c.get("channel") == ch and c.get("name"):
+            return str(c["name"])
+    return machine_name()
+
+
+def start_presence(cfg):
+    """Servis: shared_folder yazılıysa kimlik dosyasını ortak klasöre yazar (ayrı iş parçacığında, servisi bekletmez)."""
+    if kovmate_shared is None:
+        return None
+    folder = kovmate_shared.folder_of(cfg)
+    if not folder:
+        return None
+    return kovmate_shared.Presence(folder, this_computer_name(cfg), machine_dir(), log=LOG).start()
+
+
+def start_clipboard(cfg, cfg_path):
+    """Servis: uçan pano açıksa iş parçacığını başlatır. Pano ya da klasör sorunu servisi durdurmaz."""
+    if kovmate_clipboard is None:
+        return None
+    s = kovmate_clipboard.settings_of(cfg)
+    if s["mode"] == "off":
+        return None
+    for note in kovmate_clipboard.config_notes(cfg):
+        LOG.warning(note)
+    if not s["folder"]:
+        return None
+    d = os.path.dirname(os.path.abspath(cfg_path))
+    local = local_settings(d)
+    try:
+        cb = kovmate_clipboard.system_clipboard()
+    except kovmate_clipboard.ClipError as e:
+        LOG.warning(T("Uçan pano kapalı: %s"), e)
+        return None
+    except Exception as e:  # beklenmedik: servis yine çalışsın
+        LOG.warning(T("Uçan pano kapalı: %s"), e)
+        return None
+    fc = kovmate_clipboard.FlyingClipboard(cfg, this_computer_name(cfg), clipboard=cb,
+                                           key=kovmate_clipboard.load_key(local),
+                                           key_fn=lambda: kovmate_clipboard.load_key(local_settings(d)),
+                                           state_path=clipboard_state_path())
+    fc.start()
+    return fc
+
+
 def _device_command(cmd, args, cfg_path):
     # list config'siz de çalışır (kurulumda config yokken): "bölge tanımlı değil" uyarısı gereksiz
     cfg = load_config(cfg_path if cmd != "list" or os.path.exists(cfg_path) else None)
@@ -7245,6 +7457,8 @@ def _device_command(cmd, args, cfg_path):
                 exc_info=(a.exc_type, a.exc_value, a.exc_traceback))
         if kovmate_update is not None:
             kovmate_update.start_daily(cfg_path)
+        app.clip = start_clipboard(cfg, cfg_path)
+        app.presence = start_presence(cfg)
         try:
             app.run()
         except Exception:

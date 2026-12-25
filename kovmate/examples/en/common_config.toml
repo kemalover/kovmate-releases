@@ -11,6 +11,10 @@ quick_switch_devices = ["keyboard", "mouse"]  # devices that switch together in 
 follow_keyboard = true                    # when the keyboard switches with a Quick Switch key, the mouse follows
 language = "en"                           # language of the interface, log and config comments: tr | en
 
+[update]
+source = "https://kemalover.github.io/kovmate-releases/"  # where updates come from: "http://…" | "smb://server/share/kovmate"
+period = "1d"                             # check interval when automatic updates are on: "30m" minutes, "12h" hours, "1d" days
+
 # ---------------------------------------------------------------------------
 # COMPUTERS: channel = Quick Switch key on the keyboard.
 # ---------------------------------------------------------------------------

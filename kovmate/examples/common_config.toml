@@ -11,6 +11,10 @@ quick_switch_devices = ["keyboard", "mouse"]  # control modunda birlikte geçece
 follow_keyboard = true                    # Hızlı Geçiş tuşuyla klavye geçince fare de peşinden gitsin
 language = "tr"                           # arayüz, günlük ve config açıklamalarının dili: tr | en
 
+[update]
+source = "https://kemalover.github.io/kovmate-releases/"  # güncellemelerin alınacağı yer: "http://…" | "smb://sunucu/paylasim/kovmate"
+period = "1d"                             # otomatik güncelleme açıksa denetim aralığı: "30m" dakika, "12h" saat, "1d" gün
+
 # ---------------------------------------------------------------------------
 # BİLGİSAYARLAR: kanal = klavyedeki Hızlı Geçiş tuşu.
 # ---------------------------------------------------------------------------

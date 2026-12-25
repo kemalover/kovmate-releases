@@ -315,9 +315,13 @@ def local_diff(old_text, new_text):
         return []
     out = []
     ga, gb = a.get("general", {}), b.get("general", {})
-    for k in LOCAL_GENERAL:
+    for k in LOCAL_GENERAL + tuple(sorted((set(ga) | set(gb)) - set(LOCAL_GENERAL))):     # ortak değerin yerine geçenler dahil
         if ga.get(k) != gb.get(k):
             out.append(T('[general] {0}: {1!r} -> {2!r}').format(k, ga.get(k), gb.get(k)))
+    ua, ub = a.get("update", {}), b.get("update", {})
+    for k in sorted(set(ua) | set(ub)):
+        if ua.get(k) != ub.get(k):
+            out.append(T('[update] {0}: {1!r} -> {2!r}').format(k, ua.get(k), ub.get(k)))
     da, db = a.get("devices", {}), b.get("devices", {})
     for k in sorted(set(da) | set(db)):
         if da.get(k) != db.get(k):
