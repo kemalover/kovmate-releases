@@ -4,6 +4,7 @@ bilgisayarlar eger boyle bir ortak alan tanimlanmis ise").
 Klasör: <ortak klasör>/kovmate-profile/
   common_config.toml   bütün bilgisayarların ortak profili; "Al" yalnız bunu uygular
   config_<Ad>.toml     her bilgisayarın kendi dosyasının yedeği; başka bilgisayara hiç uygulanmaz
+Klasör: <ortak klasör>/kovmate-export/   elle aktarılan dosyalar (ayarlar, tanı, günlük); var olanın üstüne yazılmaz
 
 Ortak klasör bütün özelliklerde tek ayardır: bu bilgisayarın config'indeki shared_folder (uçan pano aynı klasörün
 kovmate-clip/ alt klasörünü kullanır).
@@ -14,6 +15,7 @@ ikisi de farklıysa çakışma vardır ve hangisinin kalacağını kullanıcı s
 """
 import json
 import os
+import re
 
 import kovmate_history
 import kovmate_shared
@@ -21,6 +23,8 @@ import kovmate_update
 from kovmate_i18n import T
 
 SUBDIR = "kovmate-profile"
+EXPORT_DIR = "kovmate-export"
+EXPORT_NAME = re.compile(r"kovmate-[A-Za-z0-9._-]{1,80}\.(json|zip|md|log)")
 MAX_FILE = 2 * 1024 * 1024
 
 
@@ -98,6 +102,43 @@ def _write_folder(folder, files):
             _write(os.path.join(p, name), text)
     except OSError as e:
         raise ProfileError(T("Klasöre yazılamadı: {0}").format(e))
+
+
+def export_path(cfg_path, name):
+    """Dışa aktarılan dosyanın ortak klasördeki yolu."""
+    if not EXPORT_NAME.fullmatch(name):
+        raise ProfileError(T("geçersiz dosya adı: {0}").format(name))
+    folder = find_folder(cfg_path)
+    if not folder:
+        raise ProfileError(T("Ortak klasör tanımlı değil."))
+    return os.path.join(kovmate_update.folder_path(folder), EXPORT_DIR, name)
+
+
+def _write_export(cfg_path, name, data):
+    path = export_path(cfg_path, name)
+    base = os.path.dirname(os.path.dirname(path))
+    if not os.path.isdir(base):
+        raise ProfileError(T("Klasör açılamadı: {0}").format(base))
+    stem, ext = os.path.splitext(path)
+    n = 1
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        while True:
+            try:
+                with open(path, "xb") as f:
+                    f.write(data)
+                return path
+            except FileExistsError:
+                n += 1
+                path = "%s-%d%s" % (stem, n, ext)
+    except OSError as e:
+        raise ProfileError(T("Klasöre yazılamadı: {0}").format(e))
+
+
+def export_file(cfg_path, name, data):
+    """Elle dışa aktarılan dosyayı (bayt) ortak klasöre yazar: {"name", "path"}."""
+    path = _on_folder(_write_export, cfg_path, name, data)
+    return {"name": os.path.basename(path), "path": path}
 
 
 # ---------------------------------------------------------------------------

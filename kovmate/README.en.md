@@ -406,9 +406,9 @@ below the menu hides it.
 | Advanced › My desk | Computers and monitors, Behavior, Profile | The settings pages below |
 | Advanced › Switch triggers | Edges and corners, Keyboard and mouse | The settings pages below |
 | System | Service | Status; start, stop, restart; enable/disable autostart; the **Live log** button opens System → Logs → Service log |
-| System | Diagnostics | Groups: **Report and hardware**, **Keyboard and mouse tests**, in the Developer view **Developer tools**. **Full diagnostics** (checks everything and writes the report to the logs folder) and **Download diagnostics package (zip)** / **Download as a single file (.md)** / **Copy to clipboard (.md)**, see [Logs folder and full diagnostics](#tani); this computer's hardware; Quick Switch test and keyboard follow test (optionally the service is stopped during the test and started again). In the Developer view also: config check, list devices and monitors, switch a monitor's input, monitor diagnostics (Linux), live pointer position, release keys, **Terminal** (type kovmate commands one after another, ↑/↓ previous commands, Ctrl+C / Stop) |
+| System | Diagnostics | Groups: **Report and hardware**, **Keyboard and mouse tests**, in the Developer view **Developer tools**. **Full diagnostics** (checks everything and writes the report to the logs folder) and **Download diagnostics package (zip)** / **Download as a single file (.md)** / **Copy to clipboard (.md)**, **Short diagnostics** if a file can't be sent, see [Logs folder and full diagnostics](#tani); this computer's hardware; Quick Switch test and keyboard follow test (optionally the service is stopped during the test and started again). In the Developer view also: config check, list devices and monitors, switch a monitor's input, monitor diagnostics (Linux), live pointer position, release keys, **Terminal** (type kovmate commands one after another, ↑/↓ previous commands, Ctrl+C / Stop) |
 | System | Settings | **Appearance** (language, light/dark/system, level of detail Simple/Detailed/Developer, colour theme, window and panel sizes: widths and heights changed by dragging are kept for the next start; “Reset to default sizes”), **Shared folder** (see [Flying clipboard](#ucan-pano)), **Export all settings** |
-| System | Logs | How long logs are kept; **Activity log** (every action done in the app: commands, saving, import, download, editing by hand, history actions; click a line for details) and **Service log** (last N lines, live; **Clear** only empties the window, on Windows **Delete** deletes the history; on Linux journald keeps the log) tabs. Both refresh on their own while open; **Refresh** reloads at once; in the **Options ▾** menu **↓ Newest first / ↑ Newest last** changes the order and is remembered. Enlarging the window shows all actions |
+| System | Logs | **Service log** (last N lines, live; **Clear** only empties the window, on Windows **Delete** deletes the history; on Linux journald keeps the log) and **Activity log** (every action done in the app: commands, saving, import, download, editing by hand, history actions; click a line for details) tabs; **Logging** is on the right. Drag the line in the header of the action table to resize its columns. Both refresh on their own while open; **Refresh** reloads at once; in the **Options ▾** menu **↓ Newest first / ↑ Newest last** changes the order and is remembered. Enlarging the window shows all actions |
 | System | About | Version, operating system (with version and build number), **Update** (looks for a new version and installs it), the ⚙ next to it opens the update settings (source, manual / automatic; see [Updating](#guncelleme)), the release page and GitHub address, how to uninstall; in the Developer view also **Installation details** (folders and files as a tree; clicking a file name opens the file manager) |
 
 **View** (System → Settings): **Simple / Detailed / Developer**. It only changes how much is
@@ -427,13 +427,13 @@ end by themselves (live log, pointer position) are interrupted with **Stop**.
 Monitor and device commands use the **saved** config; if there are unsaved settings changes, a
 warning appears on the page. One command runs at a time. Lines in the output consoles are colored by
 level (info normal, warning yellow, error red, debug dim). Every log window has the same top row: on
-the left the title, **● Live** (hover for the last refresh time) and **Options ▾**; on the right, depending on the
+the left the title, **● Live** (with the last refresh time next to it) and **Options ▾**; on the right, depending on the
 window, **Copy**, **Refresh**, **Clear** (only empties the window; the log is not deleted) and **Delete** (deletes the
 history of the log, asks first). The Options menu holds the filter (a text box and the **Info / Warning / Error / Debug**
 buttons, which also explain the colors; All / Successful / Failed in the activity log), the number of lines and the order;
 it stays open while you choose. While a filter is on, the button is colored and shows it; **Clear filter** brings
-everything back. System → Logs → Log setting also applies to the
-activity log: “Do not keep a log” records no actions, “Last N days” deletes older ones. The terminal only runs kovmate commands (it is not a shell).
+everything back. System → Logs → Logging also applies to the
+activity log: “Do not keep a log” records no actions, “Last N days” deletes older ones; the activity log keeps at most about the last 1000 actions. The terminal only runs kovmate commands (it is not a shell).
 
 System → Settings selects the **language** (TR / EN; written to `common_config.toml`, all computers; choose
 a different one for a single computer on the Behavior page),
@@ -503,7 +503,8 @@ How it works:
 Even if the two computers are not on the same network, text you copy is carried to the other computer through a
 folder both can reach (a network share or a synced folder). First, in **System → Settings → Shared folder**, enter the
 folder's path on each computer (`\\server\share\folder`, `smb://server/share/folder` or `/mnt/share/folder`), press
-**Test the folder** on each computer and save. Once at least two computers see the folder, **Flying clipboard** appears in
+**Test the folder** on each computer and save. A computer whose **Use** box is cleared
+does not use the shared folder; its path is kept. Once at least two computers see the folder, **Flying clipboard** appears in
 the left menu; turn each computer on in its **Settings** tab.
 
 - **With a shortcut (default):** select text and press **Ctrl+Alt+C** to copy and send it; paste it on the other
@@ -531,7 +532,11 @@ may block sending virtual keys.
 
 If the computers have a shared folder set, settings can be carried over without copying files: **Profile → Import/export → Shared folder**.
 
-- **Send to the shared folder** puts the saved settings in the folder. With **Send automatically on every save** they go by themselves after Save.
+- **Send to the shared folder** puts the saved settings in the folder. With **Also save to the shared folder** they go by themselves after Save.
+- **Exporting by hand** (all settings, layout, zip) writes the file to the `kovmate-export` subfolder of the shared folder; you can also download it to
+  this computer. Without a shared folder, or when it cannot be reached, the file is downloaded as before.
+- **Logs:** on System → Logs, **Export** copies the log as it is at that moment to the same subfolder (the file name contains the
+  computer's name). The diagnostics files (zip, .md) go there too. Anyone who can see the folder can read these files.
 - When kovmate is opened on the other computer it shows **New profile available**. **See the differences and take** lists what will change; nothing
   changes until you press **Take**. The previous settings stay in the profile history.
 - If the profile also changes the update address, you are asked separately whether to keep the old one.
@@ -560,6 +565,7 @@ If the computers have a shared folder set, settings can be carried over without 
 | `kovmate restore <no>` | Restores a config from the history |
 | `kovmate update [--check] [-y]` | Looks for a new version and asks before installing; `--check`: only look, `-y`: don't ask. `--list`: versions in the source, `--to <version>`: installs a specific version. `--source <address or folder>` sets the source, `--mode manual\|auto` sets manual / automatic; see [Updating](#guncelleme) |
 | `kovmate diagnose [--zip] [--md]` | Full diagnostics: version, system, config, activation, hardware, screens, service, recent log and activity log in one report, written as `logs/diagnose-<date>.txt`. `--zip`: logs folder + config in one zip (to Downloads); `--md`: the same as one Markdown file (in `logs/`, if a zip can't be sent); see [Logs folder and full diagnostics](#tani) |
+| `kovmate diagnose --brief [min]` | Short diagnostics: findings, status and the log of the last minutes (default 30) on screen; names are hidden, no file is written |
 | `kovmate hardware` | Receiver, Bluetooth devices, keyboard, mouse (with role), monitors (built-in display, DDC/CI) and computer type on this computer |
 | `kovmate activate [--force]` | Checks that the config matches this computer's hardware and activates it (`--force`: even if it does not); see [New computer](#yeni-bilgisayar) |
 | `kovmate uninstall` | Uninstalls; see [Uninstalling](#kaldirma) |
@@ -1265,7 +1271,7 @@ output, the `Active:` line and the `Traceback` lines in the log show the reason 
 #### 3. Windows: log file
 
 The log file is at `%LOCALAPPDATA%\kovmate\logs\service.log` (the `log.txt` of older versions is
-moved on first start). Old entries are deleted according to the retention setting (System → Logs → Log).
+moved on first start). Old entries are deleted according to the retention setting (System → Logs → Logging).
 If the service stops with an unexpected error, the details (traceback) are written to this file too.
 
 ```powershell
@@ -1295,6 +1301,12 @@ Version, system, paths, settings.json, config check, activation, receiver/Blueto
 install logs are written into one report. When reporting a problem, send the single file created by
 **Download diagnostics package (zip)** (or `kovmate diagnose --zip`); it contains the `logs/` folder and the
 config files. Zipping the `logs/` folder by hand is enough too.
+
+**Short diagnostics:** if you can't send a file, use **System → Diagnostics → Short diagnostics**. Pick the period (last
+10 minutes, 30 minutes, 1 hour) and press **Show short diagnostics**: findings first, then status, settings and the log of
+that period in about 60 lines; a repeated warning is written once with its count. Read the text, then take it with **Copy**.
+Computer and user names, monitor serial numbers, network paths and addresses are hidden; the names you gave to monitors,
+zones and presets stay as they are. It works best right after the problem happens.
 
 **If a zip can't be sent** (e.g. a company network blocks file uploads): **Download as a single file (.md)**
 or **Copy to clipboard (.md)** (or `kovmate diagnose --md`). The same information (the full diagnostics report,

@@ -230,9 +230,14 @@ pre.code { background: var(--panel2); border: 1px solid var(--line); border-radi
 .modal { background: var(--panel); border-radius: 14px; padding: 22px; width: min(620px, 92vw); max-height: 86vh; overflow: auto;
   box-shadow: 0 20px 60px rgba(0,0,0,.3); }
 .modal.wide { width: min(1240px, 96vw); }
-/* boyutlanan pencere (2.1-rc43, kullanıcı: "Kaydedildi ... pencerede resize edilebilir olmalı"): sağ alt köşeden */
-.modal.rsz { resize: both; min-width: min(360px, 92vw); min-height: 160px; max-width: 96vw; max-height: 94vh; }
+/* boyutlanan pencere (2.1-rc43, kullanıcı: "Kaydedildi ... pencerede resize edilebilir olmalı"; 26.12'de kenarlardan da) */
+.mwrap { position: relative; display: grid; }
+.mwrap > .rh-x { right: -8px; } .mwrap > .rh-y { bottom: -8px; }
+.mwrap > .rh-xy { right: 3px; bottom: 3px; width: 16px; height: 16px; border-radius: 0 0 11px 0;
+  background: linear-gradient(135deg, transparent 0 50%, var(--hint) 50% 57%, transparent 57% 70%, var(--hint) 70% 77%, transparent 77%); }
+.modal.rsz { min-width: min(360px, 92vw); min-height: 160px; max-width: 96vw; max-height: 94vh; }
 .modal.rsz.sized pre.code { max-height: none; }
+.modal.rsz.sized { display: flex; flex-direction: column; } .modal.rsz.sized > .row:last-child { margin-top: auto !important; padding-top: 14px; }
 .modal.confirm { width: min(440px, 92vw); }
 .diffhead { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 6px; font-size: 13px; }
 .diffwrap { border: 1px solid var(--line); border-radius: 8px; max-height: 62vh; overflow: auto; background: var(--panel2); }
@@ -508,7 +513,7 @@ button.inherit:hover { border-color: var(--accent); color: var(--text); }
 .card.win.maxed > .vgutter { display: none; }
 .card.win.maxed > #actbody { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .card.win.maxed > #actbody > .actbox { flex: 0 1 auto; max-height: none; min-height: 0; overflow: auto; }
-.actbox { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.actbox { border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; overflow-y: hidden; }
 .actbox.all { max-height: 70vh; overflow: auto; }
 .actbox table.t { margin: 0; }
 .vgutter { height: 9px; margin: 1px 0 -4px; cursor: ns-resize; position: relative; touch-action: none; }
@@ -542,7 +547,14 @@ textarea.editor { width: 100%; min-height: 460px; font-family: var(--mono); font
 .term { min-height: 260px; }
 .termin { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 .termin input { flex: 1; font-family: var(--mono); }
+.act { table-layout: fixed; }
 .act td { font-size: 12.5px; }
+.act td.cut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.act th { position: relative; }
+.colgrip { position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; cursor: col-resize; touch-action: none; }
+.colgrip::after { content: ""; position: absolute; left: 4px; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: var(--line2); }
+.colgrip:hover::after { background: var(--accent); }
+@media (min-width: 1151px) { .grid2.logsplit[data-split] { grid-template-columns: minmax(0, 1fr) 10px var(--side, 270px); } }
 .dropok rect.cardbg { stroke: var(--accent) !important; stroke-width: 3 !important; stroke-dasharray: 6 4; }
 #undomore { padding-left: 6px; padding-right: 6px; margin-left: -6px; }
 .monpop { position: fixed; z-index: 60; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
@@ -573,6 +585,7 @@ textarea.editor { width: 100%; min-height: 460px; font-family: var(--mono); font
 .headpop .miseg button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
 .livemark { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); cursor: default; }
 .livemark .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.livemark .at { font-size: 11px; font-variant-numeric: tabular-nums; }
 .livemark.wait .dot { background: var(--muted); }
 .logbtns { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .optbtn { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -605,6 +618,7 @@ textarea.editor { width: 100%; min-height: 460px; font-family: var(--mono); font
 .fbar .btn[disabled] { opacity: .45; cursor: default; }
 textarea.editor.wrap { white-space: pre-wrap; overflow-wrap: anywhere; width: 100%; box-sizing: border-box; }
 .rbox > pre, pre.code.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+pre.code.lines > div { padding-left: 2.2em; text-indent: -2.2em; } pre.code.lines > div + div { margin-top: 5px; }
 @container (max-width: 700px) { .fpane { margin-left: 0 !important; } }
 .diaggrid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: stretch; margin-bottom: 16px; }
 .groupbox { border: 1px solid var(--line); border-radius: 12px; padding: 4px 14px 14px; margin-bottom: 16px; }
@@ -730,7 +744,7 @@ function buildTexts() {
   ["service", T("Servis"), "simple"],
   ["diag", T("Tanılama"), "simple"],
   ["prefs", T("Ayarlar"), "simple"],
-  ["logs", T("Kayıtlar"), "simple"],
+  ["logs", T("Günlükler"), "simple"],
   ["about", T("Hakkında"), "simple"],
   ];
   document.documentElement.lang = LANG;
@@ -1684,10 +1698,11 @@ function openLogOpts(b, f, segs) {
   }, true);
 }
 const levelOpts = (onchange, ...segs) => logOptBtn(lvlFilterModel(onchange), ...segs);
-// sağdaki düğmeler: { copy: () => metin, refresh, clear, del, delId }; verilmeyen çıkmaz
+// sağdaki düğmeler: { copy: () => metin, refresh, share, clear, del, delId }; verilmeyen çıkmaz. share yalnız ortak klasör ayarlıyken
 function logBtns(o) {
   return h("span", { class: "logbtns" }, o.copy ? copyBtn(o.copy) : "",
     o.refresh ? h("button", { type: "button", class: "btn small", onclick: o.refresh }, T("Yenile")) : "",
+    o.share && profOn() ? h("button", { type: "button", class: "btn small logshare", title: T("Ortak klasöre aktar: günlüğün şu anki hâlini kopyalar, filtre uygulanmaz"), onclick: o.share }, T("Aktar")) : "",
     o.clear ? h("button", { type: "button", class: "btn small", title: T("Yalnız pencereyi boşaltır, kayıt silinmez"), onclick: o.clear }, T("Temizle")) : "",
     o.del ? h("button", { type: "button", class: "btn small danger", id: o.delId || null, title: T("Kaydın tüm geçmişini siler"), onclick: o.del }, T("Sil")) : "");
 }
@@ -2509,14 +2524,20 @@ function pageDiag() {
   // gruplandirma mantigimizi alt menulere yaymamiz iyi olur"): menüdeki gibi küçük soluk grup başlıkları
   const grid = h("div", { class: "cmdgrid" });
   const tests = h("div", { class: "cmdgrid" });
-  grid.append(cmdCard(T("Tam tanı"), T("Sürümü, sistemi, config'i, devreye almayı, alıcı/Bluetooth/klavye/fare/monitörleri, ekran düzenini, servisi, son günlük satırlarını ve işlem kaydını tek raporda toplar. Rapor günlük klasörüne yazılır. Bir sorunu bildirirken tanı paketini (zip) gönderin; zip gönderemiyorsanız aynı bilgiler tek bir Markdown (.md) dosyasında da alınabilir."),
+  grid.append(cmdCard(T("Tam tanı"), T("Sürümü, sistemi, config'i, devreye almayı, alıcı/Bluetooth/klavye/fare/monitörleri, ekran düzenini, servisi, son günlük satırlarını ve işlem günlüğünü tek raporda toplar. Rapor günlük klasörüne yazılır. Bir sorunu bildirirken tanı paketini (zip) gönderin; zip gönderemiyorsanız aynı bilgiler tek bir Markdown (.md) dosyasında da alınabilir."),
     "kovmate diagnose [--zip] [--md]",
     h("div", { class: "btngrid" },
     cbtn(T("Tanıyı çalıştır"), "diagnose", {}, { primary: true, title: T("Tam tanı"), after: () => { refreshInfo(); } }),
-    h("button", { class: "btn small", disabled: S.diagBusy ? "" : null, onclick: downloadDiag }, S.diagBusy === "zip" ? T("Hazırlanıyor…") : T("Tanı paketini indir (zip)")),
-    h("button", { class: "btn small", disabled: S.diagBusy ? "" : null, title: T("Zip gönderemiyorsanız: rapor, günlükler ve config tek metin dosyasında. Uzun günlüklerin son kısmı alınır."), onclick: () => diagMarkdown(false) }, S.diagBusy === "md" ? T("Hazırlanıyor…") : T("Tek dosya olarak indir (.md)")),
+    h("button", { class: "btn small", disabled: S.diagBusy ? "" : null, onclick: downloadDiag }, S.diagBusy === "zip" ? T("Hazırlanıyor…") : profOn() ? T("Tanıyı ortak klasöre aktar (zip)") : T("Tanı paketini indir (zip)")),
+    h("button", { class: "btn small", disabled: S.diagBusy ? "" : null, title: T("Zip gönderemiyorsanız: rapor, günlükler ve config tek metin dosyasında. Uzun günlüklerin son kısmı alınır."), onclick: () => diagMarkdown(false) }, S.diagBusy === "md" ? T("Hazırlanıyor…") : profOn() ? T("Tek dosya olarak ortak klasöre (.md)") : T("Tek dosya olarak indir (.md)")),
     h("button", { class: "btn small", disabled: S.diagBusy ? "" : null, title: T("Aynı Markdown metnini panoya kopyalar; e-postaya ya da sohbete yapıştırabilirsiniz."), onclick: () => diagMarkdown(true) }, S.diagBusy === "copy" ? T("Hazırlanıyor…") : T("Panoya kopyala (.md)"))),
     i.logs_dir && dev() ? h("div", { class: "hint", style: { width: "100%" } }, T("Günlük klasörü: "), fileLink(i.logs_dir, "logs", "mono")) : null));
+  const briefSel = h("select", { id: "briefmin", "aria-label": T("Süre") }, [[10, T("Son 10 dakika")], [30, T("Son 30 dakika")], [60, T("Son 1 saat")]]
+    .map(([v, l]) => h("option", { value: v, selected: v === (S.briefMin || 30) ? "" : null }, l)));
+  briefSel.addEventListener("change", (e) => { S.briefMin = Number(e.target.value); });
+  grid.append(cmdCard(T("Kısa tanı"), T("Dosya gönderemediğinizde: bulgular, durum ve son dakikaların günlüğü kısa bir metinde. Önce ekranda görür, sonra kopyalarsınız. Sorunu yaşadıktan hemen sonra alın."),
+    "kovmate diagnose --brief [dk]",
+    briefSel, h("button", { class: "btn small", id: "briefbtn", disabled: S.diagBusy ? "" : null, onclick: briefDiag }, S.diagBusy === "brief" ? T("Hazırlanıyor…") : T("Kısa tanıyı göster"))));
   grid.append(hwCard());
   const stopBox = h("input", { type: "checkbox", checked: S.stopSvc !== false });
   stopBox.addEventListener("change", (e) => { S.stopSvc = e.target.checked; });
@@ -2647,7 +2668,7 @@ async function showHistory(e) {
       h("button", { class: "btn small", disabled: jobBusy() ? "" : null, onclick: () => { document.getElementById("modal").innerHTML = ""; restoreHistory(e); } }, T("Bu kaydı geri yükle"))));
   };
   draw();
-  modal(T("Kayıt {0}: {1}", e.id, e.file), body, { wide: true });
+  modal(T("Kayıt {0}: {1}", e.id, e.file), body, { wide: true, key: "hist" });
 }
 // Satır karşılaştırması (LCS): [{t: same|del|add|chg, a, b, na, nb}]
 function lineDiff(x, y) {
@@ -2778,9 +2799,9 @@ async function setLogOrder(k, v) {
 }
 const orderSeg = (k) => ({ label: T("Sıra"), seg: [["↓ " + T("Yeni üstte"), logOrder(k) === "new", () => setLogOrder(k, "new")],
   ["↑ " + T("Yeni altta"), logOrder(k) === "old", () => setLogOrder(k, "old")]] });
-const liveText = (t) => t ? T("Canlı, son yenileme {0}", new Date(t).toLocaleTimeString(LANG === "en" ? "en-GB" : "tr-TR")) : T("Yükleniyor…");
-function liveMark(id, t) { return h("span", { class: "livemark" + (t ? "" : " wait"), id, title: liveText(t) }, h("span", { class: "dot" }), T("Canlı")); }
-function setLive(id, t) { const e = document.getElementById(id); if (e) { e.title = liveText(t); e.classList.toggle("wait", !t); } }
+const liveTime = (t) => t ? new Date(t).toLocaleTimeString(LANG === "en" ? "en-GB" : "tr-TR") : "";      // son yenileme
+function liveMark(id, t) { return h("span", { class: "livemark" + (t ? "" : " wait"), id }, h("span", { class: "dot" }), T("Canlı"), h("span", { class: "at" }, liveTime(t))); }
+function setLive(id, t) { const e = document.getElementById(id); if (e) { e.querySelector(".at").textContent = liveTime(t); e.classList.toggle("wait", !t); } }
 // yeni satırlar gelince okunan yer kaymaz; en yeni satırın görünür olduğu uçta duruluyorsa orada kalınır
 function keepScroll(box, order, fill) {
   const top = box.scrollTop, full = box.scrollHeight, atEnd = full - top - box.clientHeight < 40;
@@ -2797,7 +2818,7 @@ async function pollActivity() {
   if (!r.same) { S.act = r; S.actDirty = true; }
   if (!S.actDirty) return;
   const b = document.getElementById("actbody");
-  if (!b || selecting(b)) return;               // yazı seçiliyken seçim bozulmasın, sonraki turda çizilir
+  if (!b || selecting(b) || document.body.classList.contains("resizing")) return;               // yazı seçiliyken seçim bozulmasın, sonraki turda çizilir
   if (!A.entries.length) renderPage(); else paintActivity();
 }
 function paintActivity() {
@@ -2857,18 +2878,30 @@ async function deleteSvcLog() {
   } catch (e) { toast(e.message, 5000); }
   S.logsList = undefined; refreshInfo(); loadSvcLog(true);
 }
+// 26.12 (kullanıcı: "ortak klasöre aktar dediğinde o anki kayıtlar aktarılsın"): bir kerelik kopya, eskiden yeniye
+function shareLog(kind, lines) {
+  if (!lines.length) { toast(T("Kayıt yok."), 3000); return null; }
+  const pc = S.cfgPath.split(/[\\/]/).pop().replace(/^config_|\.toml$/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 40), d = new Date(), p = (n) => String(n).padStart(2, "0");
+  return exportOut(`kovmate-log-${kind}-${pc}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.log`, lines.join("\n") + "\n", "text/plain");
+}
+async function shareSvcLog() {
+  try { await shareLog("service", (await api("/api/service_log", { n: 20000 })).lines); } catch (e) { toast(e.message, 5000); }
+}
+async function shareActLog() {
+  try { await shareLog("activity", (await api("/api/activity", {})).entries.map(actLine).reverse()); } catch (e) { toast(e.message, 5000); }
+}
 function svcLogCard() {
   const card = h("div", { class: "card" });
   const N = S.logN || 100;
   const head = h("div", { class: "consolehead" }, h("h2", { style: { margin: 0 } }, T("Servis günlüğü")), liveMark("svclive", (S.svc || {}).at),
     levelOpts(() => paintSvcLog(true),
       { label: T("Satır"), seg: [50, 100, 300, 1000].map((n) => [String(n), n === N, () => { S.logN = n; loadSvcLog(true); }]) }, orderSeg("svc")),
-    h("div", { class: "spacer" }), logBtns({ copy: svcText, refresh: () => loadSvcLog(true),
+    h("div", { class: "spacer" }), logBtns({ copy: svcText, refresh: () => loadSvcLog(true), share: shareSvcLog,
       clear: () => { if (S.svc) { S.svc.lines = []; S.svc.cleared = true; paintSvcLog(true); } },
       // Linux'ta journald: silme yok, altında açıklaması var
       del: (S.info || {}).log_file ? deleteSvcLog : null, delId: "svclogdel" }));
   const pre = h("pre", { class: "console", id: "svcout" });
-  card.append(head, h("p", { class: "hint", style: { marginTop: 0 } }, T("Servisin olay kaydı: bölgeler, kısayollar, Hızlı Geçiş, monitörler ve hatalar. Yeni satırlar kendiliğinden gelir."),
+  card.append(head, h("p", { class: "hint", style: { marginTop: 0 } }, T("Servisin yaptıkları: bölgeler, kısayollar, Hızlı Geçiş, monitörler ve hatalar. Yeni satırlar kendiliğinden gelir."),
     S.info && !S.info.log_file ? " " + T("Bu bilgisayarda günlüğü sistem günlüğü (journald) tutar ve eskileri kendisi siler; buradan silinemez.") : ""),
     dev() ? h("div", { class: "cline" }, "kovmate log [-n N] [-f]") : "", pre);
   vResize(pre, "svclog");
@@ -2879,7 +2912,7 @@ function svcLogCard() {
 }
 setInterval(() => {
   if (S.page !== "logs" || document.hidden) return;
-  if ((S.logsTab || "act") === "act") { if (S.win.act !== "min") pollActivity(); } else if (S.win.svclog !== "min") loadSvcLog();
+  if ((S.logsTab || "svc") === "act") { if (S.win.act !== "min") pollActivity(); } else if (S.win.svclog !== "min") loadSvcLog();
 }, LOG_POLL_MS);
 function activityCard() {
   // 2.1-rc35 (kullanıcı: "İşlem kaydı framei hide edilip gorunur yapilabilsin. Tanilama menusundeki Terminal framei gibi
@@ -2887,11 +2920,11 @@ function activityCard() {
   const card = h("div", { class: "card" });
   const A = S.act;
   const has = !!(A && A.entries && A.entries.length);
-  const head = h("div", { class: "consolehead" }, h("h2", { style: { margin: 0 } }, T("İşlem kaydı")), A && !A.error ? liveMark("actlive", S.actAt) : "",
+  const head = h("div", { class: "consolehead" }, h("h2", { style: { margin: 0 } }, T("İşlem günlüğü")), A && !A.error ? liveMark("actlive", S.actAt) : "",
     has ? logOptBtn(actFilterModel(paintActivity), orderSeg("act")) : "", h("div", { class: "spacer" }),
-    logBtns({ copy: has ? actText : null, refresh: () => { S.actFrom = null; loadActivity(); },
+    logBtns({ copy: has ? actText : null, refresh: () => { S.actFrom = null; loadActivity(); }, share: has ? shareActLog : null,
       clear: has ? () => { S.actFrom = actKey(S.act.entries[0]); paintActivity(); } : null,
-      del: has ? async () => { if (!await askConfirm(T("İşlem kaydı silinecektir."))) return; await api("/api/activity_clear", {}); S.actFrom = null; loadActivity(); } : null, delId: "actdel" }));
+      del: has ? async () => { if (!await askConfirm(T("İşlem günlüğü silinecektir."))) return; await api("/api/activity_clear", {}); S.actFrom = null; loadActivity(); } : null, delId: "actdel" }));
   card.append(head, h("p", { class: "hint", style: { marginTop: 0 } }, T("Bu uygulamadan yapılan her işlem: komutlar, kaydetme, içe aktarma, indirme, elle düzenleme, geçmiş işlemleri. Ayrıntı için satıra tıklayın.")));
   winify(card, head, "act", () => { S.win.act = "min"; renderPage(); });
   card.classList.remove("escable");      // Esc açık dosyaları kapatır, işlem kaydını değil
@@ -2909,10 +2942,36 @@ function actMatch(e) {
   return (S.actOk == null || !!e.ok === S.actOk) &&
     (!ql || [e.time, ACT_NAMES()[e.action] || e.action, e.detail, e.output].some((x) => String(x || "").toLocaleLowerCase().includes(ql)));
 }
+const actLine = (e) => [(e.time || "").slice(0, 19).replace("T", " "), e.ok ? "✓" : "✕", ACT_NAMES()[e.action] || e.action, e.detail || ""].join("  ").trimEnd();
 function actText() {
-  const L = actSeen().filter(actMatch).map((e) => [(e.time || "").slice(0, 19).replace("T", " "), e.ok ? "✓" : "✕",
-    ACT_NAMES()[e.action] || e.action, e.detail || ""].join("  ").trimEnd());
+  const L = actSeen().filter(actMatch).map(actLine);
   return (logOrder("act") === "old" ? L.reverse() : L).join("\n");
+}
+// 26.12 (kullanıcı: "zaman en sağda ayrıntı en başta olsun ve bunların column widthleri de ayarlanabilir olsun"): başlıktaki
+// çizgi iki sütunun sınırını taşır; Ayrıntılar kalan genişliği alır. Genişlikler ui_sizes'ta (ac-action, ac-time), çift tık varsayılan
+const ACT_COLS = { action: 170, time: 160 }, ACT_MIN = 70, ACT_DETAIL_MIN = 140;
+function actColumns() {
+  const w = {}; for (const k in ACT_COLS) w[k] = splitPrefs()["ac-" + k] || ACT_COLS[k];
+  const col = { action: h("col"), time: h("col") };
+  const table = h("table", { class: "t act" });
+  const apply = () => { for (const k in col) col[k].style.width = w[k] + "px"; table.style.minWidth = 34 + ACT_DETAIL_MIN + w.action + w.time + "px"; };
+  const save = () => { for (const k in w) setSplitPref("ac-" + k, w[k] === ACT_COLS[k] ? null : w[k]); };
+  // k sütununun sol kenarı; prev varsa genişlik ondan alınır, yoksa Ayrıntılar'dan
+  const grip = (k, prev) => {
+    const g = h("span", { class: "colgrip", title: T("Sürükleyin: sütun genişliği (çift tık: varsayılan)") });
+    dragResize(g, (ev) => {
+      const th = g.parentElement.getBoundingClientRect(), sum = prev ? w[prev] + w[k] : table.clientWidth - 34 - ACT_DETAIL_MIN - w.time;
+      const v = Math.max(ACT_MIN, Math.min(prev ? sum - ACT_MIN : Math.max(ACT_MIN, sum), th.right - ev.clientX));
+      if (prev) w[prev] = Math.round(sum - v);
+      w[k] = Math.round(v); apply();
+    }, save);
+    g.addEventListener("dblclick", () => { Object.assign(w, ACT_COLS); apply(); save(); });
+    return g;
+  };
+  table.append(h("colgroup", {}, h("col", { style: { width: "34px" } }), h("col"), col.action, col.time),
+    h("tr", {}, h("th"), h("th", {}, T("Ayrıntılar")), h("th", {}, grip("action"), T("İşlem")), h("th", {}, grip("time", "action"), T("Zaman"))));
+  apply();
+  return table;
 }
 function activityBody() {
   const A = S.act, out = [];
@@ -2922,7 +2981,7 @@ function activityBody() {
   const names = ACT_NAMES(), seen = actSeen(), entries = seen.filter(actMatch);
   if (!seen.length) { out.push(h("div", { class: "empty" }, T("Temizlendi; yeni işlemler burada görünür."))); return out; }
   if (!entries.length) { out.push(h("div", { class: "empty" }, T("Filtreye uyan kayıt yok."))); return out; }
-  const tb = h("table", { class: "t act" }, h("tr", {}, ...["", T("Zaman"), T("İşlem"), T("Ayrıntı")].map((x) => h("th", {}, x))));
+  const tb = actColumns();
   const ACT_SHORT = 10;
   const big = S.win.act === "max", all = (big || !!S.actAll) && entries.length > ACT_SHORT;
   const rows = entries.slice(0, all ? entries.length : ACT_SHORT);      // sunucu en yeniyi başta verir
@@ -2930,10 +2989,10 @@ function activityBody() {
   for (const e of rows) {
     const row = h("tr", { style: { cursor: e.output ? "pointer" : null } },
       h("td", {}, mark(e.ok)),
-      h("td", { class: "mono", style: { whiteSpace: "nowrap" } }, (e.time || "").slice(0, 19).replace("T", " ")),
-      h("td", { style: { whiteSpace: "nowrap" } }, names[e.action] || e.action),
-      h("td", { style: { wordBreak: "break-word" } }, e.detail || ""));
-    if (e.output) row.addEventListener("click", () => modal(T("İşlem: {0}", e.detail || e.action), h("pre", { class: "console" }, e.output)));
+      h("td", { style: { overflowWrap: "anywhere" } }, e.detail || ""),
+      h("td", { class: "cut", title: names[e.action] || e.action }, names[e.action] || e.action),
+      h("td", { class: "mono cut", title: (e.time || "").slice(0, 19).replace("T", " ") }, (e.time || "").slice(0, 19).replace("T", " ")));
+    if (e.output) row.addEventListener("click", () => modal(T("İşlem: {0}", e.detail || e.action), h("pre", { class: "console" }, e.output), { key: "act" }));
     tb.append(row);
   }
   // 2.1-rc9: sabit çerçevede son 10 işlem; "Tümünü göster" çerçeveyi büyütür, sayfadan çıkınca yeniden 10
@@ -2958,7 +3017,7 @@ function sizesCard() {
 }
 // Günlük kaydı saklama süresi (settings.json log_days: gün; 0 = tutma; -1 = sınırsız)
 function logCard(i) {
-  const card = h("div", { class: "card" }, h("h2", {}, T("Günlük kaydı")));
+  const card = h("div", { class: "card" }, h("h2", {}, T("Günlük ayarları")));
   const cur = i && i.log_days != null ? i.log_days : 7;
   if (S.logSel == null) { S.logSel = cur === 0 ? "none" : cur < 0 ? "all" : "days"; S.logKeep = cur > 0 ? cur : 7; }
   const opt = (v, label, extra) => {
@@ -2966,23 +3025,23 @@ function logCard(i) {
     r.addEventListener("change", () => { S.logSel = v; renderPage(); });
     return h("label", { class: "opt" + (S.logSel === v ? " on" : "") }, r, h("span", {}, label, extra || ""));
   };
-  const n = h("input", { type: "number", min: 1, max: 3650, value: S.logKeep, style: { width: "80px", margin: "0 6px" } });
+  const n = h("input", { type: "number", min: 1, max: 3650, value: S.logKeep, style: { width: "64px", margin: "0 6px" } });
   n.addEventListener("change", (e) => { S.logKeep = Math.max(1, Math.min(3650, Number(e.target.value) || 7)); });
   card.append(h("div", { class: "opts" },
-    opt("days", T("Son"), h("span", {}, n, T("günün kaydını tut (varsayılan 7)"))),
-    opt("all", T("Sınırsız (hiç silinmez)")),
+    opt("days", T("Son"), h("span", {}, n, T("gün"))),
+    opt("all", T("Sınırsız")),
     opt("none", T("Günlük tutma"))));
   const val = S.logSel === "none" ? 0 : S.logSel === "all" ? -1 : S.logKeep;
-  card.append(h("div", { class: "row", style: { marginTop: "10px" } },
+  card.append(h("div", { class: "row", style: { marginTop: "8px" } },
     h("button", { class: "btn small primary", disabled: val === cur ? "" : null, onclick: async () => {
       try { await api("/api/prefs", { prefs: { log_days: val } }); await refreshInfo(); S.logSel = null;
         toast(T("Kaydedildi; servis yeniden başlatılınca uygulanır"), 3500); } catch (e) { toast(e.message, 5000); } } }, T("Uygula")),
     h("button", { class: "btn small", disabled: jobBusy() ? "" : null, onclick: () => runCmd("restart", {}, { goto: "service", title: T("Yeniden başlat"), after: refreshInfo }) }, T("Servisi yeniden başlat"))));
-  card.append(h("p", { class: "hint", style: { marginTop: "10px" } }, T("Uygulamanın işlem kaydı da bu ayara uyar: “Günlük tutma” seçiliyse kaydedilmez, “Son N gün” seçiliyse eski işlemler silinir.")));
-  card.append(h("p", { class: "hint", style: { marginTop: "6px" } }, i && i.log_file
-    // 2.1-rc39 (kullanıcı: "Günlük dosyası: ... tıklanabilr olsun ve o path'e gitsin")
-    ? [T("Günlük dosyası: "), fileLink(i.log, "log", "mono"), " " + T("({0} KB). Eski kayıtlar servis açılırken ve saatte bir silinir. Ayar yalnız bu bilgisayar içindir (settings.json).", Math.round((i.log_size || 0) / 1024))]
-    : T("Linux'ta günlük systemd journald'dadır; ne kadar süre saklanacağını sistem belirler. “Günlük tutma” seçilirse servis günlüğe yazmaz. Ayar yalnız bu bilgisayar içindir (settings.json).")));
+  const note = (...x) => card.append(h("p", { class: "hint", style: { margin: "8px 0 0" } }, ...x));
+  note(T("Yalnız bu bilgisayarda, iki günlük için de geçerlidir. İşlem günlüğünde en çok yaklaşık son 1000 işlem kalır."));
+  if (i && !i.log_file) note(T("Linux'ta servis günlüğünün ne kadar saklanacağını sistem (journald) belirler."));
+  // 2.1-rc39 (kullanıcı: "Günlük dosyası: ... tıklanabilr olsun ve o path'e gitsin")
+  if (i && i.log_file) note(T("Günlük dosyası: "), fileLink(String(i.log).split(/[\\/]/).pop(), "log", "mono"), T(" ({0} KB)", Math.round((i.log_size || 0) / 1024)));
   return card;
 }
 // 2.1-rc39 (kullanıcı: "Ayarlar-> Renk Temasi, Açık / koyu / sistem seçimi . Dil secimi, Tum ayarlari disa aktar ve pencere ve
@@ -3272,13 +3331,13 @@ function pageLogs() {
   const i = S.info || {};
   if (!S.act) setTimeout(loadActivity, 0);
   const wrap = h("div");
-  wrap.append(...pageHeader("logs", T("Günlük kaydının ne kadar saklanacağı, uygulamadan yapılan işlemler ve servisin günlüğü.")));
-  wrap.append(logCard(i));
-  const tab = S.logsTab || "act";
+  wrap.append(...pageHeader("logs", T("Servisin günlüğü, uygulamadan yapılan işlemler ve ne kadar saklanacakları.")));
+  const tab = S.logsTab || "svc";
+  // 26.12 (kullanıcı: "Günlük kaydı ayar frami çok büyük görünüyor ... kayıtların sağ tarafına alabiliriz"): ayar sağda dar panelde
   wrap.append(h("div", { class: "tabs" },
-    h("button", { class: "tab" + (tab === "act" ? " on" : ""), onclick: () => { S.logsTab = "act"; renderPage(); } }, T("İşlem kaydı")),
-    h("button", { class: "tab" + (tab === "svc" ? " on" : ""), onclick: () => { S.logsTab = "svc"; renderPage(); } }, T("Servis günlüğü"))));
-  wrap.append(tab === "act" ? activityCard() : svcLogCard());
+    h("button", { class: "tab" + (tab === "svc" ? " on" : ""), onclick: () => { S.logsTab = "svc"; renderPage(); } }, T("Servis günlüğü")),
+    h("button", { class: "tab" + (tab === "act" ? " on" : ""), onclick: () => { S.logsTab = "act"; renderPage(); } }, T("İşlem günlüğü"))),
+    h("div", { class: "grid2 logsplit" }, h("div", {}, tab === "act" ? activityCard() : svcLogCard()), logCard(i)));
   return wrap;
 }
 // 2.1-rc40 (kullanıcı: "Hakkinda menusunde \"Kurulum\" demeye gerek yok. Gelistirici ismi ve mail adresi de olsun",
@@ -3374,7 +3433,7 @@ function filesTree(i) {
   if (S.logsList === undefined) { S.logsList = null; api("/api/list_logs", {}).then((r) => { S.logsList = r.files || []; if (S.page === "about") renderPage(); }).catch(() => { S.logsList = []; }); }
   // dosyalar: [etiket, yol, anahtar, düzenlenebilir mi, boyut]
   const files = [[T("Bu bilgisayarın config'i"), i.config_path, "config", true], [T("Ortak ayarlar"), i.shared_path, "shared", true],
-    [T("Uygulama ayarları"), i.settings_path, "settings", true], [T("İşlem kaydı"), i.activity_path, "activity", false]];
+    [T("Uygulama ayarları"), i.settings_path, "settings", true], [T("İşlem günlüğü"), i.activity_path, "activity", false]];
   if (i.log_file) files.push([T("Servis günlüğü"), i.log, "log", false]);
   const known = new Set(files.map((f) => base(f[1])));
   for (const f of S.logsList || []) if (!known.has(f.name)) files.push([logLabel(f.name), (i.logs_dir || "") + "/" + f.name, "logs/" + f.name, false, f.size]);
@@ -5051,7 +5110,7 @@ const CLIP_DEF = { send: "key", send_keys: ["Ctrl+Alt+C", "Ctrl+Alt+Shift+C"], p
 // görmüş (hatırlanır: diğer bilgisayar kapalıyken menü gizlenmez). Ona bağlı sayfalar SHARED_PAGES'te; sayfa içi bölümler
 // sharedActive() ile, ayara götüren yol openSharedFolder().
 const SHARED_PAGES = ["clipboard"];
-function sharedFolderVal(c) { c = c || comp(S.thisCh); return (c && c.general && c.general.shared_folder) || null; }
+function sharedFolderVal(c) { c = c || comp(S.thisCh); return (c && c.general && c.general.shared_folder_enabled !== false && c.general.shared_folder) || null; }
 function sharedActive() { return !!(S.share && S.share.active); }
 async function sharedRefresh(check) {
   const c = comp(S.thisCh);
@@ -5065,21 +5124,27 @@ function openSharedFolder() { S.focusShared = true; go("prefs"); }
 function sharedFolderCard() {
   const card = h("div", { class: "card", id: "sharedcard", "data-ef": "set:shared_folder" }, h("h2", {}, T("Ortak klasör")),
     h("p", { class: "hint" }, T("Bilgisayarların hepsinin erişebildiği bir klasör: ağ paylaşımı (\\\\sunucu\\pay\\klasör ya da smb://sunucu/pay/klasör) ya da eşitlenen bir klasör. Her bilgisayara klasörün o bilgisayardaki yolu yazılır. En az iki bilgisayar klasörü görünce uçan pano gibi klasörle çalışan özellikler menüde açılır.")));
-  const t = h("table", { class: "t" }, h("tr", {}, h("th", {}, T("Bilgisayar")), h("th", {}, T("Klasörün o bilgisayardaki yolu"))));
+  const t = h("table", { class: "t" }, h("tr", {}, h("th", {}, T("Bilgisayar")), h("th", {}, T("Kullan")), h("th", {}, T("Klasörün o bilgisayardaki yolu"))));
   const sh = S.share || {};
   for (const pc of comps()) {
     pc.general = pc.general || {};
-    const g = pc.general, mine = pc.channel === S.thisCh;
-    const inp = h("input", { type: "text", class: "mono", value: g.shared_folder || "", style: { width: "100%", minWidth: "260px" },
+    const g = pc.general, mine = pc.channel === S.thisCh, off = g.shared_folder_enabled === false;
+    // kullanıcı: "ortak klasor kullanımı ile ilgili bir enable/disable ayarı olmayacak mıydı?": yol silinmeden kapatılır
+    const use = h("input", { type: "checkbox", checked: !off, "aria-label": T("Kullan") + ": " + pc.name, onchange: (e) => {
+      if (e.target.checked) delete g.shared_folder_enabled; else g.shared_folder_enabled = false;
+      changed(); if (mine) { S.sharedBusy = !!sharedFolderVal(); sharedRefresh(!!sharedFolderVal()); } else renderPage(); } });
+    const inp = h("input", { type: "text", class: "mono", value: g.shared_folder || "", style: { width: "100%", minWidth: "260px", opacity: off ? ".55" : null },
       placeholder: (mine ? S.os === "windows" : (pc.os || "") === "windows") ? "\\\\sunucu\\pay\\kovmate" : "smb://sunucu/pay/kovmate",
-      onchange: (e) => { const v = e.target.value.trim(); if (v) g.shared_folder = v; else delete g.shared_folder; changed(); if (mine) { S.sharedBusy = true; sharedRefresh(true); } } });
-    t.append(h("tr", {}, h("td", {}, h("span", { class: "dot", style: { background: ccolor(pc.channel) } }), " ", pc.name, mine ? h("span", { class: "hint" }, " · " + T("bu bilgisayar")) : null),
-      h("td", {}, h("div", { class: "row" }, inp, mine ? h("button", { class: "btn small", disabled: S.sharedBusy || !g.shared_folder ? "" : null,
+      onchange: (e) => { const v = e.target.value.trim(); if (v) g.shared_folder = v; else delete g.shared_folder; changed(); if (mine && !off) { S.sharedBusy = true; sharedRefresh(true); } } });
+    t.append(h("tr", {}, h("td", {}, h("span", { class: "dot", style: { background: ccolor(pc.channel) } }), " ", pc.name, mine ? h("span", { class: "hint" }, " · " + T("bu bilgisayar")) : null), h("td", {}, use),
+      h("td", {}, h("div", { class: "row" }, inp, mine ? h("button", { class: "btn small", disabled: S.sharedBusy || !sharedFolderVal() ? "" : null,
         onclick: () => { S.sharedBusy = true; renderPage(); sharedRefresh(true); } }, T("Klasörü dene")) : null))));
   }
   card.append(h("div", { class: "tblwrap" }, t));
   const when = (x) => x ? updTime(x) : "–";
-  if (!sharedFolderVal()) card.append(h("div", { class: "ghostrow hint" }, T("Bu bilgisayar için klasör yazılınca, klasörü gören bilgisayarlar burada listelenir.")));
+  const mineG = (comp(S.thisCh) || {}).general || {};
+  if (mineG.shared_folder_enabled === false) card.append(h("div", { class: "ghostrow hint" }, T("Ortak klasör bu bilgisayarda kapalı; klasörle çalışan özellikler görünmez. Yazılan yol silinmez.")));
+  else if (!sharedFolderVal()) card.append(h("div", { class: "ghostrow hint" }, T("Bu bilgisayar için klasör yazılınca, klasörü gören bilgisayarlar burada listelenir.")));
   else if (S.sharedBusy) card.append(h("p", { class: "hint" }, T("Deneniyor…")));
   else {
     if (sh.error) card.append(h("div", { class: "note warn" }, sh.error));
@@ -5093,7 +5158,7 @@ function sharedFolderCard() {
 function clipCfg(c) {
   c = c || comp(S.thisCh) || {};
   const g = c.general || {}, sg = shared(), out = {};
-  for (const k of ["clipboard", "shared_folder"]) if (g[k] != null) out[k] = g[k];
+  for (const k of ["clipboard", "shared_folder", "shared_folder_enabled"]) if (g[k] != null) out[k] = g[k];
   for (const [k, v] of Object.entries(sg)) if (k.startsWith("clipboard") && v != null) out[k] = v;
   for (const k of CLIP_OWN) if (g[k] != null) out[k] = g[k];
   return out;
@@ -5151,7 +5216,7 @@ function clipSettingsTab() {
     const mine = pc.channel === S.thisCh;
     t.append(h("tr", { "data-ef": "set:clipboard" }, h("td", {}, h("span", { class: "dot", style: { background: ccolor(pc.channel) } }), " ", pc.name, mine ? h("span", { class: "hint" }, " · " + T("bu bilgisayar")) : null),
       h("td", {}, pickBtns(modes, modes.some(([v]) => v === mode) ? mode : "both", (v) => { if (v === "off") delete g.clipboard; else g.clipboard = v; })),
-      h("td", {}, g.shared_folder ? h("span", { class: "mono" }, g.shared_folder) : h("span", { class: "hint" }, T("yazılmamış")))));
+      h("td", {}, g.shared_folder_enabled === false ? h("span", { class: "hint" }, T("kapalı")) : g.shared_folder ? h("span", { class: "mono" }, g.shared_folder) : h("span", { class: "hint" }, T("yazılmamış")))));
   }
   card.append(h("div", { class: "tblwrap" }, t),
     h("p", { class: "hint" }, T("Ortak klasör bütün özellikler için tek yerden ayarlanır: "), h("a", { href: "#", onclick: (e) => { e.preventDefault(); openSharedFolder(); } }, T("Ayarlar › Ortak klasör"))));
@@ -5219,7 +5284,7 @@ function clipHistoryTab() {
         if (!await askConfirm(T("Uçan pano geçmişi silinecektir. Bu bilgisayarın kayıtları hemen silinir; diğer bilgisayarlarınki, orada kovmate çalışırken silinir (bilgisayar kapalıysa açılana kadar klasörde kalır)."), T("Sil"))) return;
         try { const r = await clipApi("clear"); if (!r.ok) toast(r.error, 5000); } catch (e) { toast(e.message, 5000); }
         clipRefresh(true); } }, T("Geçmişi temizle")))));
-  if (!g.shared_folder) { box.append(h("div", { class: "ghostrow" }, h("button", { class: "btn small", onclick: openSharedFolder }, T("Ortak klasörü ayarla")))); return box; }
+  if (!sharedFolderVal()) { box.append(h("div", { class: "ghostrow" }, h("button", { class: "btn small", onclick: openSharedFolder }, T("Ortak klasörü ayarla")))); return box; }
   if (!H || H.loading) { box.append(h("p", { class: "hint" }, T("Yükleniyor…"))); if (!H) setTimeout(() => clipRefresh(true), 0); return box; }
   if (!H.ok) { box.append(h("div", { class: "note warn" }, H.error || T("Ortak klasöre ulaşılamadı."))); return box; }
   if (!H.items.length) {
@@ -5248,7 +5313,7 @@ function pageClipboard() {
   if (!sharedActive()) wrap.append(h("div", { class: "ghostrow" }, h("span", { class: "hint" }, T("Uçan pano, en az iki bilgisayarın gördüğü bir ortak klasörle çalışır.")), " ",
     h("button", { class: "btn small", onclick: openSharedFolder }, T("Ortak klasörü ayarla"))));
   const on = (c.general || {}).clipboard && c.general.clipboard !== "off";
-  const tab = S.clipTab || (on && c.general.shared_folder ? "hist" : "set");
+  const tab = S.clipTab || (on && sharedFolderVal(c) ? "hist" : "set");
   wrap.append(h("div", { class: "tabs" },
     h("button", { class: "tab" + (tab === "hist" ? " on" : ""), onclick: () => { S.clipTab = "hist"; renderPage(); } }, T("Geçmiş")),
     h("button", { class: "tab" + (tab === "set" ? " on" : ""), onclick: () => { S.clipTab = "set"; renderPage(); } }, T("Ayarlar"))));
@@ -5266,6 +5331,20 @@ function pageClipboard() {
 function download(name, text, type) {
   const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: type || "text/plain" })), download: name });
   document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+// 26.12 (kullanıcı: "elle dışa aktarma olsun ama önce ortak klasore aktarsa olmaz mı?"): ortak klasör ayarlıysa dosya
+// oraya yazılır, klasöre ulaşılamazsa ya da klasör yoksa indirilir. data: metin ya da bayt
+async function exportOut(name, data, type) {
+  const save = () => { download(name, data, type); toast(T("İndirildi: {0}", name), 4000); };
+  if (!profOn()) return save();
+  const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
+  let bin = ""; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  let r;
+  try { r = await api("/api/profile", { action: "export", name, data: btoa(bin) }); } catch (e) { r = { ok: false, problem: e.message }; }
+  if (!r.ok) { download(name, data, type); toast(T("Ortak klasöre yazılamadı, dosya indirildi: {0}", r.problem), 8000); return; }
+  modal(T("Ortak klasöre aktarıldı"), h("div", {}, h("div", { class: "note ok" }, fileLink(r.name, "export/" + r.name, "mono")),
+    h("p", { class: "hint mono", style: { overflowWrap: "anywhere" } }, r.path),
+    h("button", { class: "btn small", id: "exportdl", onclick: save }, T("Bu bilgisayara da indir"))));
 }
 function safeName(t) { return String(t).toLowerCase().replace(/[^a-z0-9ğüşıöç_-]+/gi, "-").replace(/^-|-$/g, "") || "bilgisayar"; }
 // dosya durumu: same (kayıtlıyla aynı), chg (değişti), unk (belirsiz: o bilgisayarın config'i okunmadı), err, off (kullanılmıyor)
@@ -5472,10 +5551,10 @@ function pageSave() {
     h("div", { class: "row", style: { flexWrap: "wrap" } },
       h("label", { class: "btn small" }, T("İçe aktar: dosya seç…"), h("input", { type: "file", accept: ".zip,.json,.toml,.txt", multiple: true, style: { display: "none" }, onchange: importFile })),
       h("button", { class: "btn small", disabled: S.cfgExists ? null : "", title: T("Yeni bilgisayarda kurulum sihirbazıyla içe aktarılır"), onclick: exportAll }, T("Tüm ayarları dışa aktar (yeni bilgisayar için)")),
-      lvl("detailed") ? h("button", { class: "btn small", onclick: () => download("kovmate-layout.json", JSON.stringify(M(), null, 1), "application/json") }, T("Düzeni dışa aktar (.json)")) : null,
-      !lvl("detailed") ? null : h("button", { class: "btn small", disabled: S.dirty ? "" : null, title: S.dirty ? T("Önce kaydedin: indirilen dosyalar kaydedilmiş hâli yansıtır.") : T("common_config.toml ve tüm config_<Ad>.toml dosyaları tek zip'te; diğer bilgisayarda İçe aktar ile seçilir"), onclick: exportZip }, T("Tüm config dosyalarını indir (zip)"))),
+      lvl("detailed") ? h("button", { class: "btn small", onclick: () => exportOut("kovmate-layout.json", JSON.stringify(M(), null, 1), "application/json") }, T("Düzeni dışa aktar (.json)")) : null,
+      !lvl("detailed") ? null : h("button", { class: "btn small", disabled: S.dirty ? "" : null, title: S.dirty ? T("Önce kaydedin: dosyalar kaydedilmiş hâli yansıtır.") : T("common_config.toml ve tüm config_<Ad>.toml dosyaları tek zip'te; diğer bilgisayarda İçe aktar ile seçilir"), onclick: exportZip }, T("Tüm config dosyalarını dışa aktar (zip)"))),
     h("details", { style: { marginTop: "8px" } }, h("summary", { class: "hint", style: { cursor: "pointer" } }, T("Ne alınır, ne verilir?")),
-      h("p", { class: "hint" }, T("Başka bilgisayardan dosya alın: o bilgisayarın config_<Ad>.toml'u (bölgeleri ve ince ayarları), common_config.toml (ortak ayarlar dosyadakiyle değiştirilir) düzen dosyası (.json) ya da “Tüm config dosyalarını indir” ile alınan zip (içindeki tüm config'ler birlikte alınır). Bir bilgisayarın config'i “Bilgisayarlar ve monitörler” sayfasında bilgisayarın üzerine sürüklenerek de alınır.")),
+      h("p", { class: "hint" }, T("Başka bilgisayardan dosya alın: o bilgisayarın config_<Ad>.toml'u (bölgeleri ve ince ayarları), common_config.toml (ortak ayarlar dosyadakiyle değiştirilir) düzen dosyası (.json) ya da “Tüm config dosyalarını dışa aktar” ile alınan zip (içindeki tüm config'ler birlikte alınır). Bir bilgisayarın config'i “Bilgisayarlar ve monitörler” sayfasında bilgisayarın üzerine sürüklenerek de alınır.")),
       h("p", { class: "hint" }, T("Uygulamanın tüm düzeni (bilgisayarlar, monitörler, bölgeler, çizim bilgileri) tek dosyada; başka bilgisayardaki uygulamaya içe aktarılabilir."))), profCard());
   // Basit: dosya önizlemesi (TOML) yok; hatalar yine gösterilir
   if (!lvl("detailed")) {
@@ -5534,8 +5613,9 @@ async function profApi(action, extra) {
   if (S.page === "save" || S.page === "home") renderPage();
   return S.prof;
 }
-// En az iki bilgisayarın gördüğü ortak klasör yoksa Profil sayfası dosyayla aktarmayla aynı kalır
-function profOn() { return S.cfgExists && sharedActive() && !!(S.prof && S.prof.folder); }
+// Ortak klasör ayarlı değilse dosyayla aktarma aynı kalır; bölümde yalnız klasörü ayarlama yolu durur
+// diğer bilgisayar beklenmez: ilk bilgisayar klasörü doldurur (kullanıcı onayladı)
+function profOn() { return S.cfgExists && !!(S.prof && S.prof.folder); }
 function profFrom(p) { const t = Date.parse(p.date || ""); return p.writer ? p.writer + (t ? " · " + updTime(t / 1000) : "") : T("ortak klasör"); }
 function profChanges(p) {
   const l = p.changes || [];
@@ -5570,10 +5650,10 @@ async function doTake(p, update) {
   const r = await profApi("take", { seen: p.hash, update, restart: S.restart && !(S.info && S.info.running === false) });
   if (r.taken) {
     await reloadState(); refreshInfo(); loadHistory();
-    if (r.restart && !r.restart.ok) modal(T("Profil alındı"), h("div", {}, h("div", { class: "note warn" }, T("Ayarlar alındı ama servis yeniden başlatılamadı; Servis sayfasından yeniden başlatın.")), moreBox(h("pre", { class: "code" }, r.restart.output))));
+    if (r.restart && !r.restart.ok) modal(T("Profil alındı"), h("div", {}, h("div", { class: "note warn" }, T("Ayarlar alındı ama servis yeniden başlatılamadı; Servis sayfasından yeniden başlatın.")), moreBox(outLines(r.restart.output))), { key: "save" });
     else toast(r.restart ? T("Profil alındı; servis yeni ayarlarla çalışıyor.") : T("Profil alındı."), 4000);
   } else if (r.check) modal(T("Profil alınmadı"), h("div", {}, h("div", { class: "note warn" },
-    T("Klasördeki profil bu bilgisayarın kendi ayarlarıyla birlikte çalışmıyor (ör. burada kullanılan bir monitör orada silinmiş). Hiçbir şey değiştirilmedi.")), moreBox(h("pre", { class: "code" }, r.check))));
+    T("Klasördeki profil bu bilgisayarın kendi ayarlarıyla birlikte çalışmıyor (ör. burada kullanılan bir monitör orada silinmiş). Hiçbir şey değiştirilmedi.")), moreBox(outLines(r.check))), { key: "save" });
   else if (r.state === "new" || r.state === "conflict") toast(T("Klasördeki profil bu arada değişti; farklara yeniden bakın."), 6000);
 }
 async function sendProfile(replace) {
@@ -5587,7 +5667,14 @@ function sendOver() {
 }
 function profCard() {
   const p = S.prof, box = h("div", { id: "profshare", style: { marginTop: "14px", borderTop: "1px solid var(--line)", paddingTop: "12px" } }, h("div", { class: "subhead" }, T("Ortak klasör")));
-  if (!profOn()) return null;
+  // bu bilgisayarda "Kullan" kapatılmışsa bölüm görünmez
+  if (!S.cfgExists || ((comp(S.thisCh) || {}).general || {}).shared_folder_enabled === false) return null;
+  const tick = (attrs) => h("label", { class: "chk" }, h("input", Object.assign({ type: "checkbox", id: "profauto" }, attrs)), T("Ortak klasöre de kaydet"));
+  if (!profOn()) {
+    box.append(h("div", { class: "row", style: { marginTop: "6px" } }, tick({ disabled: "" }), h("button", { class: "btn small", onclick: openSharedFolder }, T("Ortak klasörü ayarla"))),
+      h("p", { class: "hint" }, T("Ortak klasör ayarlanıp bu seçilirse her Kaydet ayarları oraya da yazar; elle dışa aktarılan dosyalar da oraya gider. Diğer bilgisayarlar ayarları oradan alır.")));
+    return box;
+  }
   box.append(h("div", { class: "row" }, h("span", { class: "hint mono", style: { overflowWrap: "anywhere" } }, p.folder),
     h("button", { class: "btn small", onclick: openSharedFolder }, T("Ayarlar"))));
   const busy = S.profBusy ? "" : null, wait = S.dirty || S.profBusy ? "" : null;
@@ -5604,7 +5691,7 @@ function profCard() {
   if (st) box.append(h("div", { id: "profstate", style: { margin: "8px 0" } }, st()));
   if (S.dirty && ["empty", "ahead", "new", "conflict"].includes(p.state)) box.append(h("p", { class: "hint" }, T("Kaydedilmemiş değişiklikler var: önce kaydedin ya da geri alın.")));
   box.append(h("div", { class: "row" },
-    h("label", { class: "chk" }, h("input", { type: "checkbox", id: "profauto", checked: !!p.auto, disabled: busy, onchange: (e) => profApi("settings", { auto: e.target.checked }) }), T("Her kaydetmede kendiliğinden gönder")),
+    tick({ checked: !!p.auto, disabled: busy, onchange: (e) => profApi("settings", { auto: e.target.checked }) }),
     h("button", { class: "btn small", id: "profrefresh", disabled: busy, onclick: () => profApi("status") }, S.profBusy ? T("Bakılıyor…") : T("Yeniden bak"))),
     h("p", { class: "hint" }, T("Ortak ayarlar taşınır. Bu bilgisayarın kendi dosyası (bölgeler, ince ayarlar) klasörde yalnız yedek olarak durur; diğer bilgisayarın ayarının yerine geçmez.")));
   return box;
@@ -5628,8 +5715,8 @@ function profAfterSave() {
 async function exportZip() {
   try {
     const r = await api("/api/config_zip", { model: M(), this_channel: S.thisCh || (comps().find((c) => c.enabled) || {}).channel });
-    download(r.name, unb64(r.data), "application/zip");
-    toast(T("İndirildi: {0}", r.name) + (r.skipped.length ? " · " + T("zip'e girmedi (config'i henüz okunmadı): {0}", r.skipped.join(", ")) : ""), r.skipped.length ? 8000 : 4000);
+    await exportOut(r.name, unb64(r.data), "application/zip");
+    if (r.skipped.length) toast(T("zip'e girmedi (config'i henüz okunmadı): {0}", r.skipped.join(", ")), 8000);
   } catch (e) { toast(T("İndirilemedi: ") + e.message, 6000); }
 }
 function unb64(s) {
@@ -5702,7 +5789,7 @@ async function saveThis() {
     const first = !S.cfgExists;
     const r = await api("/api/save", { model: M(), channel: S.thisCh, restart: S.restart && S.cfgExists });
     if (!r.ok) {
-      const pre = h("pre", { class: "code" }, r.check);
+      const pre = outLines(r.check);
       if (simpleView()) {
         const errs = plainLines(r.check, "e", 5);
         modal(T("Kaydedilmedi"), h("div", {}, h("div", { class: "note err" }, T("Ayarlarda bir sorun var; hiçbir şey değiştirilmedi."),
@@ -5714,7 +5801,7 @@ async function saveThis() {
     S.model = r.model; S.snap = snapshot(); S.savedSnap = S.snap; S.dirty = false; S.forceDirty = false; S.everSaved = true; S.split = true; S.warnings = [];
     S.cfgPath = r.path; S.cfgExists = true;
     // ortak klasör ayarı bu kayıtla değişmiş olabilir; klasörün kendisine burada bakılmaz (yanıt gecikebilir)
-    const folder = ((comp(S.thisCh) || {}).general || {}).shared_folder || "", moved = !S.prof || S.prof.folder !== folder;
+    const folder = sharedFolderVal() || "", moved = !S.prof || S.prof.folder !== folder;
     if (moved) S.prof = { ok: true, state: "none", folder, auto: !!(S.prof && S.prof.auto) };
     if (r.activation) S.activation = r.activation;
     const base = (p) => p.split(/[\\/]/).pop();
@@ -5733,7 +5820,7 @@ async function saveThis() {
     if (first && r.activation && r.activation.state !== "blocked") body.append(h("div", { class: "note info" }, T("Bu bilgisayardaki ilk kayıt. Servis henüz açılışta başlatılmıyor."), " ",
       h("button", { class: "btn small primary", onclick: () => { document.getElementById("modal").innerHTML = ""; runCmd("enable", {}, { goto: "home", title: T("Açılışta başlat") }); } }, T("Servisi başlat"))));
     if (r.restart) {
-      const out = r.restart.output ? h("pre", { class: "code" }, r.restart.output) : null;
+      const out = r.restart.output ? outLines(r.restart.output) : null;
       if (!simple) body.append(h("div", { class: "note " + (restartOk ? "ok" : "err") }, restartOk ? T("Servis yeniden başlatıldı.") : T("Servis yeniden başlatılamadı:")), out);
       else {
         if (!restartOk) body.append(h("div", { class: "note err" }, T("Servis yeniden başlatılamadı; yeni ayarlar henüz kullanılmıyor."), " ",
@@ -5761,21 +5848,33 @@ function modal(title, body, opt) {
   const close = () => { m.innerHTML = ""; };
   const key = opt && opt.key;
   const box = h("div", { class: "modal" + (opt && opt.wide ? " wide" : "") + (key ? " rsz" : "") }, h("h2", {}, title), body, h("div", { class: "row", style: { justifyContent: "flex-end", marginTop: "14px" } }, h("button", { class: "btn", onclick: close }, T("Tamam"))));
-  m.append(h("div", { class: "modal-bg", onclick: (e) => { if (e.target === e.currentTarget) close(); } }, box));
+  const wrap = h("div", { class: "mwrap" }, box);
+  const bg = h("div", { class: "modal-bg", onclick: (e) => { if (e.target === e.currentTarget) close(); } }, wrap);
+  m.append(bg);
   if (!key) return;
-  // boyut settings.json ui_sizes'ta kalır (2.1-rc9 kuralı); köşeye çift tık varsayılana döner
-  const kw = "mw-" + key, kh = "mh-" + key, pr = splitPrefs();
-  const setSize = (w, hh) => { box.style.width = w ? w + "px" : ""; box.style.height = hh ? hh + "px" : ""; box.style.maxHeight = hh ? "94vh" : "";
-    box.classList.toggle("sized", !!hh); };
-  setSize(pr[kw], pr[kh]);
-  let start = null;
-  box.addEventListener("pointerdown", (e) => { const r = box.getBoundingClientRect(); if (e.clientX > r.right - 22 && e.clientY > r.bottom - 22) start = [r.width, r.height]; });
-  const end = () => { if (!start) return; const r = box.getBoundingClientRect(); const was = start; start = null;
-    if (Math.abs(r.width - was[0]) < 2 && Math.abs(r.height - was[1]) < 2) return;
-    setSize(Math.round(r.width), Math.round(r.height)); setSplitPref(kw, Math.round(r.width)); setSplitPref(kh, Math.round(r.height)); };
-  addEventListener("pointerup", end);
-  box.addEventListener("dblclick", (e) => { const r = box.getBoundingClientRect(); if (e.clientX > r.right - 22 && e.clientY > r.bottom - 22) { setSize(null, null); setSplitPref(kw, null); setSplitPref(kh, null); } });
-  new MutationObserver(() => { if (!box.isConnected) removeEventListener("pointerup", end); }).observe(m, { childList: true });
+  // sağ kenar en, alt kenar boy, köşe ikisi; boyut settings.json ui_sizes'ta kalır (2.1-rc9 kuralı), çift tık varsayılana döner
+  const kw = "mw-" + key, kh = "mh-" + key;
+  let w = splitPrefs()[kw] || null, ht = splitPrefs()[kh] || null;
+  const apply = () => { box.style.width = w ? w + "px" : ""; box.style.height = ht ? ht + "px" : ""; box.style.maxHeight = ht ? "94vh" : ""; box.classList.toggle("sized", !!ht); };
+  apply();
+  const edge = (cls, tip, x, y) => {
+    const el = h("div", { class: "rh " + cls, title: tip });
+    // pencere ortada durduğu için kenarın imleci izlemesi iki yana birden büyümesiyle olur
+    dragResize(el, (ev) => { const r = bg.getBoundingClientRect();
+      if (x) w = Math.max(360, Math.round(2 * (ev.clientX - r.left - r.width / 2)));
+      if (y) ht = Math.max(160, Math.round(2 * (ev.clientY - r.top - r.height / 2)));
+      apply(); },
+      () => { const r = box.getBoundingClientRect(); if (x && w) setSplitPref(kw, w = Math.round(r.width)); if (y && ht) setSplitPref(kh, ht = Math.round(r.height)); });
+    el.addEventListener("dblclick", () => { if (x) setSplitPref(kw, w = null); if (y) setSplitPref(kh, ht = null); apply(); });
+    return el;
+  };
+  wrap.append(edge("rh-x", T("Sürükleyin: genişlik (çift tık: varsayılan)"), true, false),
+    edge("rh-y", T("Sürükleyin: yükseklik (çift tık: varsayılan)"), false, true),
+    edge("rh-xy", T("Sürükleyin: genişlik ve yükseklik (çift tık: varsayılan)"), true, true));
+}
+// Komut çıktısı: her satır ayrı; pencereye sığmayan satırın devamı içeriden başlar
+function outLines(text) {
+  return h("pre", { class: "code wrap lines" }, String(text).split("\n").map((l) => h("div", {}, l || "\u00a0")));
 }
 
 // 2.1-rc32 (kullanıcı: "Silme işlemlerinden önce kullanıcıdan ... soru popup penceresi çıksın ve teyit ile silme işlem
@@ -5829,7 +5928,7 @@ async function downloadDiag() {
   S.diagBusy = "zip"; renderPage();
   try {
     const r = await api("/api/diagnostics_zip", {});
-    download(r.name, unb64(r.data), "application/zip"); toast(T("İndirildi: {0}", r.name), 4000);
+    await exportOut(r.name, unb64(r.data), "application/zip");
   } catch (e) { toast(e.message, 5000); }
   S.diagBusy = false; renderPage(); loadActivity();
 }
@@ -5850,13 +5949,27 @@ async function diagMarkdown(copy) {
       const kb = Math.max(1, Math.round(r.text.length / 1024));
       toast(await copyText(r.text) ? T("Panoya kopyalandı ({0} KB). Dosya: {1}", kb, r.path) : T("Kopyalanamadı; dosya burada: {0}", r.path), 6000);
     } else {
-      download(r.name, r.text, "text/markdown"); toast(T("İndirildi: {0}", r.name), 4000);
+      await exportOut(r.name, r.text, "text/markdown");
     }
   } catch (e) { toast(e.message, 5000); }
   S.diagBusy = false; renderPage(); loadActivity();
 }
+// 26.12 (kullanıcı: "dosya aktarılamadıı durumda da bir çöüzm yolu bulmalıyız"): önce ekranda görülür, sonra tek düğmeyle kopyalanır
+async function briefDiag() {
+  S.diagBusy = "brief"; renderPage();
+  let r = null;
+  try { r = await api("/api/diagnostics_brief", { minutes: S.briefMin || 30 }); }
+  catch (e) { toast(e.message, 5000); }
+  S.diagBusy = false; renderPage();
+  if (!r) return;
+  modal(T("Kısa tanı"), h("div", {},
+    h("div", { class: "row", style: { marginBottom: "8px" } },
+      h("button", { class: "btn primary", id: "briefcopy", onclick: async () => toast(await copyText(r.text) ? T("Panoya kopyalandı") : T("Kopyalanamadı; metni seçip kopyalayın"), 4000) }, T("Kopyala")),
+      h("span", { class: "hint" }, T("Bilgisayar adları, seri numaraları ve adresler gizlendi."))),
+    outLines(r.text.trimEnd())), { key: "brief" });
+}
 async function exportAll() {
-  try { const r = await api("/api/bundle_export", {}); download(r.name, r.text, "application/json"); toast(T("İndirildi: {0}", r.name)); }
+  try { const r = await api("/api/bundle_export", {}); await exportOut(r.name, r.text, "application/json"); }
   catch (e) { toast(e.message, 5000); }
 }
 function exportCard() {

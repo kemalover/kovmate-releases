@@ -43,6 +43,8 @@ def file_stem(name):
 
 
 def folder_of(cfg):
+    if (cfg or {}).get("shared_folder_enabled") is False:      # yol yazılı ama bu bilgisayarda kapalı
+        return None
     f = (cfg or {}).get("shared_folder")
     return f.strip() if isinstance(f, str) and f.strip() else None
 

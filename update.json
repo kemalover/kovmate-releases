@@ -1,10 +1,10 @@
 {
  "version": "26.12",
- "built": "2026-12-26T12:52:03Z",
+ "built": "2026-12-26T19:18:14Z",
  "date": "2026-12-26",
  "zip": {
   "file": "archive/kovmate-v26.12.zip",
-  "sha256": "cb46af6b001a7edc19780af7526c59ea59a199578907f2c31cde951bff94f3b5"
+  "sha256": "a1d587b57568de884dc1eae62f2ecbbf94a9de0b0a02e5f3906b77e1b4ed6887"
  },
  "changes": {
   "tr": [
@@ -18,7 +18,14 @@
    "Dil seçimi hemen kaydedilir; güncellemeden sonra değişmez",
    "7 yeni renk teması; menü başlıkları temanın renginde",
    "Bütün temalarda yazılar daha okunur",
-   "Günlük pencerelerinde tek Seçenekler menüsü; Kopyala, Yenile, Temizle ve Sil hep görünür"
+   "Günlük pencerelerinde tek Seçenekler menüsü; Kopyala, Yenile, Temizle ve Sil hep görünür; Canlı yazısının yanında son yenileme saati",
+   "Kayıtlar sayfasının adı Günlükler; günlük ayarları sağda, işlem tablosunun sütun genişlikleri ayarlanabilir",
+   "Ortak klasör, yolu silmeden bilgisayar başına kapatılabilir",
+   "Windows'ta kaydettikten sonraki çıktıda Türkçe harfler doğru görünür; uzun satırlar kesilmez",
+   "Çıktı pencereleri kenarlarından ve köşesinden boyutlandırılabilir",
+   "Ortak klasör ayarlıysa dışa aktarılan dosyalar oraya yazılır; Profil'de Ortak klasöre de kaydet seçeneği",
+   "Günlükler ve tanı dosyaları tek düğmeyle ortak klasöre aktarılır",
+   "Kısa tanı: dosya gönderemediğinizde bulgular ve son dakikaların günlüğü, adlar gizlenmiş kısa bir metinde"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -31,13 +38,20 @@
    "The language is saved right away and stays the same after an update",
    "7 new color themes; menu headings use the theme color",
    "Text is easier to read in every theme",
-   "One Options menu in the log windows; Copy, Refresh, Clear and Delete are always visible"
+   "One Options menu in the log windows; Copy, Refresh, Clear and Delete are always visible; the last refresh time is next to Live",
+   "On the Logs page the logging settings are on the right and the columns of the action table can be resized",
+   "The shared folder can be turned off per computer without deleting its path",
+   "On Windows, Turkish letters show correctly in the output after saving; long lines are no longer cut off",
+   "Output windows can be resized from their edges and corner",
+   "With a shared folder set, exported files are written there; Also save to the shared folder option on the Profile page",
+   "Logs and diagnostics files can be exported to the shared folder with one button",
+   "Short diagnostics: when you can't send a file, findings and the log of the last minutes in a short text with names hidden"
   ]
  },
  "files": {
   "folder": "kovmate",
   "sha256": {
-   "data/BUILD": "16d824ddcc8c9238f519df65b1df02ec79cb74a67ad91ff12bee5d481b425a3f",
+   "data/BUILD": "37832c6388b42b2022fcda749902b50cee23dba14a629c54428c086bc4b272b5",
    "data/VERSION": "ecded27a6c811c2baef137a0bf34628bfdfe5b3ab91c4d967439de17d3bf6cdf",
    "data/gnome-extension/kovmate@local/extension.js": "c33ae577b430c3074475f846f911fa7fd81d74595045776c0c39146b42117841",
    "data/gnome-extension/kovmate@local/metadata.json": "f828f70139e577a39e62dd36a237f0af4546405a2c27f419bb63d154c535006e",
@@ -53,24 +67,25 @@
    "data/icons/kovmate-logo-text.svg": "79feabf6846036e2f90b81616815a8b6ef80b273f9bae6a2a0bd517cc61ea113",
    "data/icons/kovmate-logo.svg": "ead100827c9dd7ed9cd5215dbb59ab84a7fd129f8e22109645351d87433b7981",
    "data/install.html": "2d5e7a2e7b36f6b7b78530c6cc42cb3fedf70a8c6b19b1c0c4d857865c8e3115",
-   "data/lang.tr_en.json": "18fef24d5d65b83aa8631ecc0b4c7a7af0d97cbdaa8cd94707ba9c5562f6b766",
+   "data/lang.tr_en.json": "6800155e9ec273fea9ecf59591e7aa5d391f25a6b3ac1292a6ba237cdd1e3c42",
    "data/linux/60-kovmate-i2c.rules": "d31d7aace6cd12cf4b2f1df38193c36b60dc7039cfabc76c87db01c4714c65d6",
    "data/linux/70-kovmate.rules": "664f56a9bbc652d96bd8788e0c9300af418fb648ac225b23f55eb1b27624dfe2",
    "data/linux/kovmate-setup.desktop": "f919c5082995814513e2eadbd764afbfc572b75b9169e1a126035e15426ce988",
    "data/linux/kovmate-uninstall.desktop": "c4ec65623b9b9398e0040c37ada7d6ebe08035016c158cb1e781ac4ad7fd6ad2",
    "data/linux/kovmate.service": "1718f9883863da1e2e83ea02b10c6d169ceeeef9e9e775b2187f8f8918a69437",
-   "data/setup_ui.html": "92b2e9a0f1f289807d77b35a6a86b5957ee6852a5ff7ca2d240d33bcdf7707ab",
-   "scripts/install-linux.sh": "e31d4063989b007b8472f145d6353bc06c7610ba35bd643e17545eee747ab8ad",
-   "scripts/install-windows.ps1": "a02ff3e1c9c4a3929516e10b3a1339f6467337d0872ac9a7d3d6eed966900f06",
+   "data/setup_ui.html": "e076f0e039ff2eb0e4dbda0b7a8195b142214eb988bb0233d165f6f73d1b0455",
+   "scripts/install-linux.sh": "126a14adf41270039117285e035797d0ddbc99eaf82e7d88ca023941cf5cd460",
+   "scripts/install-windows.ps1": "29b24c38148bee9808fec2cda97dbe3849d985ef32acba74a61847f878b11d7b",
    "scripts/install_server.py": "9ca02810a00e7a5e36cb610b81f26bf51487dc264ca38896f01e87f0d0d32de2",
-   "scripts/kovmate.py": "afc7f8362342a9e469f33373bc1199f9751811c866bf81fb78fb3ea741957496",
-   "scripts/kovmate_clipboard.py": "22e0342484ae622a950521f1db08405b1076cff6ac9bd98ac23ed744d1089d1b",
+   "scripts/kovmate.py": "d03bdb792c1e40e108e0aa723ce84f9b87f16d1a0bbb508cf291cff727bfc317",
+   "scripts/kovmate_brief.py": "9a81a0f97e72835990bacce9c1c8b8a90a61113104a28bd899a0809a5234954a",
+   "scripts/kovmate_clipboard.py": "407ee157c83f71029cfbe9dbebc5e45b50e25aa37783cb034a2f716eef2dbe86",
    "scripts/kovmate_history.py": "fa4005e7d99aba8f695e43a369ce901fd8e10cf8a71774666cbbe5ebdcc8d94e",
    "scripts/kovmate_i18n.py": "01495328460d3e39aeb905e39674cc0a0084fa60f4f688eaebaab07f7e539e87",
    "scripts/kovmate_monitor.py": "48ca73a3cd46cd1bdd084706c73b35e4b132715fccdf1320f4009815a5623096",
-   "scripts/kovmate_profile.py": "785ac0b518231961f8e8b61c5a09effea17059cfab5df9170bb371f5af6fe40b",
-   "scripts/kovmate_setup.py": "400a6914b65c5b9c5c8dac8955217626301185ea29b3c4af56330c843c7980ab",
-   "scripts/kovmate_shared.py": "bac54772d27bf6ce82630d713d58b1872efaf2a0485ab04919ec97545ecc9ca4",
+   "scripts/kovmate_profile.py": "f4ab676461b82a52395a731fa65dadd6a228b2c54921567847c2a5000adf4ba6",
+   "scripts/kovmate_setup.py": "08a525fd6fc87c98c929c6ee36488bb95dddbc0b8ce9aaea8b4cf7b99804ff05",
+   "scripts/kovmate_shared.py": "4f4018eed4495793d6f3081633a094b3108520e92ea9e95677186b492bbbb380",
    "scripts/kovmate_update.py": "f8c9fffd86624d3d42068b75faae38c64c42fd8ba6c0fd0abc68dcdd9627a831"
   }
  },

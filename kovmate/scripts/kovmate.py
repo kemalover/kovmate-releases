@@ -67,6 +67,10 @@ try:
 except ImportError:  # pragma: no cover
     kovmate_shared = None
 try:
+    import kovmate_brief  # kısa tanı (26.12)
+except ImportError:  # pragma: no cover
+    kovmate_brief = None
+try:
     import kovmate_update  # güncelleme denetimi ve kurulumu; programla aynı klasörde
 except ImportError:  # pragma: no cover
     kovmate_update = None
@@ -1728,6 +1732,7 @@ DEFAULTS = {
     # Bu bilgisayar: "off" | "both" | "send" | "receive"; klasör bu bilgisayardaki yoluyla.
     "clipboard": "off",
     "shared_folder": None,
+    "shared_folder_enabled": True,     # false: yol kalır, bu bilgisayar ortak klasörü kullanmaz
     # ortak: "key" = kısayolla kopyala ve gönder / ortak alandan yapıştır (iki pano ayrı),
     # "auto" = her kopya gönderilir, klavye/fare gelince panoya alınır
     "clipboard_send": "key",
@@ -6529,7 +6534,7 @@ def diagnose_report(cfg_path):
         try:
             lines = open(p, encoding="utf-8").read().splitlines()[-40:]
         except OSError:
-            print(T("(işlem kaydı yok)"))
+            print(T("(işlem günlüğü yok)"))
             return
         for l in lines:
             try:
@@ -6559,7 +6564,7 @@ def diagnose_report(cfg_path):
     if not IS_WINDOWS:
         _diag_section(T("Linux: eklenti, izinler, systemd"), linux_extra, out)
     _diag_section(T("Servis günlüğü (son 300 satır)"), log_tail, out)
-    _diag_section(T("İşlem kaydı (son 40)"), activity, out)
+    _diag_section(T("İşlem günlüğü (son 40)"), activity, out)
     _diag_section(T("Kurulum günlükleri"), installs, out)
     return "\n".join(out) + "\n"
 
@@ -6723,6 +6728,12 @@ def write_diagnostics_markdown(cfg_path, report=None):
 
 
 def cmd_diagnose(args, cfg_path):
+    if getattr(args, "brief", None) is not None:
+        if kovmate_brief is None:
+            print(T("HATA: kovmate_brief.py bulunamadı (programla aynı klasörde olmalı)"))
+            return 1
+        print(kovmate_brief.report(sys.modules[__name__], cfg_path, args.brief), end="")
+        return 0
     path, text = write_diagnose(cfg_path)
     print(text)
     print(T("==> Tanı raporu yazıldı: {0}").format(path))
@@ -7139,6 +7150,7 @@ def main(argv=None):
     dgp = sub.add_parser("diagnose", help=T("tam tanı: her şeyi denetler, raporu logs/ klasörüne yazar"))
     dgp.add_argument("--zip", action="store_true", help=T("logs/ ve config'i tek zip dosyasında topla"))
     dgp.add_argument("--md", action="store_true", help=T("raporu, günlükleri ve config'i tek Markdown (.md) dosyasında topla (logs/ klasörüne)"))
+    dgp.add_argument("--brief", type=int, nargs="?", const=30, metavar=T("DK"), help=T("kısa tanı: bulgular, durum ve son dakikaların günlüğü (varsayılan 30); adlar gizlenir, dosya yazılmaz"))
     sub.add_parser("hardware", help=T("bu bilgisayardaki alıcı, klavye, fare ve monitörler"))
     upp = sub.add_parser("update", help=T("yeni sürümü denetle ve kur (kaynak: kovmate sitesi, HTTP sunucusu ya da paylaşılan klasör)"))
     upp.add_argument("--check", action="store_true", help=T("yalnız denetle, kurma"))

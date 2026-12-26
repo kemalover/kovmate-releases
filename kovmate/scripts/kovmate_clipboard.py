@@ -98,7 +98,7 @@ class ClipError(Exception):
 def settings_of(cfg):
     """config'den uçan pano ayarları."""
     mode = str(cfg.get("clipboard") or "off").strip().lower()
-    folder = cfg.get("shared_folder")
+    folder = cfg.get("shared_folder") if cfg.get("shared_folder_enabled") is not False else None
     folder = folder.strip().strip('"').strip() if isinstance(folder, str) else ""
     send = str(cfg.get("clipboard_send") or DEFAULT_SEND).strip().lower()
     return {"mode": mode, "folder": folder, "send": send,
@@ -124,6 +124,9 @@ def check_config(cfg):
     f = cfg.get("shared_folder")
     if f is not None and (not isinstance(f, str) or len(f) > 1000 or re.search(r"[\x00-\x1f]", f)):
         raise ValueError(T("shared_folder = {0!r} geçersiz; klasör yolu olmalı").format(f))
+    on = cfg.get("shared_folder_enabled")
+    if on is not None and not isinstance(on, bool):
+        raise ValueError(T("shared_folder_enabled = {0!r} geçersiz; true veya false olmalı").format(on))
     if not _int_in(s["max_chars"], 1, MAX_MAX_CHARS):
         raise ValueError(T("clipboard_max_chars = {0!r} geçersiz; 1 ile {1} arası olmalı").format(s["max_chars"], MAX_MAX_CHARS))
     if not _int_in(s["max_age"], 1, MAX_MAX_AGE):
@@ -139,7 +142,9 @@ def config_notes(cfg):
     """kovmate check için uyarılar (hata değil)."""
     s = settings_of(cfg)
     out = []
-    if s["mode"] != "off" and not s["folder"]:
+    if s["mode"] != "off" and cfg.get("shared_folder_enabled") is False:
+        out.append(T("Uçan pano açık ama ortak klasör bu bilgisayarda kapalı; pano taşınmaz."))
+    elif s["mode"] != "off" and not s["folder"]:
         out.append(T("Uçan pano açık ama ortak klasör (shared_folder) yazılmamış; pano taşınmaz."))
     if s["mode"] != "off" and s["encrypt"] and not crypto_available():
         out.append(T("Uçan pano şifrelemesi için cryptography paketi gerekli; kurulu değil, pano taşınmaz."))

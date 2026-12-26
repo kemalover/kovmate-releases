@@ -81,6 +81,7 @@ LOCAL_GENERAL_FIELDS = [
     ("follow_keyboard_target", None, "klavye takibinde farenin önce gideceği kanal"),
     ("clipboard", None, 'uçan pano bu bilgisayarda: "off" | "both" (gönder ve al) | "send" | "receive"'),
     ("shared_folder", None, "bilgisayarların ortak klasörü, bu bilgisayardaki yoluyla (uçan pano kovmate-clip/ alt klasörünü kullanır)"),
+    ("shared_folder_enabled", None, "bu bilgisayar ortak klasörü kullansın (varsayılan true)"),
 ]
 SHARED_GENERAL_FIELDS = [
     ("quick_switch_mode", "control",
@@ -1720,8 +1721,8 @@ def restart_service(d):
     script = os.path.join(HERE, "kovmate.py")
     try:
         r = subprocess.run([_python_for_commands(), script, "--config", d, "restart"],
-                           capture_output=True, text=True, timeout=90,
-                           env=dict(os.environ, KOVMATE_STOP_REASON="save"),
+                           capture_output=True, encoding="utf-8", errors="replace", timeout=90,
+                           env=dict(os.environ, KOVMATE_STOP_REASON="save", PYTHONIOENCODING="utf-8"),
                            creationflags=core.WIN_NO_WINDOW if core.IS_WINDOWS else 0)
         return {"ok": r.returncode == 0, "output": (r.stdout + r.stderr).strip()}
     except (OSError, subprocess.SubprocessError) as e:
@@ -1928,7 +1929,7 @@ def export_files(model, channel, this_ch, cfg_dir=None):
 
 
 # ---------------------------------------------------------------------------
-# Tüm config dosyaları tek zip'te (2.1-rc49): Profil → "Tüm config dosyalarını indir" ve İçe aktar
+# Tüm config dosyaları tek zip'te (2.1-rc49): Profil → "Tüm config dosyalarını dışa aktar" ve İçe aktar
 # ---------------------------------------------------------------------------
 ZIP_MAX_BYTES = 5 * 1024 * 1024      # açılmış toplam boyut; config'ler birkaç KB'tır
 
@@ -2641,6 +2642,11 @@ def open_key_path(cfg_path, key):
         d = kp["settingsdir"] if n == os.path.basename(kp["settings"] or "") else kp["configdir"]
         fp = os.path.join(d, n)
         return fp if os.path.exists(fp) else d
+    if key.startswith("export/") and kovmate_profile:        # ortak klasöre dışa aktarılan dosya
+        try:
+            return kovmate_profile.export_path(cfg_path, key[7:])
+        except (kovmate_profile.ProfileError, kovmate_profile.kovmate_update.UpdateError) as e:
+            raise SetupError(str(e))
     if key.startswith("hist/"):
         h = kovmate_history.History(cfg_dir=os.path.dirname(os.path.abspath(cfg_path)))
         try:
@@ -3057,7 +3063,7 @@ class SetupServer:
             raise SetupError(T("HATA: kovmate_clipboard.py bulunamadı (programla aynı klasörde olmalı)"))
         C = kovmate_clipboard
         act = str(req.get("action") or "status")
-        cfg = {k: v for k, v in (req.get("cfg") or {}).items() if str(k).startswith("clipboard") or k == "shared_folder"}
+        cfg = {k: v for k, v in (req.get("cfg") or {}).items() if str(k).startswith("clipboard") or k in ("shared_folder", "shared_folder_enabled")}
         try:
             saved = core.load_config(self.cfg_path) if os.path.exists(self.cfg_path) else dict(core.DEFAULTS)
         except (SystemExit, Exception):
@@ -3124,6 +3130,11 @@ class SetupServer:
                 if r["ok"]:
                     self.log("profile", T("profil ortak klasöre gönderildi: {0}").format(r["folder"]))
                 return r
+            if act == "export":                      # elle dışa aktarılan dosya: indirme yerine ortak klasöre
+                import base64
+                r = P.export_file(self.cfg_path, str(req.get("name") or ""), base64.b64decode(req.get("data") or ""))
+                self.log("export", T("ortak klasöre dışa aktarıldı: {0}").format(r["path"]))
+                return dict(r, ok=True)
             if act == "take":
                 r = P.take(self.cfg_path, req.get("seen"), req.get("update"))
                 if r.get("taken"):
@@ -3322,6 +3333,14 @@ class SetupServer:
             mpath, name, text = core.write_diagnostics_markdown(self.cfg_path)
             self.log("diagnose", T("tek dosyalık tanı (Markdown) hazırlandı: {0}").format(name))
             return {"name": name, "path": mpath, "text": text}
+        if path == "/api/diagnostics_brief":
+            if core.kovmate_brief is None:
+                raise SetupError(T("HATA: kovmate_brief.py bulunamadı (programla aynı klasörde olmalı)"))
+            try:
+                minutes = max(1, min(1440, int(req.get("minutes") or 30)))
+            except (TypeError, ValueError):
+                minutes = 30
+            return {"text": core.kovmate_brief.report(core, self.cfg_path, minutes)}
         if path == "/api/bundle_export":
             r = bundle_export(self.cfg_dir)
             self.log("export", T("tüm ayarlar dışa aktarıldı: {0}").format(r["name"]))
@@ -3438,7 +3457,7 @@ class SetupServer:
             return {"entries": act.entries(), "path": act.path, "stamp": stamp}
         if path == "/api/service_log":
             try:
-                n = max(1, min(5000, int(req.get("n") or 100)))
+                n = max(1, min(20000, int(req.get("n") or 100)))
             except (TypeError, ValueError):
                 n = 100
             return {"lines": core.svc_log_lines(n)}

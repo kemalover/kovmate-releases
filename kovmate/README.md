@@ -349,7 +349,7 @@ Windows'ta **Ayarlar → Uygulamalar → kovmate → Kaldır** de kullanılabili
 | GNOME eklentisi | Silinir | — |
 | udev kuralı | Silinir (sudo) | — |
 | Açılışta başlatma, kısayol, PATH, Uygulamalar kaydı | — | Silinir |
-| Config dosyaları, `settings.json`, `config_backup`, işlem kaydı | Yerinde kalır (`~/.config/kovmate`) | Yerinde kalır (`%LOCALAPPDATA%\kovmate`; yalnız program dosyaları silinir) |
+| Config dosyaları, `settings.json`, `config_backup`, işlem günlüğü | Yerinde kalır (`~/.config/kovmate`) | Yerinde kalır (`%LOCALAPPDATA%\kovmate`; yalnız program dosyaları silinir) |
 | Python, hidapi | — | Kaldırılmaz (başka programlar da kullanıyor olabilir) |
 
 Yeniden kurduğunuzda korunan config otomatik olarak kullanılır. İsterseniz klasörü elle silin;
@@ -391,10 +391,10 @@ bulunur. Grup başlıkları da ▸/▾ ile açılıp kapanır; menü, altındaki
 | | Hızlı ayar | Kurulum sihirbazındaki ayarların tek sayfası: bilgisayarlar (ekle/sil), monitörler (tara, elle ekle, seri no), monitörlerin hangi girişine hangi bilgisayarın bağlı olduğu, varsayılan monitör, nasıl geçileceği (kenar/köşe, Hızlı Geçiş tuşları, fare takibi); bkz. [Yeni bilgisayar](#yeni-bilgisayar) |
 | Gelişmiş › Masam | Bilgisayarlar ve monitörler, Davranış, Profil | Aşağıdaki ayar sayfaları |
 | Gelişmiş › Geçiş tetikleyicileri | Kenar ve köşeler, Klavye ve fare | Aşağıdaki ayar sayfaları |
-| Sistem | Servis | Durum; başlat, durdur, yeniden başlat; açılışta başlatmayı aç/kapat; **Canlı günlük** düğmesi Sistem → Kayıtlar → Servis günlüğü sekmesini açar |
-| Sistem | Tanılama | Gruplar: **Rapor ve donanım**, **Klavye ve fare testleri**, Geliştirici görünümünde **Geliştirici araçları**. **Tam tanı** (her şeyi denetleyip raporu günlük klasörüne yazar) ve **Tanı paketini indir (zip)** / **Tek dosya olarak indir (.md)** / **Panoya kopyala (.md)**, bkz. [Günlük klasörü ve tam tanı](#tani); bu bilgisayarın donanımı; Hızlı Geçiş testi ve klavye takibi testi (isteğe bağlı olarak servis test süresince durdurulup sonra başlatılır). Geliştirici görünümünde ayrıca: config denetimi, cihazları ve monitörleri listele, bir monitörün girişini değiştir, monitör tanısı (Linux), canlı imleç konumu, tuşları serbest bırak, **Terminal** (kovmate komutlarını art arda yazıp çalıştırma, ↑/↓ önceki komutlar, Ctrl+C / Durdur) |
+| Sistem | Servis | Durum; başlat, durdur, yeniden başlat; açılışta başlatmayı aç/kapat; **Canlı günlük** düğmesi Sistem → Günlükler → Servis günlüğü sekmesini açar |
+| Sistem | Tanılama | Gruplar: **Rapor ve donanım**, **Klavye ve fare testleri**, Geliştirici görünümünde **Geliştirici araçları**. **Tam tanı** (her şeyi denetleyip raporu günlük klasörüne yazar) ve **Tanı paketini indir (zip)** / **Tek dosya olarak indir (.md)** / **Panoya kopyala (.md)**, dosya gönderilemiyorsa **Kısa tanı**, bkz. [Günlük klasörü ve tam tanı](#tani); bu bilgisayarın donanımı; Hızlı Geçiş testi ve klavye takibi testi (isteğe bağlı olarak servis test süresince durdurulup sonra başlatılır). Geliştirici görünümünde ayrıca: config denetimi, cihazları ve monitörleri listele, bir monitörün girişini değiştir, monitör tanısı (Linux), canlı imleç konumu, tuşları serbest bırak, **Terminal** (kovmate komutlarını art arda yazıp çalıştırma, ↑/↓ önceki komutlar, Ctrl+C / Durdur) |
 | Sistem | Ayarlar | **Görünüm** (dil, açık/koyu/sistem, ayrıntı düzeyi Basit/Detaylı/Geliştirici, renk teması, pencere ve panel boyutları: sürüklenerek değiştirilen genişlik ve yükseklikler sonraki açılışta da kalır; “Varsayılan boyutlara dön”), **Ortak klasör** (bkz. [Uçan pano](#ucan-pano)), **Tüm ayarları dışa aktar** |
-| Sistem | Kayıtlar | Günlük kaydının ne kadar saklanacağı; **İşlem kaydı** (uygulamadan yapılan her işlem: komutlar, kaydetme, içe aktarma, indirme, elle düzenleme, geçmiş işlemleri; ayrıntı için satıra tıklanır) ve **Servis günlüğü** (son N satır, canlı; **Temizle** yalnız pencereyi boşaltır, Windows'ta **Sil** geçmişi siler; Linux'ta günlüğü journald tutar) sekmeleri. İkisi de açıkken kendiliğinden yenilenir; **Yenile** hemen yeniler; **Seçenekler ▾** menüsünde **↓ Yeni üstte / ↑ Yeni altta** sırayı değiştirir ve seçim hatırlanır. Pencere büyütülünce bütün işlemler görünür |
+| Sistem | Günlükler | **Servis günlüğü** (son N satır, canlı; **Temizle** yalnız pencereyi boşaltır, Windows'ta **Sil** geçmişi siler; Linux'ta günlüğü journald tutar) ve **İşlem günlüğü** (uygulamadan yapılan her işlem: komutlar, kaydetme, içe aktarma, indirme, elle düzenleme, geçmiş işlemleri; ayrıntı için satıra tıklanır) sekmeleri; sağda **Günlük ayarları**. İşlem tablosunun sütunları başlıktaki çizgiden sürüklenerek genişler. İkisi de açıkken kendiliğinden yenilenir; **Yenile** hemen yeniler; **Seçenekler ▾** menüsünde **↓ Yeni üstte / ↑ Yeni altta** sırayı değiştirir ve seçim hatırlanır. Pencere büyütülünce bütün işlemler görünür |
 | Sistem | Hakkında | Sürüm, işletim sistemi (sürüm ve derleme numarasıyla), **Güncelle** (yeni sürüme bakar, varsa kurar), yanındaki ⚙ ile güncelleme ayarları (kaynak, elle / otomatik; bkz. [Güncelleme](#guncelleme)), sürüm sayfası ve GitHub adresi, kaldırma yolu; Geliştirici görünümünde ayrıca **Kurulum ayrıntıları** (klasörler ve dosyalar ağaç olarak; dosya adına tıklayınca dosya gezgini açılır) |
 
 **Görünüm** (Sistem → Ayarlar): **Basit / Detaylı / Geliştirici**. Yalnız ne kadarının
@@ -413,12 +413,12 @@ Komutlar düğmelerle çalışır; çıktı sayfadaki konsolda canlı akar. Kend
 Monitör ve cihaz komutları **kaydedilmiş** config'i kullanır; kaydedilmemiş ayar değişikliği
 varsa sayfada uyarı çıkar. Aynı anda tek komut çalışır. Çıktı konsollarında satırlar düzeye göre
 renklidir (bilgi normal, uyarı sarı, hata kırmızı, ayrıntı/debug soluk). Her günlük penceresinin üst satırı
-aynıdır: solda başlık, **● Canlı** (son yenileme saati üzerine gelince görünür) ve **Seçenekler ▾**; sağda pencereye
+aynıdır: solda başlık, **● Canlı** (yanında son yenileme saati) ve **Seçenekler ▾**; sağda pencereye
 göre **Kopyala**, **Yenile**, **Temizle** (yalnız pencereyi boşaltır, kayıt silinmez) ve **Sil** (kaydın geçmişini siler,
 önce sorar). Seçenekler menüsünde filtre (metin kutusu ve renklerin açıklaması da olan **Bilgi / Uyarı / Hata / Ayrıntı**
-düğmeleri; işlem kaydında Tümü / Başarılı / Hatalı), satır sayısı ve sıra bulunur; seçim yapılınca açık kalır. Filtre
-etkinken düğme renklenir ve seçileni yazar, **Filtreyi temizle** hepsini geri açar. Sistem → Kayıtlar → Günlük kaydı ayarı işlem
-kaydına da uygulanır: “Günlük tutma” işlem kaydetmez, “Son N gün” eskileri siler. Terminal yalnız kovmate komutlarını çalıştırır (kabuk
+düğmeleri; işlem günlüğünde Tümü / Başarılı / Hatalı), satır sayısı ve sıra bulunur; seçim yapılınca açık kalır. Filtre
+etkinken düğme renklenir ve seçileni yazar, **Filtreyi temizle** hepsini geri açar. Sistem → Günlükler → Günlük ayarları işlem
+günlüğüne de uygulanır: “Günlük tutma” işlem kaydetmez, “Son N gün” eskileri siler; işlem günlüğünde en çok yaklaşık son 1000 işlem kalır. Terminal yalnız kovmate komutlarını çalıştırır (kabuk
 değildir).
 
 Sistem → Ayarlar'da **dil** (TR / EN; `common_config.toml`'a yazılır, tüm bilgisayarlar; bir bilgisayar için ayrı
@@ -489,7 +489,8 @@ Nasıl çalışır:
 İki bilgisayar aynı ağda olmasa bile, ikisinin de erişebildiği bir klasör (ağ paylaşımı ya da eşitlenen bir klasör)
 varsa kopyaladığınız metin o klasör üzerinden diğer bilgisayara taşınır. Önce **Sistem → Ayarlar → Ortak klasör**'de her
 bilgisayar için klasörün o bilgisayardaki yolunu yazın (`\\sunucu\pay\klasör`, `smb://sunucu/pay/klasör` ya da
-`/mnt/pay/klasör`), her bilgisayarda **Klasörü dene**'ye basıp kaydedin. En az iki bilgisayar klasörü görünce sol menüde
+`/mnt/pay/klasör`), her bilgisayarda **Klasörü dene**'ye basıp kaydedin. **Kullan** kutusu kaldırılan bilgisayar
+ortak klasörü kullanmaz, yazılan yol silinmez. En az iki bilgisayar klasörü görünce sol menüde
 **Uçan pano** çıkar; orada **Ayarlar** sekmesinde her bilgisayarı açın.
 
 - **Kısayolla (varsayılan):** metni seçip **Ctrl+Alt+C** ile kopyalayıp gönderin, diğer bilgisayarda
@@ -517,7 +518,11 @@ açın; GNOME dışındaki Linux masaüstlerinde yalnız otomatik seçenek çal�
 
 Bilgisayarlarda ortak klasör yazılıysa ayarları dosya kopyalamadan taşıyabilirsiniz: **Profil → İçe/dışa aktar → Ortak klasör**.
 
-- **Ortak klasöre gönder:** kaydedilmiş ayarları klasöre koyar. **Her kaydetmede kendiliğinden gönder** seçilirse Kaydet'ten sonra kendisi gider.
+- **Ortak klasöre gönder:** kaydedilmiş ayarları klasöre koyar. **Ortak klasöre de kaydet** seçilirse Kaydet'ten sonra kendisi gider.
+- **Elle dışa aktarma** (tüm ayarlar, düzen, zip) dosyayı ortak klasörün `kovmate-export` alt klasörüne yazar; isterseniz bu bilgisayara da indirirsiniz.
+  Ortak klasör yoksa ya da ulaşılamıyorsa dosya eskisi gibi indirilir.
+- **Günlükler:** Sistem → Günlükler'de **Aktar** günlüğün o anki hâlini aynı alt klasöre kopyalar (dosya adında bilgisayarın adı vardır).
+  Tanılama'daki tanı dosyaları (zip, .md) da oraya gider. Bu dosyaları klasörü gören herkes okuyabilir.
 - Diğer bilgisayarda kovmate açılınca **Yeni profil var** görünür. **Farkları gör ve al** nelerin değişeceğini gösterir; **Al**'a basmadan hiçbir şey
   değişmez. Önceki ayarlar Profil geçmişinde kalır.
 - Profil güncelleme adresini de değiştiriyorsa eski adresin kalıp kalmayacağı ayrıca sorulur.
@@ -545,7 +550,8 @@ Bilgisayarlarda ortak klasör yazılıysa ayarları dosya kopyalamadan taşıyab
 | `kovmate history` | Profil geçmişi; bkz. [Profil geçmişi](#gecmis) |
 | `kovmate restore <no>` | Geçmişteki bir config'i geri yükler |
 | `kovmate update [--check] [-y]` | Yeni sürüme bakar ve sorarak kurar; `--check`: yalnız bakar, `-y`: sormaz. `--list`: kaynaktaki sürümler, `--to <sürüm>`: belirli bir sürümü kurar. `--source <adres ya da klasör>` kaynağı, `--mode manual\|auto` elle / otomatik ayarını yazar; bkz. [Güncelleme](#guncelleme) |
-| `kovmate diagnose [--zip] [--md]` | Tam tanı: sürüm, sistem, config, devreye alma, donanım, ekranlar, servis, son günlük ve işlem kaydı tek raporda; `logs/diagnose-<tarih>.txt` olarak yazılır. `--zip`: günlük klasörü + config tek zip (İndirilenler'e); `--md`: aynısı tek Markdown dosyası (`logs/`'a, zip gönderilemiyorsa); bkz. [Günlük klasörü ve tam tanı](#tani) |
+| `kovmate diagnose [--zip] [--md]` | Tam tanı: sürüm, sistem, config, devreye alma, donanım, ekranlar, servis, son günlük ve işlem günlüğü tek raporda; `logs/diagnose-<tarih>.txt` olarak yazılır. `--zip`: günlük klasörü + config tek zip (İndirilenler'e); `--md`: aynısı tek Markdown dosyası (`logs/`'a, zip gönderilemiyorsa); bkz. [Günlük klasörü ve tam tanı](#tani) |
+| `kovmate diagnose --brief [dk]` | Kısa tanı: bulgular, durum ve son dakikaların günlüğü (varsayılan 30) ekrana yazılır; adlar gizlenir, dosya oluşmaz |
 | `kovmate hardware` | Bu bilgisayardaki alıcı, Bluetooth cihazları, klavye, fare (rolüyle), monitörler (dahili ekran, DDC/CI) ve bilgisayar türü |
 | `kovmate activate [--force]` | Config'in bu bilgisayarın donanımına uyduğunu denetleyip devreye alır (`--force`: uymasa da); bkz. [Yeni bilgisayar](#yeni-bilgisayar) |
 | `kovmate uninstall` | Kaldırır; bkz. [Kaldırma](#kaldirma) |
@@ -643,7 +649,7 @@ klasör) eskisi gibi her şey o klasörde aranır.
 | `config_<Ad>.toml` | Bir bilgisayarın kanalı, bölgeleri, ekran düzeni, bekleme süreleri, kilit ekranı, imleç kaynağı, alıcı/cihaz seçimi, klavye takibinde hedef, yalnız o bilgisayarda geçerli kısayollar. Her bilgisayar için bir dosya (ör. `config_Ubuntu.toml`, `config_Windows.toml`); **hepsi her klasörde durabilir** | Bilgisayara özel |
 | `settings/settings.json` | Bu bilgisayarın hangi `config_<Ad>.toml`'u kullandığı ve uygulama tercihleri (tema). Bilgisayar adına (hostname) göre tutulur; klasör başka bilgisayara kopyalansa da her bilgisayar kendi kaydını bulur | Yerel |
 | `config_backup/` | Profil geçmişi; bkz. [Profil geçmişi](#gecmis) | Yerel |
-| `logs/` | Tüm günlükler: `service.log`, `activity_log.jsonl` (uygulamadan yapılan işlemler; Sistem → Kayıtlar → İşlem kaydı), `install-*.log`, `diagnose-*.txt`; bkz. [Günlük klasörü ve tam tanı](#tani) | Yerel |
+| `logs/` | Tüm günlükler: `service.log`, `activity_log.jsonl` (uygulamadan yapılan işlemler; Sistem → Günlükler → İşlem günlüğü), `install-*.log`, `diagnose-*.txt`; bkz. [Günlük klasörü ve tam tanı](#tani) | Yerel |
 | `settings/setup.json` | Uygulamanın çizim ve düzen bilgisi | Yerel |
 
 Dağıtmak kolaydır: bir bilgisayarda uygulamadan kaydedin, klasördeki `common_config.toml` ve
@@ -1237,8 +1243,8 @@ Servis çökerse systemd 5 saniye sonra yeniden başlatır. `systemctl --user st
 #### 3. Windows: günlük dosyası
 
 Günlük dosyası `%LOCALAPPDATA%\kovmate\logs\service.log` konumundadır (eski sürümlerdeki
-`log.txt` ilk açılışta taşınır). Eski kayıtlar saklama süresine göre silinir (Sistem → Kayıtlar → Günlük
-kaydı). Servis beklenmedik bir hatayla durursa hatanın ayrıntısı (traceback) da bu dosyaya yazılır.
+`log.txt` ilk açılışta taşınır). Eski kayıtlar saklama süresine göre silinir (Sistem → Günlükler → Günlük
+ayarları). Servis beklenmedik bir hatayla durursa hatanın ayrıntısı (traceback) da bu dosyaya yazılır.
 
 ```powershell
 Get-Content "$env:LOCALAPPDATA\kovmate\logs\service.log" -Wait -Tail 50       # canlı izle
@@ -1267,6 +1273,12 @@ sistem, yollar, settings.json, config denetimi, devreye alma, alıcı/Bluetooth/
 kurulum günlükleri tek rapora yazılır. Bir sorun bildirirken **Tanı paketini indir (zip)** düğmesiyle
 (ya da `kovmate diagnose --zip`) oluşan tek dosyayı gönderin; içinde `logs/` klasörü ve config
 dosyaları vardır. `logs/` klasörünü elle sıkıştırıp göndermek de yeterlidir.
+
+**Kısa tanı:** Dosya gönderemiyorsanız **Sistem → Tanılama → Kısa tanı**. Süreyi seçin (son 10 dakika, 30 dakika, 1 saat)
+ve **Kısa tanıyı göster**'e basın: başta bulgular, sonra durum, ayarlar ve o sürenin günlüğü yaklaşık 60 satırda
+açılır; yinelenen uyarı bir kez, sayısıyla yazılır. Metni okuyup **Kopyala** ile alırsınız. Bilgisayar ve kullanıcı adları,
+monitör seri numaraları, ağ yolları ve adresler gizlenir; monitör, bölge ve hazır ayar adları kendi yazdığınız gibi kalır.
+En iyi sonuç için sorunu yaşadıktan hemen sonra alın.
 
 **Zip gönderilemiyorsa** (ör. şirket ağı dosya yüklemeyi engelliyorsa): **Tek dosya olarak indir (.md)**
 ya da **Panoya kopyala (.md)** (ya da `kovmate diagnose --md`). Aynı bilgiler (tam tanı raporu, `logs/`
@@ -1352,7 +1364,7 @@ Sık görülen uyarılar ve anlamları:
   sağ monitör geçmedi").
 - `kovmate check` çıktısı.
 - **Tanı paketi** (Sistem → Tanılama → Tanı paketini indir, ya da `kovmate diagnose --zip`): günlükler,
-  işlem kaydı, kurulum günlükleri ve config tek zip'te. Ya da `logs/` klasörünü sıkıştırın.
+  işlem günlüğü, kurulum günlükleri ve config tek zip'te. Ya da `logs/` klasörünü sıkıştırın.
 - Mümkünse aynı olayın `kovmate -v run` ile alınmış ayrıntılı çıktısı.
 
 <a id="sorun-giderme"></a>

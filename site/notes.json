@@ -81,7 +81,14 @@
    "Dil seçimi hemen kaydedilir; güncellemeden sonra değişmez",
    "7 yeni renk teması; menü başlıkları temanın renginde",
    "Bütün temalarda yazılar daha okunur",
-   "Günlük pencerelerinde tek Seçenekler menüsü; Kopyala, Yenile, Temizle ve Sil hep görünür"
+   "Günlük pencerelerinde tek Seçenekler menüsü; Kopyala, Yenile, Temizle ve Sil hep görünür; Canlı yazısının yanında son yenileme saati",
+   "Kayıtlar sayfasının adı Günlükler; günlük ayarları sağda, işlem tablosunun sütun genişlikleri ayarlanabilir",
+   "Ortak klasör, yolu silmeden bilgisayar başına kapatılabilir",
+   "Windows'ta kaydettikten sonraki çıktıda Türkçe harfler doğru görünür; uzun satırlar kesilmez",
+   "Çıktı pencereleri kenarlarından ve köşesinden boyutlandırılabilir",
+   "Ortak klasör ayarlıysa dışa aktarılan dosyalar oraya yazılır; Profil'de Ortak klasöre de kaydet seçeneği",
+   "Günlükler ve tanı dosyaları tek düğmeyle ortak klasöre aktarılır",
+   "Kısa tanı: dosya gönderemediğinizde bulgular ve son dakikaların günlüğü, adlar gizlenmiş kısa bir metinde"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -94,7 +101,14 @@
    "The language is saved right away and stays the same after an update",
    "7 new color themes; menu headings use the theme color",
    "Text is easier to read in every theme",
-   "One Options menu in the log windows; Copy, Refresh, Clear and Delete are always visible"
+   "One Options menu in the log windows; Copy, Refresh, Clear and Delete are always visible; the last refresh time is next to Live",
+   "On the Logs page the logging settings are on the right and the columns of the action table can be resized",
+   "The shared folder can be turned off per computer without deleting its path",
+   "On Windows, Turkish letters show correctly in the output after saving; long lines are no longer cut off",
+   "Output windows can be resized from their edges and corner",
+   "With a shared folder set, exported files are written there; Also save to the shared folder option on the Profile page",
+   "Logs and diagnostics files can be exported to the shared folder with one button",
+   "Short diagnostics: when you can't send a file, findings and the log of the last minutes in a short text with names hidden"
   ]
  }
 }
