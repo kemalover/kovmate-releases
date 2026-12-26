@@ -266,6 +266,8 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .palbtn.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); font-weight: 600; }
 .palbtn .sw { display: inline-flex; border-radius: 5px; overflow: hidden; border: 1px solid var(--line2); }
 .palbtn .sw i { width: 10px; height: 18px; display: block; }
+.gonebar { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 90; max-width: 90vw; padding: 10px 16px; border-radius: 10px;
+  background: var(--accent); color: var(--on-accent); font-weight: 600; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
 .moving { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--bg); opacity: .94; font-weight: 600; }
 .closed { display: grid; place-items: center; height: 100%; text-align: center; color: var(--muted); }
 /* 2.1-rc10: grupları boşluk ayırır; başlık küçük, kalın, soluk ve cümle düzeninde (büyük harf yok) */
@@ -656,6 +658,14 @@ pre.code.full { max-height: none; }
 <script>
 "use strict";
 const TOKEN = "__MX_TOKEN__";
+// 26.12: sunucu açık sayfaları tanır; sekme uykudayken (yaşam sinyali yokken) kapanmaz, sayfa yenilenince yine açılır.
+// Sayfa kapanınca pagehide bildirir; tarayıcının bildirmeden attığı sekme yeniden yüklenince önceki kaydı burada silinir.
+const PAGE = Math.random().toString(36).slice(2, 12);
+function pageBye(id) { try { navigator.sendBeacon("/api/bye?t=" + encodeURIComponent(TOKEN) + "&p=" + encodeURIComponent(id)); } catch (e) { /* yok */ } }
+if (location.protocol !== "file:") {
+  try { const was = sessionStorage.getItem("page"); if (was) pageBye(was); sessionStorage.setItem("page", PAGE); } catch (e) { /* yok */ }
+  window.addEventListener("pagehide", () => pageBye(PAGE));
+}
 const NS = "http://www.w3.org/2000/svg";
 const INPUTS = [["dp1", "DisplayPort-1"], ["dp2", "DisplayPort-2"], ["hdmi1", "HDMI-1"], ["hdmi2", "HDMI-2"],
   ["usbc", "USB-C"], ["vga1", "VGA"], ["dvi1", "DVI"]];
@@ -797,7 +807,7 @@ function icon(name, size) {
   e.innerHTML = ICONS[name] || ""; return e;
 }
 async function api(path, body) {
-  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Kovmate-Token": TOKEN },
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Kovmate-Token": TOKEN, "X-Kovmate-Page": PAGE },
     body: JSON.stringify(body || {}) });
   let j; try { j = await r.json(); } catch (e) { throw new Error(T("sunucu yanıtı okunamadı (") + r.status + ")"); }
   if (j && j.error) throw new Error(j.error);
@@ -6287,7 +6297,7 @@ async function init() {
     applyState(await api("/api/state", {}));
   } catch (e) {
     if (/fetch|NetworkError|Load failed/i.test(e.message)) {
-      showHowToOpen(T("kovmate uygulamasının sunucusu kapanmış olabilir (sayfa uzun süre kapalı kaldığında kendiliğinden kapanır). Yeniden açın. Ayrıntı: ") + e.message);
+      showHowToOpen(T("kovmate uygulamasının sunucusu kapanmış olabilir (sayfa kapatılınca kendiliğinden kapanır). Yeniden açın. Ayrıntı: ") + e.message);
       return;
     }
     document.getElementById("main").innerHTML = ""; document.getElementById("main").append(h("div", { class: "note err" }, T("Başlatılamadı: ") + e.message)); return;
@@ -6305,7 +6315,21 @@ async function init() {
   } else if (!S.thisCh) askThisComputer();
   else autoFillSerials();
   arrivedAfterUpdate();
-  setInterval(() => { if (!S.closed) api("/api/heartbeat", {}).then((r) => autoRelaunch(r.ready)).catch(() => {}); }, 20000);
+  setInterval(heartbeat, 20000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) heartbeat(); });
+}
+// Uygulama kapandıysa (bilgisayar yeniden başladı, başka sekmeden Kapat) kullanıcı yenilemeden önce bilsin
+async function heartbeat() {
+  if (S.closed || S.moving) return;
+  let gone = false;
+  try { autoRelaunch((await api("/api/heartbeat", {})).ready); }
+  catch (e) { gone = /fetch|NetworkError|Load failed/i.test(e.message); }
+  S.beatFails = gone ? (S.beatFails || 0) + 1 : 0;
+  const old = document.getElementById("gonebar");
+  if (S.closed || S.moving || S.beatFails < 2) { if (old) old.remove(); return; }
+  if (!old) document.body.append(h("div", { class: "gonebar", id: "gonebar", role: "status" },
+    S.os === "windows" ? T("kovmate kapanmış. Başlat menüsünden yeniden açın; bu sayfa yenilenince açılmaz.")
+      : T("kovmate kapanmış. Uygulama menüsünden yeniden açın; bu sayfa yenilenince açılmaz.")));
 }
 // sayfaya bırakılan dosya tarayıcıda açılmasın (yalnız bilgisayar kartlarına bırakılabilir)
 window.addEventListener("dragover", (e) => e.preventDefault());

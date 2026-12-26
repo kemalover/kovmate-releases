@@ -2879,13 +2879,19 @@ def start_installed(cfg_dir, timeout=40):
 
 
 class SetupServer:
-    IDLE_EXIT = 90          # sayfa kapanınca (yaşam sinyali gelmeyince) çık
+    IDLE_EXIT = 90          # sayfa kapandıktan bu kadar sonra çık (yenilenince aynı sunucu sürsün)
+    # 26.12 (kullanıcı: "belirli bir süre sonra refresh ettiğimde sayfa yüklenmyor"): tarayıcı arka plandaki sekmeyi
+    # uyutunca yaşam sinyali kesilir ama sayfa hâlâ açıktır. Kapandığını bildirmeyen sayfa için bu kadar beklenir
+    # (tarayıcı çökerse ya da uyuyan sekme kapatılırsa süreç sonsuza dek kalmasın).
+    LOST_EXIT = 3 * 24 * 3600
+    BYE_GRACE = 5           # kapanan sayfanın yoldaki istekleri onu yeniden açık saydırmasın
 
     def __init__(self, cfg_path, port=0):
         self.cfg_path = cfg_path
         self.token = secrets.token_urlsafe(18)
         self.last_seen = time.monotonic()
         self.seen_page = False
+        self.pages, self.closed_pages = set(), {}      # açık sayfalar; kapandığını bildirenler → zamanı
         self.stop = threading.Event()
         self.jobs = Jobs()
         self.relaunch_lock, self.next_url = threading.Lock(), None
@@ -2962,9 +2968,16 @@ class SetupServer:
                 return self._send(404, T("yok"), "text/plain; charset=utf-8")
 
             def do_POST(self):
+                u = urlparse(self.path)
+                if u.path == "/api/bye":      # sendBeacon başlık gönderemez: oturum anahtarı adreste
+                    q = parse_qs(u.query)
+                    if not self._host_ok() or q.get("t", [""])[0] != owner.token:
+                        return self._send(403, '{"error": "yetkisiz"}')
+                    owner.page_closed(q.get("p", [""])[0])
+                    return self._json(200, {"ok": True})
                 if not self._host_ok() or self.headers.get("X-Kovmate-Token") != owner.token:
                     return self._send(403, '{"error": "yetkisiz"}')
-                owner.last_seen = time.monotonic()
+                owner.page_alive(self.headers.get("X-Kovmate-Page") or "")
                 n = int(self.headers.get("Content-Length") or 0)
                 try:
                     req = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
@@ -2980,6 +2993,21 @@ class SetupServer:
         self.httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
         self.httpd.daemon_threads = True
         self.port = self.httpd.server_address[1]
+
+    def page_alive(self, page):
+        self.last_seen = now = time.monotonic()
+        if page and now - self.closed_pages.get(page, -1e9) > self.BYE_GRACE:
+            self.closed_pages.pop(page, None)
+            self.pages.add(page)
+
+    def page_closed(self, page):
+        self.last_seen = self.closed_pages[page] = time.monotonic()
+        self.pages.discard(page)
+
+    def abandoned(self, now=None):
+        """Sayfa kapandı mı? Açık sayfa varken (sekme uykuda, bilgisayar uyudu) sunucu yaşar."""
+        idle = (time.monotonic() if now is None else now) - self.last_seen
+        return self.seen_page and idle > (self.LOST_EXIT if self.pages else self.IDLE_EXIT)
 
     @property
     def url(self):
@@ -3435,8 +3463,7 @@ class SetupServer:
                 pass
         try:
             while not self.stop.wait(1.0):
-                idle = time.monotonic() - self.last_seen
-                if self.seen_page and idle > self.IDLE_EXIT:
+                if self.abandoned():
                     out(T("Sayfa kapatıldı; ayar uygulaması sonlandı."))
                     break
         except KeyboardInterrupt:
