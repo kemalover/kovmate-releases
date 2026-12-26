@@ -408,7 +408,7 @@ below the menu hides it.
 | System | Service | Status; start, stop, restart; enable/disable autostart; the **Live log** button opens System → Logs → Service log |
 | System | Diagnostics | Groups: **Report and hardware**, **Keyboard and mouse tests**, in the Developer view **Developer tools**. **Full diagnostics** (checks everything and writes the report to the logs folder) and **Download diagnostics package (zip)** / **Download as a single file (.md)** / **Copy to clipboard (.md)**, see [Logs folder and full diagnostics](#tani); this computer's hardware; Quick Switch test and keyboard follow test (optionally the service is stopped during the test and started again). In the Developer view also: config check, list devices and monitors, switch a monitor's input, monitor diagnostics (Linux), live pointer position, release keys, **Terminal** (type kovmate commands one after another, ↑/↓ previous commands, Ctrl+C / Stop) |
 | System | Settings | **Appearance** (language, light/dark/system, level of detail Simple/Detailed/Developer, colour theme, window and panel sizes: widths and heights changed by dragging are kept for the next start; “Reset to default sizes”), **Shared folder** (see [Flying clipboard](#ucan-pano)), **Export all settings** |
-| System | Logs | How long logs are kept; **Activity log** (every action done in the app: commands, saving, import, download, editing by hand, history actions; click a line for details) and **Service log** (last N lines, live; **Clear screen** only empties the window, on Windows **Delete log** deletes the history; on Linux journald keeps the log) tabs. Both refresh on their own while open; in the **Options ▾** menu **Refresh** reloads at once, **↓ Newest first / ↑ Newest last** changes the order and is remembered. Enlarging the window shows all actions |
+| System | Logs | How long logs are kept; **Activity log** (every action done in the app: commands, saving, import, download, editing by hand, history actions; click a line for details) and **Service log** (last N lines, live; **Clear** only empties the window, on Windows **Delete** deletes the history; on Linux journald keeps the log) tabs. Both refresh on their own while open; **Refresh** reloads at once; in the **Options ▾** menu **↓ Newest first / ↑ Newest last** changes the order and is remembered. Enlarging the window shows all actions |
 | System | About | Version, operating system (with version and build number), **Update** (looks for a new version and installs it), the ⚙ next to it opens the update settings (source, manual / automatic; see [Updating](#guncelleme)), the release page and GitHub address, how to uninstall; in the Developer view also **Installation details** (folders and files as a tree; clicking a file name opens the file manager) |
 
 **View** (System → Settings): **Simple / Detailed / Developer**. It only changes how much is
@@ -427,11 +427,12 @@ end by themselves (live log, pointer position) are interrupted with **Stop**.
 Monitor and device commands use the **saved** config; if there are unsaved settings changes, a
 warning appears on the page. One command runs at a time. Lines in the output consoles are colored by
 level (info normal, warning yellow, error red, debug dim). Every log window has the same top row: on
-the left the title, **● Live** (hover for the last refresh time) and **Filter ▾**; on the right **Copy** and
-**Options ▾**. The filter menu has a text box and the **Info / Warning / Error / Debug** buttons (they also
-explain the colors), and **Clear filter** brings everything back; while a filter is on, the button is
-colored and shows what is selected. In the activity log the filter is All / Successful / Failed and text.
-Options holds, depending on the window, the number of lines, order, Refresh, Clear screen and delete. System → Logs → Log setting also applies to the
+the left the title, **● Live** (hover for the last refresh time) and **Options ▾**; on the right, depending on the
+window, **Copy**, **Refresh**, **Clear** (only empties the window; the log is not deleted) and **Delete** (deletes the
+history of the log, asks first). The Options menu holds the filter (a text box and the **Info / Warning / Error / Debug**
+buttons, which also explain the colors; All / Successful / Failed in the activity log), the number of lines and the order;
+it stays open while you choose. While a filter is on, the button is colored and shows it; **Clear filter** brings
+everything back. System → Logs → Log setting also applies to the
 activity log: “Do not keep a log” records no actions, “Last N days” deletes older ones. The terminal only runs kovmate commands (it is not a shell).
 
 System → Settings selects the **language** (TR / EN; written to `common_config.toml`, all computers; choose
@@ -487,8 +488,8 @@ How it works:
   in this mode, zones on a screen that no longer exists are kept as free areas with their old
   coordinates and a warning is shown; they are not moved to another screen.
 - **Language:** System → Settings → **TR / EN**. The
-  choice is written to `common_config.toml` (all computers); the interface changes immediately, the
-  service and the commands after saving and `restart`.
+  choice is written to `common_config.toml` (all computers); no need to press Save; the interface changes
+  immediately, service messages after the service restarts.
 - **Undo / Redo:** the buttons in the top bar or Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z). Undo also works
   after saving; the revision stamps of the files are not undone.
 - For a computer without defined screens, “Create from monitors” on “Edges and corners” creates

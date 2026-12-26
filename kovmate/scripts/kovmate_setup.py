@@ -1842,12 +1842,12 @@ def save_this(cfg_path, model, channel, restart=False):
     return res
 
 
-def save_update(d, changes, shared=False):
-    """Güncelleme ayarlarını değiştirip kaydeder (Güncelleme kartı, `kovmate update`): bu bilgisayarın config_<Ad>.toml'unda
+def save_update(d, changes, shared=False, lang=None):
+    """Güncelleme ayarlarını ya da dili değiştirip kaydeder (Güncelleme kartı, `kovmate update`, dil düğmesi): bu bilgisayarın config_<Ad>.toml'unda
     ya da (shared) common_config.toml'da.
     Dönüş: None = yazıldı, "" = yazılacak config yok (yok ya da eski düzende), metin = hata."""
     path = core.resolve_config_arg(d)
-    lang = kovmate_i18n.language() if kovmate_i18n else None
+    lang = lang or (kovmate_i18n.language() if kovmate_i18n else None)
     try:
         if not os.path.exists(path) or not os.path.exists(os.path.join(d, core.SHARED_FILE)):
             return ""
@@ -1865,6 +1865,7 @@ def save_update(d, changes, shared=False):
                 g.pop(k, None)
             else:
                 g[k] = v
+        core.i18n_set_language(lang)           # load_state dosyadaki dile geçer; açıklamalar yeni dilde yazılsın
         kovmate_update.drop_legacy(d)          # save_this kaldırılan alanı eskisinden geri koymasın
         ok = False
         try:
@@ -1886,10 +1887,11 @@ def model_language(model, channel):
 
 
 def update_sync(cfg_path):
-    """Güncelleme ayarları sayfanın dışında da yazılır (kart, `kovmate update`): sayfadaki model dosyalarla eşitlensin."""
+    """Güncelleme ayarları ve dil Kaydet beklenmeden yazılır (kart, `kovmate update`, dil düğmesi): sayfadaki model
+    dosyalarla eşitlensin."""
     def part(text):
         g = parse_config_text(text).get("general") or {}
-        return g, {"general": {k: g[k] for k in ("update_source", "update_period", "update_mode") if k in g},
+        return g, {"general": {k: g[k] for k in ("update_source", "update_period", "update_mode", "language") if k in g},
                    "stamp": kovmate_history.parse_stamp(text), "hash": kovmate_history.body_hash(text), "sem": sem_hash(text)}
     try:
         g, mine = part(_read(cfg_path))
@@ -2987,6 +2989,19 @@ class SetupServer:
         if kovmate_i18n and isinstance(model, dict):
             core.i18n_set_language(model_language(model, core.local_settings(self.cfg_dir).get("channel")))
 
+    def language_api(self, req):
+        """Dil düğmesi (Ayarlar): Kaydet beklenmeden config'e yazılır; yoksa güncellemeden sonra sayfa eski dilde açılır.
+        own: bu bilgisayarın dosyasına. saved False: yazılacak config yok, dil Kaydet ile yazılır."""
+        lang = req.get("lang")
+        if lang not in ("tr", "en"):
+            raise SetupError(T("geçersiz değer: {0}").format(lang))
+        err = save_update(self.cfg_dir, {"language": lang}, shared=not req.get("own"), lang=lang)
+        if err:
+            return {"saved": False, "error": err}
+        if err is None:
+            self.log("prefs", f"language = {lang}")
+        return {"saved": err is None, "sync": update_sync(self.cfg_path)}
+
     @property
     def cfg_dir(self):
         return os.path.dirname(os.path.abspath(self.cfg_path))
@@ -3331,9 +3346,9 @@ class SetupServer:
                 prefs["ui_sizes"] = clean_ui_sizes(prefs["ui_sizes"])
             if prefs.get("theme") not in (None, "light", "dark", "system"):
                 raise SetupError(T("geçersiz değer: {0}").format(prefs["theme"]))
-            # 2.1-rc38: renk teması = palet, sonunda -tone varsa sol menü başlıkları temanın tonunda (mono yalnız gri)
+            # renk teması = palet; sondaki -tone 26.12 ve öncesinin yazılışı
             if "color_theme" in prefs and not (prefs["color_theme"] is None or re.fullmatch(
-                    r"(?:lacivert|grafit|okyanus|orman)(?:-tone)?|mono", str(prefs["color_theme"]))):
+                    r"(?:lacivert|grafit|okyanus|orman)(?:-tone)?|mono|mor|gul|bordo|bakir|kum|turkuaz|kutup", str(prefs["color_theme"]))):
                 raise SetupError(T("geçersiz değer: {0}").format(prefs["color_theme"]))
             if prefs.get("ui_level") not in (None, "simple", "detailed", "developer"):
                 raise SetupError(T("geçersiz değer: {0}").format(prefs["ui_level"]))
@@ -3385,6 +3400,8 @@ class SetupServer:
                     (f"{k} = {v}" if k != "ui_sizes" else T("pencere ve panel boyutları varsayılana döndü"))
                     for k, v in asked.items()))
             return {"prefs": core.local_settings(self.cfg_dir)}
+        if path == "/api/language":
+            return self.language_api(req)
         if path == "/api/activity":
             act = Activity(self.cfg_dir)
             stamp = act.stamp()

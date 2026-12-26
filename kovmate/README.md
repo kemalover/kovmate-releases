@@ -394,7 +394,7 @@ bulunur. Grup başlıkları da ▸/▾ ile açılıp kapanır; menü, altındaki
 | Sistem | Servis | Durum; başlat, durdur, yeniden başlat; açılışta başlatmayı aç/kapat; **Canlı günlük** düğmesi Sistem → Kayıtlar → Servis günlüğü sekmesini açar |
 | Sistem | Tanılama | Gruplar: **Rapor ve donanım**, **Klavye ve fare testleri**, Geliştirici görünümünde **Geliştirici araçları**. **Tam tanı** (her şeyi denetleyip raporu günlük klasörüne yazar) ve **Tanı paketini indir (zip)** / **Tek dosya olarak indir (.md)** / **Panoya kopyala (.md)**, bkz. [Günlük klasörü ve tam tanı](#tani); bu bilgisayarın donanımı; Hızlı Geçiş testi ve klavye takibi testi (isteğe bağlı olarak servis test süresince durdurulup sonra başlatılır). Geliştirici görünümünde ayrıca: config denetimi, cihazları ve monitörleri listele, bir monitörün girişini değiştir, monitör tanısı (Linux), canlı imleç konumu, tuşları serbest bırak, **Terminal** (kovmate komutlarını art arda yazıp çalıştırma, ↑/↓ önceki komutlar, Ctrl+C / Durdur) |
 | Sistem | Ayarlar | **Görünüm** (dil, açık/koyu/sistem, ayrıntı düzeyi Basit/Detaylı/Geliştirici, renk teması, pencere ve panel boyutları: sürüklenerek değiştirilen genişlik ve yükseklikler sonraki açılışta da kalır; “Varsayılan boyutlara dön”), **Ortak klasör** (bkz. [Uçan pano](#ucan-pano)), **Tüm ayarları dışa aktar** |
-| Sistem | Kayıtlar | Günlük kaydının ne kadar saklanacağı; **İşlem kaydı** (uygulamadan yapılan her işlem: komutlar, kaydetme, içe aktarma, indirme, elle düzenleme, geçmiş işlemleri; ayrıntı için satıra tıklanır) ve **Servis günlüğü** (son N satır, canlı; **Ekranı temizle** yalnız pencereyi boşaltır, Windows'ta **Günlüğü sil** geçmişi siler; Linux'ta günlüğü journald tutar) sekmeleri. İkisi de açıkken kendiliğinden yenilenir; **Seçenekler ▾** menüsünde **Yenile** hemen yeniler, **↓ Yeni üstte / ↑ Yeni altta** sırayı değiştirir ve seçim hatırlanır. Pencere büyütülünce bütün işlemler görünür |
+| Sistem | Kayıtlar | Günlük kaydının ne kadar saklanacağı; **İşlem kaydı** (uygulamadan yapılan her işlem: komutlar, kaydetme, içe aktarma, indirme, elle düzenleme, geçmiş işlemleri; ayrıntı için satıra tıklanır) ve **Servis günlüğü** (son N satır, canlı; **Temizle** yalnız pencereyi boşaltır, Windows'ta **Sil** geçmişi siler; Linux'ta günlüğü journald tutar) sekmeleri. İkisi de açıkken kendiliğinden yenilenir; **Yenile** hemen yeniler; **Seçenekler ▾** menüsünde **↓ Yeni üstte / ↑ Yeni altta** sırayı değiştirir ve seçim hatırlanır. Pencere büyütülünce bütün işlemler görünür |
 | Sistem | Hakkında | Sürüm, işletim sistemi (sürüm ve derleme numarasıyla), **Güncelle** (yeni sürüme bakar, varsa kurar), yanındaki ⚙ ile güncelleme ayarları (kaynak, elle / otomatik; bkz. [Güncelleme](#guncelleme)), sürüm sayfası ve GitHub adresi, kaldırma yolu; Geliştirici görünümünde ayrıca **Kurulum ayrıntıları** (klasörler ve dosyalar ağaç olarak; dosya adına tıklayınca dosya gezgini açılır) |
 
 **Görünüm** (Sistem → Ayarlar): **Basit / Detaylı / Geliştirici**. Yalnız ne kadarının
@@ -413,11 +413,11 @@ Komutlar düğmelerle çalışır; çıktı sayfadaki konsolda canlı akar. Kend
 Monitör ve cihaz komutları **kaydedilmiş** config'i kullanır; kaydedilmemiş ayar değişikliği
 varsa sayfada uyarı çıkar. Aynı anda tek komut çalışır. Çıktı konsollarında satırlar düzeye göre
 renklidir (bilgi normal, uyarı sarı, hata kırmızı, ayrıntı/debug soluk). Her günlük penceresinin üst satırı
-aynıdır: solda başlık, **● Canlı** (son yenileme saati üzerine gelince görünür) ve **Filtre ▾**; sağda
-**Kopyala** ve **Seçenekler ▾**. Filtre menüsünde metin kutusu ve **Bilgi / Uyarı / Hata / Ayrıntı** düğmeleri
-(aynı zamanda renklerin açıklaması) vardır, **Filtreyi temizle** hepsini geri açar; filtre etkinken düğme
-renklenir ve seçileni yazar. İşlem kaydında filtre Tümü / Başarılı / Hatalı ve metindir. Seçenekler'de pencereye
-göre satır sayısı, sıra, Yenile, Ekranı temizle ve silme bulunur. Sistem → Kayıtlar → Günlük kaydı ayarı işlem
+aynıdır: solda başlık, **● Canlı** (son yenileme saati üzerine gelince görünür) ve **Seçenekler ▾**; sağda pencereye
+göre **Kopyala**, **Yenile**, **Temizle** (yalnız pencereyi boşaltır, kayıt silinmez) ve **Sil** (kaydın geçmişini siler,
+önce sorar). Seçenekler menüsünde filtre (metin kutusu ve renklerin açıklaması da olan **Bilgi / Uyarı / Hata / Ayrıntı**
+düğmeleri; işlem kaydında Tümü / Başarılı / Hatalı), satır sayısı ve sıra bulunur; seçim yapılınca açık kalır. Filtre
+etkinken düğme renklenir ve seçileni yazar, **Filtreyi temizle** hepsini geri açar. Sistem → Kayıtlar → Günlük kaydı ayarı işlem
 kaydına da uygulanır: “Günlük tutma” işlem kaydetmez, “Son N gün” eskileri siler. Terminal yalnız kovmate komutlarını çalıştırır (kabuk
 değildir).
 
@@ -474,8 +474,8 @@ Nasıl çalışır:
   alınırsa, artık var olmayan ekrandaki bölgeler eski koordinatlarıyla serbest alan olarak
   bırakılır ve uyarı gösterilir; başka bir ekrana kaydırılmaz.
 - **Dil:** Sistem → Ayarlar → **TR / EN**. Seçim `common_config.toml`'a
-  yazılır (tüm bilgisayarlar); arayüz hemen değişir, servis ve komutlar kaydedip
-  `restart` edince.
+  yazılır (tüm bilgisayarlar); Kaydet gerekmez; arayüz hemen değişir, servis iletileri servis
+  yeniden başlayınca.
 - **Geri al / Yinele:** üst çubuktaki düğmeler ya da Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z). Kaydettikten
   sonra da geri alınabilir; dosyaların revizyon damgaları geri alınmaz.
 - Ekranı tanımlı olmayan bir bilgisayar için “Kenar ve köşeler”de “Monitörlerden oluştur”, o

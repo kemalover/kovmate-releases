@@ -8,15 +8,15 @@
 <style>
 :root {
   --bg: #f3f4f7; --panel: #ffffff; --panel2: #f8f9fb; --line: #e3e6ec; --line2: #d3d8e0;
-  --text: #1c2230; --muted: #667085; --accent: #3b5bdb; --accent-soft: #e7ecfd;
+  --text: #1c2230; --muted: #5c667a; --accent: #3b5bdb; --accent-soft: #e7ecfd;
   /* 2.1-rc36 (kullanıcı: "Lacivert baslık gayet iyi gorunuyor"): açık temada başlıklar lacivert, açıklama bir ton açık.
      2.1-rc37 (kullanıcı: "baslıklar dısında bır yerde aynı ton kullanılmasa daha iyi olur", koyu temada "baslik biraz arka planda
      kaliyor"): renk yalnız h1/h2'de; koyu temada başlıklar en parlak, gövde bir ton kısık */
-  --h1: #16213e; --h2: #24346b; --hint: #6b7280;
-  --ok: #1f9d55; --warn: #b7791f; --err: #d14343; --warn-soft: #fff6e5; --err-soft: #fdecec;
+  --h1: #16213e; --h2: #24346b; --hint: #5f6778;
+  --ok: #17794a; --warn: #8a5a10; --err: #c23333; --on-status: #ffffff; --warn-soft: #fff6e5; --err-soft: #fdecec;
   --ok-soft: #e7f6ee; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
-  --screen: #dfe7f5; --screen2: #c9d6ee; --bezel: #2b3140; --c1: #2f6fe4; --c2: #e8692a;
-  --c3: #8b5cf6; --c0: #8a94a6;
+  --screen: #dfe7f5; --screen2: #c9d6ee; --bezel: #2b3140; --c1: #2f6fe4; --c2: #c2500f;
+  --c3: #7e4ff0; --c0: #667085;
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Ubuntu, Cantarell, "Noto Sans", sans-serif;
   --mono: ui-monospace, "Cascadia Mono", "Ubuntu Mono", Consolas, monospace;
 }
@@ -25,14 +25,14 @@
   :root:not([data-theme=light]) {
     --bg: #15181f; --panel: #1d212b; --panel2: #232836; --line: #2d3342; --line2: #3a4153;
     --text: #cfd5df; --muted: #98a2b3; --h1: #f5f7fd; --h2: #eef2fd; --hint: #98a2b3; --accent: #7c96ff; --logo-a: #9dbdff; --logo-b: #3f9bff; --accent-soft: #252e4d;
-    --warn-soft: #3a2f17; --err-soft: #3d1f22; --ok-soft: #173326;
+    color-scheme: dark; --ok: #56c98a; --warn: #e0b050; --err: #f58a8a; --on-status: #14161b; --warn-soft: #3a2f17; --err-soft: #3d1f22; --ok-soft: #173326;
     --shadow: 0 1px 2px rgba(0,0,0,.4); --screen: #2a3550; --screen2: #223047; --bezel: #0b0d12;
   }
 }
 :root[data-theme=dark] {
     --bg: #15181f; --panel: #1d212b; --panel2: #232836; --line: #2d3342; --line2: #3a4153;
     --text: #cfd5df; --muted: #98a2b3; --h1: #f5f7fd; --h2: #eef2fd; --hint: #98a2b3; --accent: #7c96ff; --logo-a: #9dbdff; --logo-b: #3f9bff; --accent-soft: #252e4d;
-    --warn-soft: #3a2f17; --err-soft: #3d1f22; --ok-soft: #173326;
+    color-scheme: dark; --ok: #56c98a; --warn: #e0b050; --err: #f58a8a; --on-status: #14161b; --warn-soft: #3a2f17; --err-soft: #3d1f22; --ok-soft: #173326;
     --shadow: 0 1px 2px rgba(0,0,0,.4); --screen: #2a3550; --screen2: #223047; --bezel: #0b0d12;
   }
 * { box-sizing: border-box; }
@@ -81,7 +81,7 @@ nav a.on::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9
   background: var(--accent); }
 nav svg { width: 18px; height: 18px; flex: none; }
 nav .navsep { height: 1px; background: var(--line); margin: 10px 6px; }
-nav .badge { margin-left: auto; font-size: 11px; padding: 0 7px; border-radius: 999px; background: var(--err); color: #fff; }
+nav .badge { margin-left: auto; font-size: 11px; padding: 0 7px; border-radius: 999px; background: var(--err); color: var(--on-status); }
 main { overflow: auto; padding: 22px 28px 60px; container-type: inline-size; }
 h1 { font-size: 24px; font-weight: 650; margin: 0 0 4px; color: var(--h1); }
 .backlink { display: inline-block; font-size: 13px; color: var(--muted); text-decoration: none; margin: 0 0 4px; }
@@ -157,7 +157,7 @@ body.resizing.vres, body.resizing.vres * { cursor: ns-resize !important; }
 .field { display: grid; gap: 5px; margin-bottom: 12px; }
 .field > label, .lbl { font-size: 12.5px; color: var(--muted); font-weight: 500; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-input[type=text], input[type=number], select, textarea { background: var(--panel); border: 1px solid var(--line2);
+input[type=text], input[type=number], input[type=search], select, textarea { background: var(--panel); border: 1px solid var(--line2);
   border-radius: 7px; padding: 6px 9px; min-width: 0; }
 input[type=number] { width: 100px; }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
@@ -171,6 +171,7 @@ details.more[open] > summary { margin-bottom: 6px; }
 .note.err { background: var(--err-soft); color: var(--err); }
 .note.ok { background: var(--ok-soft); color: var(--ok); }
 .hint.err { color: var(--err); }
+.note .hint { color: inherit; }
 .cliprow { border-top: 1px solid var(--line); padding: 10px 0; }
 .cliprow:first-of-type { border-top: 0; }
 .clipitem { margin: 0 0 6px; padding: 8px 10px; border-radius: 6px; background: var(--panel2); white-space: pre-wrap; font-family: var(--mono);
@@ -259,9 +260,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .subframe h3 { margin: 0 0 10px; font-size: 14px; } .subframe.wide { grid-column: span 2; }
 .subframe .hint + .row { margin-top: 10px; } .subframe .hint { margin: 10px 0 0; } .subframe .row .hint { margin: 0; }
 .uninst .top > :not(.brand) { display: none; }
-.palgrid { display: flex; flex-direction: column; gap: 10px; }
 .palrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.palrow .lbl { width: 100%; font-size: 12px; color: var(--muted); }
 .palbtn { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line2);
   background: var(--panel); cursor: pointer; }
 .palbtn.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); font-weight: 600; }
@@ -274,7 +273,7 @@ nav .navhead { font-size: 12px; font-weight: 700; color: var(--navhead, var(--mu
   align-items: center; cursor: pointer; margin: 0; border-radius: 6px; user-select: none; }
 nav .navhead:hover { background: none; color: var(--text); }
 nav .navhead .caret { width: 12px; font-size: 10px; text-align: center; }
-nav .navsub { font-size: 12px; font-weight: 500; color: var(--navhead, var(--muted)); opacity: .8; padding: 6px 12px 2px 14px; }
+nav .navsub { font-size: 12px; font-weight: 500; color: var(--navhead, var(--muted)); padding: 6px 12px 2px 14px; }
 .secthead { margin: 26px 0 4px; }
 /* 2.1-rc30: tuşlar sütun, durumlar satır (kullanıcı: "kolonlarda tuslari ayiralim") */
 .hklist { display: flex; flex-direction: column; }
@@ -472,7 +471,7 @@ button.inherit:hover { border-color: var(--accent); color: var(--text); }
 .hstat { font-size: 13px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .dotok, .dotbad, .dotwarn { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 .dotok { background: var(--ok); } .dotbad { background: var(--err); } .dotwarn { background: var(--warn); }
-.mark { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 12px; line-height: 1; flex: none; }
+.mark { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; color: var(--on-status); font-weight: 700; font-size: 12px; line-height: 1; flex: none; }
 .mark.ok { background: var(--ok); } .mark.bad { background: var(--err); }
 .rok { color: var(--ok); font-weight: 600; } .rbad { color: var(--err); font-weight: 600; }
 /* 2.1-rc30 (kullanıcı: "2. satirda 4 frame bosluk var ... tek satira dusurmenin yollarini dusun"): son satırdaki kartlar
@@ -498,7 +497,7 @@ button.inherit:hover { border-color: var(--accent); color: var(--text); }
 .winctl button { width: 28px; height: 24px; border: 1px solid transparent; background: transparent; border-radius: 6px; cursor: pointer;
   color: var(--muted); font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
 .winctl button:hover { background: var(--line); color: var(--text); }
-.winctl button.wclose:hover { background: var(--err); color: #fff; }
+.winctl button.wclose:hover { background: var(--err); color: var(--on-status); }
 .winctl button:disabled { opacity: .35; cursor: default; background: transparent; }
 .card.win.mined > :not(.winhead) { display: none !important; }
 .card.win.mined .winhead { margin-bottom: 0; }
@@ -520,13 +519,15 @@ button.inherit:hover { border-color: var(--accent); color: var(--text); }
 .steps > div.peekwrap { display: block; }
 .console .lw { color: #f2c94c; } .console .le { color: #ff7b7b; } .console .ld { color: #7d8696; }
 .lvl { display: inline-flex; gap: 4px; }
-.lvl button { border: 1px solid var(--line2); background: var(--panel); border-radius: 999px; padding: 2px 9px; font-size: 12px; cursor: pointer; opacity: .45; }
-.lvl button.on { opacity: 1; }
-.lvl .i { color: var(--text); } .lvl .w { color: var(--warn); } .lvl .e { color: var(--err); } .lvl .d { color: var(--muted); }
+.lvl button { border: 1px solid var(--line2); background: var(--panel); border-radius: 999px; padding: 2px 9px; font-size: 12px; cursor: pointer;
+  color: var(--muted); border-style: dashed; }
+.lvl button.on { border-style: solid; border-color: currentColor; color: var(--text); font-weight: 600; }
+.lvl .on.w { color: var(--warn); } .lvl .on.e { color: var(--err); } .lvl .on.d { color: var(--muted); }
+.lvl button:not(.on) .sw { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
 .lvl { align-items: center; flex-wrap: wrap; }
 .lvl button .sw { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; margin-right: 5px; vertical-align: 1px; }
-.st { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 700; flex: none; }
-.st.same { background: var(--ok); } .st.chg { background: #d4a017; } .st.unk { background: #8a94a6; } .st.err { background: var(--err); } .st.off { background: var(--line2); color: var(--muted); }
+.st { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--on-status); font-size: 11px; font-weight: 700; flex: none; }
+.st.same { background: var(--ok); } .st.chg { background: #d4a017; color: #14161b; } .st.unk { background: #667085; color: #fff; } .st.err { background: var(--err); } .st.off { background: var(--line2); color: var(--text); }
 .legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px; margin: -4px 0 6px; font-size: 12px; color: var(--muted); }
 .legend span.item { display: inline-flex; align-items: center; gap: 4px; cursor: help; }
 .legend .st { transform: scale(.85); }
@@ -553,7 +554,7 @@ textarea.editor { width: 100%; min-height: 460px; font-family: var(--mono); font
 .monpop .mp-sep { margin: 8px 6px 2px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 .monpop .mp-msg { margin: 0 10px 6px; }
 .monpop .mp-foot { display: flex; justify-content: flex-end; padding: 8px 10px; border-top: 1px solid var(--line); }
-.wbtn .caret { opacity: .8; }
+.wbtn .caret { font-size: 11px; }
 .popmenu { position: fixed; z-index: 60; min-width: 220px; background: var(--panel); border: 1px solid var(--line);
   border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 4px; display: flex; flex-direction: column; }
 .popmenu .mi { text-align: left; background: none; border: 0; color: var(--text); padding: 8px 10px; border-radius: 6px; cursor: pointer; font: inherit; }
@@ -567,12 +568,13 @@ textarea.editor { width: 100%; min-height: 460px; font-family: var(--mono); font
 .headpop .miseg { display: flex; align-items: center; gap: 4px; padding: 6px 10px; flex-wrap: wrap; }
 .headpop .miseg .msl { min-width: 54px; color: var(--muted); font-size: 12.5px; }
 .headpop .miseg button { border: 1px solid var(--line2); background: var(--panel); color: var(--text); border-radius: 999px; padding: 2px 9px; font-size: 12px; cursor: pointer; }
-.headpop .miseg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.headpop .miseg button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
 .livemark { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); cursor: default; }
 .livemark .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
 .livemark.wait .dot { background: var(--muted); }
-.fltbtn { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fltbtn.on { border-color: var(--accent); color: var(--accent); }
+.logbtns { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.optbtn { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.optbtn.on { border-color: var(--accent); color: var(--accent); }
 .diskinfo { margin: 0 0 8px; }
 .ftree { display: grid; gap: 1px; margin-top: 4px; }
 .trow { display: flex; align-items: center; gap: 8px; min-height: 30px; border-radius: 6px; padding-right: 4px; min-width: 0; }
@@ -1238,9 +1240,17 @@ function syncLang() {          // geri al / içe aktar sonrası dil modeldekiyle
   const l = modelLang();
   if (l !== LANG) { LANG = l; buildTexts(); }
 }
-function setLanguage(l) {
+// Dil, tema gibi hemen geçerlidir: Kaydet beklenmeden config'e yazılır (yoksa sayfa yenilenince, ör. güncellemeden sonra,
+// eski dile dönüyordu). Config henüz yoksa ya da yazılamazsa diğer ayarlar gibi Kaydet ile yazılır.
+async function setLanguage(l) {
   if (l === modelLang()) return;
-  shared(); langHome(M()).language = l; LANG = l; buildTexts(); changed();
+  shared(); langHome(M()).language = l; LANG = l; buildTexts();
+  if (!S.cfgExists || S.everSaved === false || S.saving) { changed(); return; }
+  render();
+  let r;
+  try { r = await api("/api/language", { lang: l, own: langHome(M()) !== shared() }); } catch (e) { r = { error: e.message }; }
+  if (r.saved && r.sync) { syncUpdate(r.sync); render(); }
+  else { changed(); if (r.error) toast(T("Dil kaydedilemedi: {0}", r.error), 6000); }
 }
 function applyTheme(t) {
   S.theme = ["light", "dark", "system"].includes(t) ? t : "system";
@@ -1249,13 +1259,14 @@ function applyTheme(t) {
 }
 // 2.1-rc38 (kullanıcı: "hepsi olsun ... tema menusu altinda gri ve tonlu olarak kategorize edip kullanici secimine
 // birakabiliriz. default temamiz grafit tonlu olsun", Siyah-beyaz: "Grafite benzer olacak sadece vurgu kismini da gri
-// tonlarinda yapalim"): renk teması = palet + sol menü grup başlıkları gri ya da temanın tonunda. Açık/koyu ayrı (sol alt).
-// Değerler: <palet> (gri başlık) | <palet>-tone (tonlu başlık); Siyah-beyaz (mono) yalnız gri. settings.json color_theme.
+// tonlarinda yapalim"). 26.12 (kullanıcı: "menu baslıkları tema rengınde olsun ve gri olan temaları kaldıralım ... Tema
+// sayısını artıralım"): menü başlıkları her zaman temanın tonunda; settings.json color_theme = palet adı (eski "<palet>-tone" da
+// okunur). Yeni palette yazı/zemin çiftleri en az 4,5:1 olmalı (tests/test_contrast_ui.py bütün sayfalarda denetler).
 // Kural (rc37): başlık rengi yalnız başlıklarda ve her temada en belirgin yazı; durum ve bilgisayar renkleri değişmez.
 const PAL_KEYS = ["bg", "panel", "panel2", "line", "line2", "text", "muted", "h1", "h2", "hint", "accent", "accent-soft", "on-accent"];
 const PALETTES = {
   lacivert: { name: () => T("Lacivert"), tone: ["#4f62a0", "#8fa3dc"],
-    light: ["#f3f4f7", "#ffffff", "#f8f9fb", "#e3e6ec", "#d3d8e0", "#1c2230", "#667085", "#16213e", "#24346b", "#6b7280", "#3b5bdb", "#e7ecfd", "#ffffff"],
+    light: ["#f3f4f7", "#ffffff", "#f8f9fb", "#e3e6ec", "#d3d8e0", "#1c2230", "#5c667a", "#16213e", "#24346b", "#5f6778", "#3b5bdb", "#e7ecfd", "#ffffff"],
     dark: ["#15181f", "#1d212b", "#232836", "#2d3342", "#3a4153", "#cfd5df", "#98a2b3", "#f5f7fd", "#eef2fd", "#98a2b3", "#7c96ff", "#252e4d", "#0f1424"] },
   grafit: { name: () => T("Grafit"), tone: ["#3f7380", "#84bcc6"],
     light: ["#f4f4f5", "#ffffff", "#f8f8f9", "#e4e4e7", "#d4d4d8", "#27272a", "#6b6b73", "#09090b", "#18181b", "#6b6b73", "#0e7490", "#e0f2f5", "#ffffff"],
@@ -1266,15 +1277,35 @@ const PALETTES = {
   orman: { name: () => T("Orman"), tone: ["#4b7a5c", "#8dbb9d"],
     light: ["#f3f5f2", "#ffffff", "#f7f9f6", "#e0e5de", "#cdd5ca", "#1f2a22", "#5f6d63", "#0a2413", "#1d4a2e", "#626e66", "#2f7d4f", "#e3f2e8", "#ffffff"],
     dark: ["#121714", "#1a211c", "#212a24", "#2b352e", "#39463c", "#ccd7cf", "#97a69c", "#f2f9f4", "#eaf5ed", "#97a69c", "#5cc58a", "#1b3526", "#0a1a10"] },
-  mono: { name: () => T("Siyah-beyaz"), tone: null,
+  mor: { name: () => T("Mor"), tone: ["#675891", "#b8a9e8"],
+    light: ["#f5f4f9", "#ffffff", "#f9f9fc", "#e4e3ea", "#d5d3dd", "#272530", "#696773", "#1b1032", "#3f2e66", "#696772", "#7544cd", "#efebff", "#ffffff"],
+    dark: ["#16151b", "#201f26", "#29282f", "#34333c", "#44424d", "#d4d3d9", "#a5a3ad", "#faf9fd", "#f4f3f7", "#a5a3ad", "#b7a0fb", "#352e4a", "#151120"] },
+  gul: { name: () => T("Gül"), tone: ["#894d6a", "#e19dbc"],
+    light: ["#f8f4f5", "#ffffff", "#fbf8f9", "#e9e2e5", "#dbd2d6", "#2e2328", "#71656a", "#2a0c1c", "#5a2641", "#70656a", "#b92d7e", "#fee7f1", "#ffffff"],
+    dark: ["#1a1417", "#241e21", "#2e262a", "#3a3135", "#4b4045", "#d8d2d5", "#aba1a6", "#fcf9fa", "#f7f2f4", "#aba1a6", "#ee8dbd", "#462836", "#1e0e16"] },
+  bordo: { name: () => T("Bordo"), tone: ["#8f4c53", "#e49fa3"],
+    light: ["#f8f4f4", "#ffffff", "#fbf8f8", "#e9e2e2", "#dcd2d3", "#2e2324", "#726566", "#2c0c10", "#5c272d", "#716666", "#8a2537", "#fee8e9", "#ffffff"],
+    dark: ["#1a1415", "#251e1e", "#2e2727", "#3b3132", "#4c4041", "#d8d2d3", "#aca2a2", "#fdf9f9", "#f7f2f2", "#aca2a2", "#eb9097", "#49282b", "#1f0e0f"] },
+  bakir: { name: () => T("Bakır"), tone: ["#8c5331", "#e3a480"],
+    light: ["#f8f4f2", "#ffffff", "#fbf8f7", "#e9e2df", "#dbd3ce", "#2e241f", "#716660", "#2c0f00", "#5c2b09", "#716761", "#9a490f", "#ffeade", "#ffffff"],
+    dark: ["#1a1512", "#251f1b", "#2e2723", "#3b322d", "#4b413c", "#d8d3d0", "#aca29e", "#fdf9f8", "#f7f2f0", "#aca29e", "#f29d6c", "#472b1b", "#1f1007"] },
+  kum: { name: () => T("Kum"), tone: ["#746037", "#cab17d"],
+    light: ["#f7f5f0", "#ffffff", "#faf9f6", "#e7e3dc", "#d9d4ca", "#2c2619", "#6f685b", "#221600", "#4c3700", "#6e685c", "#765c1f", "#f7eeda", "#ffffff"],
+    dark: ["#191610", "#232018", "#2d2820", "#393429", "#494337", "#d7d4ce", "#a9a499", "#fcfaf6", "#f6f3ee", "#a9a499", "#dbb970", "#3f3112", "#1a1304"] },
+  turkuaz: { name: () => T("Turkuaz"), tone: ["#277165", "#6ec7b6"],
+    light: ["#f2f6f5", "#ffffff", "#f7faf9", "#dfe5e4", "#cfd7d5", "#1e2927", "#606c69", "#001e19", "#00453c", "#616c69", "#037465", "#dbf5ef", "#ffffff"],
+    dark: ["#121716", "#1b2220", "#232b29", "#2d3634", "#3c4644", "#d0d5d4", "#9ea7a5", "#f8fbfa", "#f0f4f3", "#9ea7a5", "#4ed4bd", "#0e3b34", "#031814"] },
+  kutup: { name: () => T("Kutup"), tone: ["#42697f", "#8fbbd5"],
+    light: ["#f0f6fa", "#ffffff", "#f5fafd", "#dbe6ec", "#c9d7e0", "#172934", "#596c77", "#001b2a", "#00405b", "#5b6c76", "#2d6482", "#ddf2ff", "#ffffff"],
+    dark: ["#0f171d", "#172228", "#1f2b32", "#28363f", "#354651", "#cdd6db", "#98a7b0", "#f6fbfe", "#eef5f9", "#98a7b0", "#87c3e7", "#163749", "#05161f"] },
+  mono: { name: () => T("Siyah-beyaz"), tone: ["#52525b", "#b8b8c0"],
     light: ["#f4f4f5", "#ffffff", "#f8f8f9", "#e4e4e7", "#d4d4d8", "#27272a", "#6b6b73", "#09090b", "#18181b", "#6b6b73", "#3f3f46", "#e4e4e7", "#ffffff"],
     dark: ["#131315", "#1c1c1f", "#242428", "#2e2e33", "#3c3c42", "#d4d4d8", "#a1a1aa", "#fafafa", "#f4f4f5", "#a1a1aa", "#d4d4d8", "#33333a", "#131315"] },
 };
-const PAL_DEFAULT = "grafit-tone";
+const PAL_DEFAULT = "grafit";
 function palChoice(v) {
-  v = String(v || PAL_DEFAULT); const tone = v.endsWith("-tone"); const id = tone ? v.slice(0, -5) : v;
-  const p = PALETTES[id]; if (!p || (tone && !p.tone)) return palChoice(PAL_DEFAULT);
-  return { id, tone, p, value: tone ? id + "-tone" : id };
+  const id = String(v || PAL_DEFAULT).replace(/-tone$/, "");
+  return PALETTES[id] ? { id, p: PALETTES[id] } : { id: PAL_DEFAULT, p: PALETTES[PAL_DEFAULT] };
 }
 const darkMQ = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 const isDark = () => S.theme === "dark" || (S.theme !== "light" && !!(darkMQ && darkMQ.matches));
@@ -1282,8 +1313,8 @@ function applyPalette() {
   const c = palChoice(S.prefs && S.prefs.color_theme); const dark = isDark(); const st = document.documentElement.style;
   const vals = c.p[dark ? "dark" : "light"];
   PAL_KEYS.forEach((k, i) => st.setProperty("--" + k, vals[i]));
-  if (c.tone) st.setProperty("--navhead", c.p.tone[dark ? 1 : 0]); else st.removeProperty("--navhead");
-  document.documentElement.setAttribute("data-palette", c.value);
+  st.setProperty("--navhead", c.p.tone[dark ? 1 : 0]);
+  document.documentElement.setAttribute("data-palette", c.id);
 }
 if (darkMQ && darkMQ.addEventListener) darkMQ.addEventListener("change", () => { if (S.theme === "system") applyPalette(); });
 async function setPalette(v) {
@@ -1291,18 +1322,14 @@ async function setPalette(v) {
   try { await api("/api/prefs", { prefs: { color_theme: v } }); } catch (e) { toast(e.message, 4000); }
 }
 function paletteCard() {
-  const cur = palChoice(S.prefs && S.prefs.color_theme).value; const dark = isDark();
-  const btn = (id, tone) => {
-    const p = PALETTES[id]; const v = tone ? id + "-tone" : id; const vals = p[dark ? "dark" : "light"];
-    const sw = h("span", { class: "sw" }, ...[vals[0], tone ? p.tone[dark ? 1 : 0] : vals[6], vals[7], vals[10]].map((c) => h("i", { style: { background: c } })));
-    return h("button", { class: "palbtn" + (cur === v ? " on" : ""), "data-pal": v, onclick: () => setPalette(v) }, sw,
-      p.name() + (v === PAL_DEFAULT ? " " + T("(varsayılan)") : ""));
+  const cur = palChoice(S.prefs && S.prefs.color_theme).id; const dark = isDark();
+  const btn = (id) => {
+    const p = PALETTES[id]; const vals = p[dark ? "dark" : "light"];
+    const sw = h("span", { class: "sw" }, ...[vals[0], p.tone[dark ? 1 : 0], vals[7], vals[10]].map((c) => h("i", { style: { background: c } })));
+    return h("button", { class: "palbtn" + (cur === id ? " on" : ""), "data-pal": id, onclick: () => setPalette(id) }, sw,
+      p.name() + (id === PAL_DEFAULT ? " " + T("(varsayılan)") : ""));
   };
-  const ids = Object.keys(PALETTES);
-  const f = subFrame(T("Renk teması"),
-    h("div", { class: "palgrid" },
-      h("div", { class: "palrow" }, h("div", { class: "lbl" }, T("Menü başlıkları gri")), ...ids.map((id) => btn(id, false))),
-      h("div", { class: "palrow" }, h("div", { class: "lbl" }, T("Menü başlıkları temanın tonunda")), ...ids.filter((id) => PALETTES[id].tone).map((id) => btn(id, true)))),
+  const f = subFrame(T("Renk teması"), h("div", { class: "palrow" }, ...Object.keys(PALETTES).map(btn)),
     h("p", { class: "hint", style: { marginTop: "10px" } }, T("Her tema açık ve koyu görünüme uyar.")));
   f.classList.add("wide"); return f;
 }
@@ -1323,8 +1350,8 @@ function prefsControls() {
     for (const [l, label] of [["tr", "Türkçe"], ["en", "English"]])
       seg.append(h("button", { class: LANG === l ? "on" : "", onclick: () => setLanguage(l) }, label));
     row(T("Dil"), seg, langHome(M()) !== shared()
-      ? T("Bu bilgisayara özel (Davranış sayfası): kaydedince yazılır, servis iletileri de bu dilde olur.")
-      : T("Ortak ayardır: kaydedince common_config.toml'a yazılır, servis iletileri de bu dilde olur."));
+      ? T("Yalnız bu bilgisayarda geçerlidir (Davranış sayfasında ayrılmış). Servis iletileri, servis yeniden başlayınca bu dilde olur.")
+      : T("Bütün bilgisayarlar için ortaktır. Servis iletileri, servis yeniden başlayınca bu dilde olur."));
   }
   const th = h("div", { class: "seg", title: T("Tema") });
   for (const [t, label] of [["light", T("☀ Açık")], ["dark", T("☾ Koyu")], ["system", T("Sistem")]])
@@ -1469,14 +1496,15 @@ async function refreshInfo() {
   const u = i.update;                           // "ready" bilmeyen eski sunucuda (sayfa yenilenmiş) sürümler karşılaştırılır
   if (u) autoRelaunch(u.ready !== undefined ? u.ready : u.installed && u.current !== u.running);
 }
-// 26.12: güncelleme kartı ve `kovmate update` ayarı Kaydet'i beklemeden config'e yazar. Dosyada değişen değer sayfadaki
+// 26.12: güncelleme kartı, `kovmate update` ve dil düğmesi ayarı Kaydet'i beklemeden config'e yazar. Dosyada değişen değer sayfadaki
 // modele ve geri alma adımlarına da işlenir; yoksa sonraki Kaydet eski değeri geri yazardı
 function syncUpdate(u) {
   if (!u || !S.savedSnap || S.saving) return;
-  const KEYS = ["update_source", "update_period", "update_mode"], of = (m) => (m.computers || []).find((c) => c.channel === u.channel);
+  const KEYS = ["update_source", "update_period", "update_mode", "language"], of = (m) => (m.computers || []).find((c) => c.channel === u.channel);
   const same = (g, want) => KEYS.every((k) => (g || {})[k] === want[k]);
   const saved = JSON.parse(S.savedSnap), c0 = of(saved);
-  const own = c0 && !same(c0.general, u.local.general), all = !same(saved.shared_general, u.shared.general);
+  const trOf = (g) => Object.assign({}, g, { language: (g || {}).language || "tr" });      // ortakta yazılmamış dil Türkçedir
+  const own = c0 && !same(c0.general, u.local.general), all = !same(trOf(saved.shared_general), trOf(u.shared.general));
   if (!own && !all) return;
   const fill = (g, want) => { for (const k of KEYS) if (want[k] == null) delete g[k]; else g[k] = want[k]; };
   const put = (m) => {
@@ -1569,10 +1597,10 @@ function fillLines(pre, text, done) {
 function fillConsole(pre, j) { fillLines(pre, j.text, j.done); }
 // 2.1-rc24 (kullanıcı: "loglar icin flitre secenegi olsun ve legend o sub menude olsun. filtreyi temizleme ozelligi
 // de olsun"): renk açıklaması aynı zamanda düzey filtresi.
-// 26.12 (kullanıcı: "ust tab cok dolu olmasin diye legend'lari bir arada toplayip bir tooltop gibi mi yapsam", "Ara... ve ...
-// birbirine yakin ve karistirilabilir", "Suz yerine filtre daha yaygin degil mi?"): günlük pencerelerinin üst satırı tek kalıp:
-// solda başlık, ● Canlı, Filtre ▾; sağda Kopyala, Seçenekler ▾, pencere düğmeleri. Menüler tıklayınca açılır, dışarı tıklama ya da
-// Esc kapatır; Filtre menüsü seçim yapılınca açık kalır. Yeni günlük penceresi eklenirse aynı parçalar (filterBtn, optionsBtn, liveMark).
+// Günlük pencerelerinin üst satırı tek kalıp (26.12, kullanıcı: "seçenek içerisindeki ayarlar çok kullanışlı olmadı. filtreyi de
+// seçeneklerin içine al ve filtrenin olduğu yerde dursun. sağda kopyala-yenile-temizle-sil butonları olsun"): solda başlık, ● Canlı,
+// Seçenekler ▾ (filtre, satır sayısı, sıra; seçim yapılınca açık kalır, filtre varken düğmede yazar); sağda logBtns (Kopyala, Yenile,
+// Temizle = yalnız pencere, Sil = kayıt) ve pencere düğmeleri. Dışarı tıklama ya da Esc kapatır. Arayüzde "Süz" değil "Filtre".
 function closeHeadPops() { const l = document.querySelectorAll(".headpop"); l.forEach((m) => m.remove()); return l.length; }
 function headPop(btn, id, build, alignLeft) {
   const old = document.getElementById(id); if (old) { old.remove(); return null; }
@@ -1585,7 +1613,9 @@ function headPop(btn, id, build, alignLeft) {
   else menu.style.right = Math.max(8, innerWidth - r.right) + "px";
   document.body.append(menu);
   setTimeout(() => document.addEventListener("mousedown", function off(e) {
-    if (!menu.contains(e.target) && !btn.contains(e.target)) menu.remove();
+    // sayfa yeniden çizilince düğme yenisiyle değişmiştir: yeni düğme de aynı menünün düğmesi sayılır
+    const own = btn.contains(e.target) || (btn.dataset.flt && e.target.closest('[data-flt="' + btn.dataset.flt + '"]'));
+    if (!menu.contains(e.target) && !own) menu.remove();
     if (!document.body.contains(menu)) document.removeEventListener("mousedown", off);
   }), 0);
   return menu;
@@ -1606,50 +1636,50 @@ function actFilterModel(onchange) {
     summary: () => [S.actOk == null ? "" : L.find(([v]) => v === S.actOk)[1], S.actQ ? "“" + S.actQ + "”" : ""].filter(Boolean).join(" · "),
     clear: () => { S.actOk = null; S.actQ = ""; } };
 }
-function paintFilterBtn(b, f) {
+function paintOptBtn(b, f) {
   const sm = f.summary();
   b.classList.toggle("on", !!sm);
-  b.textContent = (sm ? T("Filtre: {0}", sm) : T("Filtre")) + " ▾";
+  b.textContent = (sm ? T("Filtre: {0}", sm) : T("Seçenekler")) + " ▾";
   b.title = sm ? T("Filtre: {0}", sm) : f.title;
 }
-function filterBtn(f) {
-  const b = h("button", { type: "button", class: "btn small fltbtn", "data-flt": f.kind, onclick: () => openFilter(b, f) });
-  paintFilterBtn(b, f);
+// segs: { label, seg: [[etiket, seçili, fn], …] } (satır sayısı, sıra)
+function logOptBtn(f, ...segs) {
+  const b = h("button", { type: "button", class: "btn small optbtn", "data-flt": f.kind, onclick: () => openLogOpts(b, f, segs) });
+  paintOptBtn(b, f);
   return b;
 }
-function openFilter(b, f) {
-  headPop(b, "fltmenu", (m) => {
+function openLogOpts(b, f, segs) {
+  headPop(b, "optmenu", (m) => {
     const q = h("input", { type: "search", class: "fltq", placeholder: T("Filtrele…"), value: f.q[0](), title: T("Yalnız bu metni içeren satırlar") });
     const chips = h("div", { class: "lvl" });
     const clr = h("button", { type: "button", class: "mi" }, "✕ " + T("Filtreyi temizle"));
     const sync = () => {
-      [...chips.children].forEach((x, k) => x.classList.toggle("on", !!f.chips[k].on()));
+      [...chips.children].forEach((x, k) => { const on = !!f.chips[k].on(); x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); });
       clr.disabled = !f.summary();
-      document.querySelectorAll('[data-flt="' + f.kind + '"]').forEach((x) => paintFilterBtn(x, f));
+      document.querySelectorAll('.optbtn[data-flt="' + f.kind + '"]').forEach((x) => paintOptBtn(x, f));
     };
     const fire = () => { sync(); f.onchange(); };
     for (const c of f.chips) chips.append(h("button", { type: "button", class: c.cls || "", onclick: () => { c.toggle(); fire(); } }, c.sw ? h("span", { class: "sw" }) : "", c.label));
     q.addEventListener("input", () => { f.q[1](q.value); fire(); });
     clr.addEventListener("click", () => { f.clear(); q.value = ""; fire(); });
     m.append(q, chips, clr); sync();
+    if (segs.length) m.append(h("div", { class: "misep" }));
+    for (const it of segs) {
+      const row = h("div", { class: "miseg" }, h("span", { class: "msl" }, it.label));
+      for (const [l, on, fn] of it.seg) row.append(h("button", { type: "button", class: on ? "on" : "",
+        onclick: (e) => { row.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === e.currentTarget)); fn(); } }, l));
+      m.append(row);
+    }
     setTimeout(() => q.focus(), 0);
   }, true);
 }
-function levelFilter(onchange) { return filterBtn(lvlFilterModel(onchange)); }
-// Seçenekler menüsü: öğe { label, fn, danger, id, title } | { seg: [[etiket, seçili, fn], …], label } | "sep"; boşsa düğme çıkmaz
-function optionsBtn(items) {
-  items = items.filter(Boolean);
-  if (!items.some((x) => x !== "sep")) return null;
-  const b = h("button", { type: "button", class: "btn small optbtn", title: T("Seçenekler"), onclick: () => headPop(b, "optmenu", (m) => {
-    for (const it of items) {
-      if (it === "sep") m.append(h("div", { class: "misep" }));
-      else if (it.seg) m.append(h("div", { class: "miseg" }, h("span", { class: "msl" }, it.label),
-        ...it.seg.map(([l, on, fn]) => h("button", { type: "button", class: on ? "on" : "", onclick: () => { m.remove(); fn(); } }, l))));
-      else m.append(h("button", { type: "button", class: "mi" + (it.danger ? " danger" : ""), id: it.id || null, title: it.title || "",
-        onclick: () => { m.remove(); it.fn(); } }, it.label));
-    }
-  }) }, T("Seçenekler") + " ▾");
-  return b;
+const levelOpts = (onchange, ...segs) => logOptBtn(lvlFilterModel(onchange), ...segs);
+// sağdaki düğmeler: { copy: () => metin, refresh, clear, del, delId }; verilmeyen çıkmaz
+function logBtns(o) {
+  return h("span", { class: "logbtns" }, o.copy ? copyBtn(o.copy) : "",
+    o.refresh ? h("button", { type: "button", class: "btn small", onclick: o.refresh }, T("Yenile")) : "",
+    o.clear ? h("button", { type: "button", class: "btn small", title: T("Yalnız pencereyi boşaltır, kayıt silinmez"), onclick: o.clear }, T("Temizle")) : "",
+    o.del ? h("button", { type: "button", class: "btn small danger", id: o.delId || null, title: T("Kaydın tüm geçmişini siler"), onclick: o.del }, T("Sil")) : "");
 }
 const copyBtn = (text) => h("button", { type: "button", class: "btn small", onclick: async () => { toast(await copyText(text()) ? T("Kopyalandı") : T("Kopyalanamadı"), 1500); } }, T("Kopyala"));
 function jobState(j) {
@@ -1689,9 +1719,8 @@ function consoleCard() {
   [h("h2", { style: { margin: 0 } }, j.title),
     h("span", { id: "jobstate", class: "hstat" }, ...jobState(j)),
     !j.done && j.stoppable ? h("button", { class: "btn small danger", id: "jobstop", onclick: stopJob }, T("■ Durdur")) : null,
-    levelFilter(updateConsole), h("div", { class: "spacer" }),
-    copyBtn(() => termLines(j.text).join("\n")),
-    optionsBtn([j.done ? { label: T("Ekranı temizle"), fn: () => { S.job = null; renderPage(); } } : null])].forEach((x) => x && head.append(x));
+    levelOpts(updateConsole), h("div", { class: "spacer" }),
+    logBtns({ copy: () => termLines(j.text).join("\n"), clear: j.done ? () => { S.job = null; renderPage(); } : null })].forEach((x) => x && head.append(x));
   winify(card, head, "job", j.done ? () => { S.job = null; renderPage(); } : null);
   if (j.summary && j.done && j.results.length) {
     card.append(h("div", { class: "steps" }, j.results.map((r) => h("div", {},
@@ -2709,8 +2738,8 @@ function termCard() {
     else if (e.key === "c" && e.ctrlKey && jobBusy() && S.job.term) { e.preventDefault(); stopJob(); }
   });
   const head = h("div", { class: "consolehead" }, h("h2", { style: { margin: 0 } }, T("Terminal")), h("span", { id: "termstate", class: "hstat" }),
-    levelFilter(updateTerm), h("div", { class: "spacer" }), copyBtn(() => termText()),
-    optionsBtn([{ label: T("Ekranı temizle"), fn: () => { S.term.text = ""; updateTerm(); } }]));
+    levelOpts(updateTerm), h("div", { class: "spacer" }),
+    logBtns({ copy: () => termText(), clear: () => { S.term.text = ""; updateTerm(); } }));
   card.append(head,
     h("p", { class: "hint", style: { marginTop: 0 } }, T("kovmate komutlarını art arda çalıştırın (başına kovmate yazmak gerekmez). ↑/↓ önceki komutlar, Ctrl+C ya da Durdur kesmek için, clear ekranı temizler. Yalnız kovmate komutları çalışır; kaldırma Başlat menüsündeki “Uninstall kovmate” ile yapılır.")),
     pre, h("div", { class: "termin" }, h("span", { class: "mono muted" }, "kovmate ▸"), inp));
@@ -2822,14 +2851,12 @@ function svcLogCard() {
   const card = h("div", { class: "card" });
   const N = S.logN || 100;
   const head = h("div", { class: "consolehead" }, h("h2", { style: { margin: 0 } }, T("Servis günlüğü")), liveMark("svclive", (S.svc || {}).at),
-    levelFilter(() => paintSvcLog(true)), h("div", { class: "spacer" }), copyBtn(svcText),
-    optionsBtn([{ label: T("Satır"), seg: [50, 100, 300, 1000].map((n) => [String(n), n === N, () => { S.logN = n; loadSvcLog(true); }]) },
-      orderSeg("svc"), "sep",
-      { label: T("Yenile"), fn: () => loadSvcLog(true) },
-      { label: T("Ekranı temizle"), title: T("Yalnız pencereyi boşaltır, günlük silinmez"), fn: () => { if (S.svc) { S.svc.lines = []; S.svc.cleared = true; paintSvcLog(true); } } },
-      // 26.12 (kullanıcı: "temizle butonu sadece anlik ekrani temizliyor. Gecmisi temizleme kismi nerede?")
-      (S.info || {}).log_file ? "sep" : null,
-      (S.info || {}).log_file ? { label: T("Günlüğü sil"), id: "svclogdel", danger: true, fn: deleteSvcLog } : null]));
+    levelOpts(() => paintSvcLog(true),
+      { label: T("Satır"), seg: [50, 100, 300, 1000].map((n) => [String(n), n === N, () => { S.logN = n; loadSvcLog(true); }]) }, orderSeg("svc")),
+    h("div", { class: "spacer" }), logBtns({ copy: svcText, refresh: () => loadSvcLog(true),
+      clear: () => { if (S.svc) { S.svc.lines = []; S.svc.cleared = true; paintSvcLog(true); } },
+      // Linux'ta journald: silme yok, altında açıklaması var
+      del: (S.info || {}).log_file ? deleteSvcLog : null, delId: "svclogdel" }));
   const pre = h("pre", { class: "console", id: "svcout" });
   card.append(head, h("p", { class: "hint", style: { marginTop: 0 } }, T("Servisin olay kaydı: bölgeler, kısayollar, Hızlı Geçiş, monitörler ve hatalar. Yeni satırlar kendiliğinden gelir."),
     S.info && !S.info.log_file ? " " + T("Bu bilgisayarda günlüğü sistem günlüğü (journald) tutar ve eskileri kendisi siler; buradan silinemez.") : ""),
@@ -2849,28 +2876,41 @@ function activityCard() {
   // olsun"): küçült / büyüt / kapat (kapat = küçült); başlığa çift tık büyütür
   const card = h("div", { class: "card" });
   const A = S.act;
-  // 2.1-rc24: filtre (durum + metin); durum düğmeleri işaretlerin açıklaması. 26.12: Filtre ▾ menüsünde
   const has = !!(A && A.entries && A.entries.length);
   const head = h("div", { class: "consolehead" }, h("h2", { style: { margin: 0 } }, T("İşlem kaydı")), A && !A.error ? liveMark("actlive", S.actAt) : "",
-    has ? filterBtn(actFilterModel(paintActivity)) : "", h("div", { class: "spacer" }),
-    optionsBtn([orderSeg("act"), "sep", { label: T("Yenile"), fn: loadActivity }, has ? "sep" : null,
-      has ? { label: T("İşlem kaydını sil"), danger: true, fn: async () => { if (!await askConfirm(T("İşlem kaydı silinecektir."))) return; await api("/api/activity_clear", {}); loadActivity(); } } : null]));
+    has ? logOptBtn(actFilterModel(paintActivity), orderSeg("act")) : "", h("div", { class: "spacer" }),
+    logBtns({ copy: has ? actText : null, refresh: () => { S.actFrom = null; loadActivity(); },
+      clear: has ? () => { S.actFrom = actKey(S.act.entries[0]); paintActivity(); } : null,
+      del: has ? async () => { if (!await askConfirm(T("İşlem kaydı silinecektir."))) return; await api("/api/activity_clear", {}); S.actFrom = null; loadActivity(); } : null, delId: "actdel" }));
   card.append(head, h("p", { class: "hint", style: { marginTop: 0 } }, T("Bu uygulamadan yapılan her işlem: komutlar, kaydetme, içe aktarma, indirme, elle düzenleme, geçmiş işlemleri. Ayrıntı için satıra tıklayın.")));
   winify(card, head, "act", () => { S.win.act = "min"; renderPage(); });
   card.classList.remove("escable");      // Esc açık dosyaları kapatır, işlem kaydını değil
   card.append(h("div", { id: "actbody" }, ...activityBody()));
   return card;
 }
+// Temizle: ekrandakiler gizlenir (S.actFrom = o an en yeni kayıt), Yenile geri getirir; kayıt silinmez
+const actKey = (e) => JSON.stringify([e.time, e.action, e.detail]);
+function actSeen() {
+  const E = S.act.entries, i = S.actFrom ? E.findIndex((e) => actKey(e) === S.actFrom) : -1;
+  return i < 0 ? E : E.slice(0, i);
+}
+function actMatch(e) {
+  const ql = (S.actQ || "").toLocaleLowerCase();
+  return (S.actOk == null || !!e.ok === S.actOk) &&
+    (!ql || [e.time, ACT_NAMES()[e.action] || e.action, e.detail, e.output].some((x) => String(x || "").toLocaleLowerCase().includes(ql)));
+}
+function actText() {
+  const L = actSeen().filter(actMatch).map((e) => [(e.time || "").slice(0, 19).replace("T", " "), e.ok ? "✓" : "✕",
+    ACT_NAMES()[e.action] || e.action, e.detail || ""].join("  ").trimEnd());
+  return (logOrder("act") === "old" ? L.reverse() : L).join("\n");
+}
 function activityBody() {
   const A = S.act, out = [];
   if (!A) return [h("div", { class: "empty" }, T("Yükleniyor…"))];
   if (A.error) out.push(h("div", { class: "note err" }, A.error));
   if (!A.entries.length) { out.push(h("div", { class: "empty" }, T("Kayıt yok."))); return out; }
-  const names = ACT_NAMES();
-
-  const ql = (S.actQ || "").toLocaleLowerCase();
-  const entries = A.entries.filter((e) => (S.actOk == null || !!e.ok === S.actOk) &&
-    (!ql || [e.time, names[e.action] || e.action, e.detail, e.output].some((x) => String(x || "").toLocaleLowerCase().includes(ql))));
+  const names = ACT_NAMES(), seen = actSeen(), entries = seen.filter(actMatch);
+  if (!seen.length) { out.push(h("div", { class: "empty" }, T("Temizlendi; yeni işlemler burada görünür."))); return out; }
   if (!entries.length) { out.push(h("div", { class: "empty" }, T("Filtreye uyan kayıt yok."))); return out; }
   const tb = h("table", { class: "t act" }, h("tr", {}, ...["", T("Zaman"), T("İşlem"), T("Ayrıntı")].map((x) => h("th", {}, x))));
   const ACT_SHORT = 10;

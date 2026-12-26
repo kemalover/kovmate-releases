@@ -77,7 +77,10 @@
    "İsteğe bağlı şifreleme; sürüm numarası artık yıl.ay (26.12)",
    "Güncelleme ayarları Hakkında sayfasında ⚙ düğmesinde; Ayarlar sayfası yeniden düzenlendi",
    "Ortak ayarlar istenirse tek bir bilgisayarda farklı olabilir (dil, davranış, güncelleme kaynağı)",
-   "Günlük pencereleri sadeleşti: Filtre ve Seçenekler menüleri; servis günlüğünü silme"
+   "Dil seçimi hemen kaydedilir; güncellemeden sonra değişmez",
+   "7 yeni renk teması; menü başlıkları temanın renginde",
+   "Bütün temalarda yazılar daha okunur",
+   "Günlük pencerelerinde tek Seçenekler menüsü; Kopyala, Yenile, Temizle ve Sil hep görünür"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -86,7 +89,10 @@
    "Optional encryption; version numbers are now year.month (26.12)",
    "Update settings are on the About page behind the ⚙ button; the Settings page has a new layout",
    "Shared settings can differ on a single computer if you want (language, behavior, update source)",
-   "Simpler log windows: Filter and Options menus; delete the service log"
+   "The language is saved right away and stays the same after an update",
+   "7 new color themes; menu headings use the theme color",
+   "Text is easier to read in every theme",
+   "One Options menu in the log windows; Copy, Refresh, Clear and Delete are always visible"
   ]
  }
 }
