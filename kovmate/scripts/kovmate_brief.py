@@ -179,7 +179,7 @@ def report(core, cfg_path, minutes=30, now=None):
 
     # ayar
     if not os.path.exists(cfg_path):
-        found.append(T("Bu bilgisayarda henüz ayar yok; uygulamada Masamı kur ile oluşturun"))
+        found.append(T("Bu bilgisayarda henüz yapılandırma yok; uygulamada Masamı kur ile oluşturun"))
     else:
         rc, text = _quiet(core.config_check, cfg_path, history=False)
         lines = text.splitlines()
@@ -197,7 +197,7 @@ def report(core, cfg_path, minutes=30, now=None):
             cfg = {}
     a = core.activation_state(cfg_path)
     if a and a.get("state") == "blocked":
-        found.append(T("Config bu bilgisayarda devreye alınmadı; servis geçiş yapmıyor") + ": " + " ".join(a.get("problems") or []))
+        found.append(T("Yapılandırma bu bilgisayarda devreye alınmadı; servis geçiş yapmıyor") + ": " + " ".join(a.get("problems") or []))
 
     # servis
     running, _pid = core.svc_running()

@@ -302,8 +302,12 @@ def main(argv=None):
     lang = a.lang or os.environ.get("KOVMATE_LANG", "")
     if not lang:
         base = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "kovmate")
-        txt = read_text(os.path.join(base, "config", "common_config.toml")) or read_text(os.path.join(base, "common_config.toml"))
-        lang = "en" if 'language = "en' in txt else "tr"
+        txt = read_text(os.path.join(base, "settings", "settings.json"))
+        if '"app_moved": true' in txt:
+            lang = "en" if '"language": "en"' in txt else "tr"
+        else:                                 # dil henüz yapılandırma dosyasında
+            txt = read_text(os.path.join(base, "config", "common_config.toml")) or read_text(os.path.join(base, "common_config.toml"))
+            lang = "en" if 'language = "en' in txt else "tr"
     inst = Installer("en" if lang.startswith("en") else "tr")
     if a.script:
         inst.script = os.path.abspath(a.script)

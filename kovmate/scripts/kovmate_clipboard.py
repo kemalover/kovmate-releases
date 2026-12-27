@@ -940,7 +940,7 @@ class FlyingClipboard:
         self._save_state(hotkeys=res)
         for k in altgr_chars(list(res)):
             LOG.warning(T("Uçan pano kısayolu %s: klavye düzeni %s'de AltGr+%s '%s' yazıyor; kısayol bu karakteri "
-                          "engeller (ayarlardan değiştirilebilir)"), k["keys"], k["layout"], k["key"], k["char"])
+                          "engeller (Uçan pano sayfasından değiştirilebilir)"), k["keys"], k["layout"], k["key"], k["char"])
 
     def paste_key(self):
         """Yapıştırma kısayolu basıldı (servisin ana döngüsünden; beklemez)."""

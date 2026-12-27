@@ -1,6 +1,6 @@
-# kovmate — Windows (kanal 1): BU BİLGİSAYARA ÖZEL ayarlar.
-# Ortak ayarlar (bilgisayarlar, monitörler, Hızlı Geçiş, kısayollar) yandaki common_config.toml'da.
-# Ayar uygulamasıyla üretildi (kovmate setup); elle de
+# kovmate — Windows (kanal 1): BU BİLGİSAYARA ÖZEL yapılandırma.
+# Ortak yapılandırma (bilgisayarlar, monitörler, Hızlı Geçiş, kısayollar) yandaki common_config.toml'da.
+# kovmate uygulamasıyla üretildi (kovmate setup); elle de
 # düzenlenebilir. Değişiklikten sonra:  kovmate check  ve  kovmate restart
 
 [general]
@@ -19,7 +19,7 @@ mouse = "auto"                            # auto | slot numarası | ad parçası
 devices = ["keyboard", "mouse"]           # bölgelerde varsayılan olarak geçirilecek cihazlar
 
 # ---------------------------------------------------------------------------
-# EKRANLAR: bu bilgisayarın masaüstü düzeni (ayar uygulaması kullanır; servis
+# EKRANLAR: bu bilgisayarın masaüstü düzeni (kovmate uygulaması kullanır; servis
 # imleç konumunu işletim sisteminden okur).
 # ---------------------------------------------------------------------------
 

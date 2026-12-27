@@ -6,7 +6,7 @@ Klasör: <ortak klasör>/kovmate-profile/
   config_<Ad>.toml     her bilgisayarın kendi dosyasının yedeği; başka bilgisayara hiç uygulanmaz
 Klasör: <ortak klasör>/kovmate-export/   elle aktarılan dosyalar (ayarlar, tanı, günlük); var olanın üstüne yazılmaz
 
-Ortak klasör bütün özelliklerde tek ayardır: bu bilgisayarın config'indeki shared_folder (uçan pano aynı klasörün
+Ortak klasör bütün özelliklerde tek ayardır: bu bilgisayarın settings.json'ındaki shared_folder (uçan pano aynı klasörün
 kovmate-clip/ alt klasörünü kullanır).
 
 Kimin değiştirdiği saatle değil içerikle anlaşılır: settings.json profile_synced, bu bilgisayarla klasörün en son aynı
@@ -43,11 +43,7 @@ def _core():
 
 def find_folder(cfg_path):
     """Bu bilgisayarın kaydedilmiş ortak klasörü; yoksa ""."""
-    try:
-        g = _core().toml_load(cfg_path).get("general") or {}
-    except (OSError, ValueError):
-        return ""
-    return kovmate_shared.folder_of(g) or ""
+    return kovmate_shared.folder_of(_core().app_settings(os.path.dirname(os.path.abspath(cfg_path)), cfg_path)) or ""
 
 
 def _on_folder(fn, *args):
@@ -158,7 +154,7 @@ def shared_diff(old_text, new_text):
     S = _setup()
     a, b = S.parse_config_text(old_text), S.parse_config_text(new_text)
     kinds = {"computer": (T("Bilgisayar"), "channel"), "display": (T("Monitör"), "name"),
-             "layout": (T("Hazır monitör ayarı"), "name"), "hotkey": (T("Kısayol"), "keys")}
+             "layout": (T("Hazır monitör düzeni"), "name"), "hotkey": (T("Kısayol"), "keys")}
     out = []
 
     def fields(x, y):
@@ -186,17 +182,6 @@ def shared_diff(old_text, new_text):
         else:
             out.append("%s: %s → %s" % (sec, _val(x), _val(y)))
     return out
-
-
-def update_change(d, remote):
-    """Profil alınınca bu bilgisayarın güncelleme adresi değişecekse {"from", "to"}; program oradan indirildiği için
-    ayrıca onaylanır. Adresi bu bilgisayarda seçilmişse ortak ayar onu değiştirmez."""
-    if kovmate_update.local_update(d)["source"] is not None:
-        return None
-    g = _core().flat_update(_setup().parse_config_text(remote)).get("general") or {}
-    new = kovmate_update._source(g.get("update_source")) or kovmate_update.DEFAULT_SOURCE
-    cur = kovmate_update.settings(d)[0]
-    return None if new == cur else {"from": cur, "to": new}
 
 
 # ---------------------------------------------------------------------------
@@ -236,8 +221,6 @@ def _look(cfg_path):
         return st, texts
     st["state"] = "ahead" if base == there else "new" if base == here else "conflict"
     st["changes"] = shared_diff(remote, mine) if st["state"] == "ahead" else shared_diff(mine, remote)
-    if st["state"] != "ahead":
-        st["update"] = update_change(d, remote)
     return st, texts
 
 
@@ -262,12 +245,12 @@ def send(cfg_path, replace=None):
     core, d = _core(), os.path.dirname(os.path.abspath(cfg_path))
     st, texts = _look(cfg_path)
     if texts is None:
-        raise ProfileError(T("Ortak klasör tanımlı değil.") if st["state"] == "none" else T("Önce ayarları kaydedin."))
+        raise ProfileError(T("Ortak klasör tanımlı değil.") if st["state"] == "none" else T("Önce yapılandırmayı kaydedin."))
     mine, remote, own, _ = texts
     if st["state"] in ("new", "conflict"):
         if replace != st["hash"]:
             return dict(st, ok=False)
-        _record(d, remote, T("ortak klasördeki profil (yerine bu bilgisayardaki gönderilmeden önce)"))
+        _record(d, remote, T("ortak klasördeki yapılandırma (yerine bu bilgisayardaki gönderilmeden önce)"))
     files = {os.path.basename(cfg_path): own}
     if st["state"] != "same":
         files[core.SHARED_FILE] = mine
@@ -276,24 +259,21 @@ def send(cfg_path, replace=None):
     return status(cfg_path)
 
 
-def take(cfg_path, seen, update=None):
-    """Klasördeki ortak profili bu bilgisayara uygular; config_<Ad>.toml yalnız "keep" seçilirse değişir. `seen`: kullanıcının
-    onayladığı profilin imzası. `update`: güncelleme adresi değişiyorsa "accept" | "keep"."""
+def take(cfg_path, seen):
+    """Klasördeki ortak profili bu bilgisayara uygular. `seen`: kullanıcının onayladığı profilin imzası."""
     S, core, d = _setup(), _core(), os.path.dirname(os.path.abspath(cfg_path))
     st, texts = _look(cfg_path)
     if texts is None or texts[1] is None:
-        raise ProfileError(T("Ortak klasörde profil yok."))
+        raise ProfileError(T("Ortak klasörde yapılandırma yok."))
     mine, remote, own, _ = texts
     if st["state"] == "same":
         return dict(st, taken=False)
-    if seen != st["hash"] or (st.get("update") and update not in ("accept", "keep")):
+    if seen != st["hash"]:
         return dict(st, ok=False)
     ok, out = S.check_text(own, remote)
     if not ok:
         return dict(st, ok=False, check=out)
     _record(d, mine, T("ortak klasörden almadan önce"))
-    if st.get("update") and update == "keep":
-        kovmate_update.save_local(d, source=st["update"]["from"])      # config_<Ad>.toml [update]: ortak adres yerine geçer
     _write(os.path.join(d, core.SHARED_FILE), remote)
     try:
         kovmate_history.History(cfg_dir=d).record("common", remote, T("ortak klasörden alındı"))

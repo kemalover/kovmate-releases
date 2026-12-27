@@ -60,8 +60,6 @@ IS_WINDOWS = os.name == "nt"
 WIN_NO_WINDOW = 0x08000000
 
 MODES = ("manual", "auto")
-ORIGINS = ("internet", "own", "shared")
-LEGACY_KEYS = ("update_from", "update_source", "update_period", "update_mode")      # v2.2: settings.json'da
 # kovmate'in indirme sitesi (2.1-rc51): kaynak seçilmemişse buradan
 DEFAULT_SOURCE = "https://kemalover.github.io/kovmate-releases/"
 METHODS = ("zip", "files")
@@ -488,16 +486,6 @@ def _core():
     return kovmate
 
 
-def _general(path):
-    """Config dosyasının [general] ve [update] ayarları tek sözlükte; dosya yok ya da bozuksa boş (hatayı config denetimi gösterir)."""
-    core = _core()
-    try:
-        g = core.flat_update(core.toml_load(path)).get("general")
-        return g if isinstance(g, dict) else {}
-    except (OSError, ValueError, AttributeError):
-        return {}
-
-
 def _source(v):
     try:
         v = v.strip() if isinstance(v, str) else ""
@@ -506,118 +494,32 @@ def _source(v):
         return None
 
 
-def _period(v):
-    return v if isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= MAX_PERIOD else None
-
-
-def _legacy(d):
-    """v2.2 ve öncesinin bu bilgisayara özel ayarları (settings.json); kaydedince config_<Ad>.toml'a taşınır."""
-    s = _core().local_settings(d)
-    own, chosen = s.get("update_source"), s.get("update_from")
-    if chosen not in ORIGINS:          # yalnız adres yazılmış (2.1-rc49)
-        chosen = "own" if own else None
-    return {"update_source": "internet" if chosen == "internet" else own or "" if chosen == "own" else None,
-            "update_period": s.get("update_period"), "update_mode": s.get("update_mode")}
-
-
-def local_update(d):
-    """Bu bilgisayara özel güncelleme ayarları: config_<Ad>.toml [update], yazılmayan alan için settings.json'daki eski değer.
-    source "" = kendi kaynağı seçili ama adresi yazılmamış (v2.2'den); None = ortak ayar geçerli."""
-    old, g = _legacy(d), _general(_core().resolve_config_arg(d))
-    src, per, mode = _source(g.get("update_source")), _period(g.get("update_period")), g.get("update_mode")
-    if not src and old["update_source"] is not None:
-        src = _source(old["update_source"]) or ""
-    return {"source": src, "period": per or _period(old["update_period"]), "mode": mode if mode in MODES else old["update_mode"]}
-
-
-def adopt_legacy(d, general):
-    """settings.json'daki eski ayarları, config'te yazılı olmayan alanlara koyar. Dosya yazılınca drop_legacy çağrılır."""
-    for k, v in _legacy(d).items():
-        if v and v != ("manual" if k == "update_mode" else None):
-            general.setdefault(k, v)
-
-
-def drop_legacy(d):
-    core = _core()
-    old = core.local_settings(d)
-    if set(LEGACY_KEYS) & set(old):
-        core.set_local_settings(d, **dict(dict.fromkeys(LEGACY_KEYS), update_last_source=old.get("update_source") or old.get("update_last_source")))
-
-
-def own_only(d):
-    """Kaynak ya da aralık yalnız bu bilgisayara mı yazılı (config_<Ad>.toml)? Değilse kart ortak ayarı değiştirir."""
-    loc = local_update(d)
-    return loc["source"] is not None or bool(loc["period"])
-
-
 def save(d, **kw):
-    """Güncelleme kartı ve `kovmate update --source`: kaynak ve aralık ortak [update]'e, bu bilgisayar kendi değerini
-    kullanıyorsa oraya yazılır (kullanıcı: "iki secenek daha sade degil miydi?"). mode hep bilgisayara özeldir.
-    own=True: bugünkü değerler bu bilgisayara özel olur; own=False: ortak ayara dönülür."""
-    own = kw.pop("own", None)
-    if own is not None:
-        save_local(d, source=settings(d)[0] if own else None, period=period(d) if own else None)
-    if "mode" in kw:
-        save_local(d, mode=kw.pop("mode"))
-    if kw:
-        _save(d, kw, shared=not own_only(d))
-
-
-def save_local(d, **kw):
-    """config_<Ad>.toml [update]; None = alanı kaldır (ortak değer geçerli olur)."""
-    _save(d, kw, shared=False)
-
-
-def _save(d, kw, shared):
-    """Henüz config yoksa ya da eski tek dosya düzenindeyse settings.json'da bekler, ilk Kaydet'te config'e taşınır."""
+    """Güncelleme kartı ve `kovmate update`: source, period, mode bu bilgisayarın uygulama ayarıdır (settings.json);
+    None = varsayılan (internet, günde bir, elle)."""
     if kw.get("source"):
         src = kw["source"].strip()
         src = DEFAULT_SOURCE if src.lower() == "internet" else clean_source(src)
         kw["source"] = "internet" if src.rstrip("/").lower() == DEFAULT_SOURCE.rstrip("/") else src
-    general = {"update_" + k: v or None for k, v in kw.items()}
-    if general.get("update_mode") == "manual":
-        general["update_mode"] = None                      # varsayılan: yazılmaz
-    was = own_source(d)
-    if "source" in kw and was:                              # internete geçince yazılmış adres unutulmasın
-        _core().set_local_settings(d, update_last_source=was)
-    import kovmate_setup
-    err = kovmate_setup.save_update(d, general, shared)
-    if err is None:
-        return
-    if err:
-        raise UpdateError(err)
-    if "source" in kw:
-        src = general.pop("update_source")
-        general.update(update_from="internet" if src == "internet" else "own" if src else "shared",
-                       update_source=None if src == "internet" else src)
-    _core().set_local_settings(d, **general)
+    if kw.get("mode") == "manual":
+        kw["mode"] = None                              # varsayılan: yazılmaz
+    keep = {"update_last_source": own_source(d) or None} if "source" in kw else {}     # internete geçince adres unutulmasın
+    try:
+        _core().set_app_settings(d, **{"update_" + k: v or None for k, v in kw.items()}, **keep)
+    except OSError as e:
+        raise UpdateError(str(e))
 
 
 def own_source(d):
     """Kullanılan kendi kaynağının adresi; internet seçiliyken son yazılanı."""
-    s, old = settings(d)[0], _core().local_settings(d)
-    return s if s and s != DEFAULT_SOURCE else str(old.get("update_last_source") or old.get("update_source") or "")
-
-
-def shared_settings(d):
-    """common_config.toml [update] (kaynak, aralık); yazılmamışsa None. Dosyayla bütün bilgisayarlara taşınır."""
-    g = _general(os.path.join(d, _core().SHARED_FILE))
-    return _source(g.get("update_source")), _period(g.get("update_period"))
-
-
-def origin(d):
-    """Kaynak nereden: internet | own (bu bilgisayara özel) | shared (ortak). Hiçbiri yazılmamışsa internet."""
-    s = local_update(d)["source"]
-    if s is not None:
-        return "internet" if s.rstrip("/").lower() == DEFAULT_SOURCE.rstrip("/") else "own"
-    return "shared" if shared_settings(d)[0] else "internet"
+    s = settings(d)[0]
+    return s if s != DEFAULT_SOURCE else str(_core().local_settings(d).get("update_last_source") or "")
 
 
 def settings(d):
-    """(kaynak, kip): bilgisayara özel, yoksa ortak, yoksa internet. Kip hep bilgisayara özeldir."""
-    loc = local_update(d)
-    src = loc["source"] if loc["source"] is not None else shared_settings(d)[0] or DEFAULT_SOURCE
-    return src, loc["mode"] if loc["mode"] in MODES else "manual"
+    """(kaynak, kip); seçilmemişse internet ve elle."""
+    s = _core().app_settings(d)
+    return _source(s.get("update_source")) or DEFAULT_SOURCE, s.get("update_mode") or "manual"
 
 
 def uses_internet(d):
@@ -625,8 +527,8 @@ def uses_internet(d):
 
 
 def period(d):
-    """Otomatik denetim aralığı (dakika): bilgisayara özel, yoksa ortak, yoksa günde bir."""
-    return local_update(d)["period"] or shared_settings(d)[1] or PERIOD
+    """Otomatik denetim aralığı (dakika); seçilmemişse günde bir."""
+    return _core().app_settings(d).get("update_period") or PERIOD
 
 
 def state_path():
@@ -717,8 +619,7 @@ def info(d):
     versions = (st.get("versions") or []) if same_src else []
     # kurulu sürümden sonra çıkanların hepsi: arada sürüm atlayan kullanıcı onların yeniliklerini de görsün
     changes = [e for e in versions if e.get("changes") and newer_package({"version": e["version"], "built": e.get("built")}, cur, built)]
-    sh, sh_period = shared_settings(d)
-    return {"source": src, "from": origin(d), "shared": sh, "shared_period": sh_period, "own_only": own_only(d), "internet": uses_internet(d), "site": DEFAULT_SOURCE, "own": own_source(d), "mode": mode, "period": period(d), "current": cur, "running": _core().__version__,
+    return {"source": src, "internet": uses_internet(d), "site": DEFAULT_SOURCE, "own": own_source(d), "mode": mode, "period": period(d), "current": cur, "running": _core().__version__,
             "current_built": built, "running_built": RUNNING_BUILD, "latest_built": latest_built,
             "installed": installed_version() is not None, "ready": ready_version(),
             "latest": latest, "newer": bool(latest and newer_package({"version": latest, "built": latest_built}, cur, built)),
@@ -983,12 +884,12 @@ def install_version(d, pkg, version, cfg_path):
     one, latest = pick(pkg, version), pkg["version"]
     hold = version != latest and settings(d)[1] == "auto"
     if hold:
-        save_local(d, mode=None)
+        save(d, mode=None)
     try:
         new = install(one, cfg_path)
     except BaseException:
         if hold:
-            save_local(d, mode="auto")
+            save(d, mode="auto")
         raise
     write_state(chosen=[version, latest] if version != latest else None)
     if hold:
@@ -1007,12 +908,9 @@ def cmd_update(args, cfg_path):
             pass
     try:
         if args.source is not None:
-            if args.source.strip().lower() == "shared":
-                save(d, own=False)
-            else:
-                save(d, source=args.source.strip() or "internet")
+            save(d, source=args.source.strip() or "internet")
         if args.mode:
-            save_local(d, mode=args.mode)
+            save(d, mode=args.mode)
             if args.mode == "auto":
                 forget_check()
         src, mode = settings(d)

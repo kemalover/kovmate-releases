@@ -1843,6 +1843,82 @@ def set_local_settings(d, **kw):
     os.replace(tmp, p)
 
 
+# Uygulama ayarları: yalnız settings.json'da, bu bilgisayar için (26.12; kullanıcı: "common_config sadece ... tüm
+# bilgisayarların sağlıklı geçişler yapabilmesi için gerekli olan parametrelerden oluşur"). Önceden yapılandırma
+# dosyalarındaydılar; oradaki değer yalnız app_moved işareti konana kadar okunur.
+APP_KEYS = ("language", "update_source", "update_period", "update_mode", "shared_folder", "shared_folder_enabled")
+
+
+def _app_value(k, v):
+    """Geçerli değer, değilse None: elle bozulmuş bir uygulama ayarı servisi durdurmasın."""
+    if k == "language":
+        return v if v in ("tr", "en") else None
+    if k == "update_mode":
+        return v if v in ("manual", "auto") else None
+    if k == "update_period":
+        return v if isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 365 * 24 * 60 else None
+    if k == "shared_folder_enabled":
+        return False if v is False else None            # yazılmamış = kullanılıyor
+    v = v.strip() if isinstance(v, str) else ""
+    if k == "update_source" and v and v.lower() != "internet":
+        try:
+            import kovmate_update
+            kovmate_update.clean_source(v)
+        except Exception:                               # UpdateError: http(s), smb ya da klasör değil
+            return None
+    return v if v and len(v) <= 1000 and not re.search(r"[\x00-\x1f]", v) else None
+
+
+def _old_app_settings(d, cfg_path, local):
+    """Taşınmamış ayarlar: config_<Ad>.toml, v2.2'nin settings.json kaydı, common_config.toml (öncelik bu sırada).
+    Dilde settings.json sonda: orada yalnız yapılandırma yokken kurulumda seçilen dil durur, sonradan değişmiş olabilir."""
+    def general(path):
+        try:
+            g = flat_update(toml_load(path)).get("general") if path and os.path.exists(path) else None
+            return g if isinstance(g, dict) else {}
+        except Exception:                               # bozuk dosyayı yapılandırma denetimi bildirir
+            return {}
+    old = dict(local)
+    if old.get("update_from") == "internet":
+        old["update_source"] = "internet"
+    elif old.get("update_from") == "shared":
+        old.pop("update_source", None)
+    shared = {k: v for k, v in general(shared_path(cfg_path or os.path.join(d, SHARED_FILE))).items()
+              if k in ("language", "update_source", "update_period")}
+    own, out = general(cfg_path), {}
+    for k in APP_KEYS:
+        for src in (own, shared, old) if k == "language" else (own, old, shared):
+            v = _app_value(k, src.get(k))
+            if v is not None:
+                out[k] = v
+                break
+    return out
+
+
+def app_settings(d, cfg_path=None):
+    """Bu bilgisayarın APP_KEYS ayarları; yazılmamış olan sözlükte yoktur. Yalnız okur."""
+    local = local_settings(d)
+    if not local.get("app_moved"):
+        return _old_app_settings(d, cfg_path or resolve_config_arg(d), local)
+    return {k: v for k, v in ((k, _app_value(k, local.get(k))) for k in APP_KEYS) if v is not None}
+
+
+def move_app_settings(d, cfg_path=None, wait=True):
+    """Yapılandırma dosyalarındaki uygulama ayarlarını bir kez settings.json'a taşır; yapılandırma yoksa bekler (wait)."""
+    local = local_settings(d)
+    if local.get("app_moved") or wait and not (list_configs(d) or os.path.exists(os.path.join(d, SHARED_FILE))):
+        return
+    last = local.get("update_last_source") or (local.get("update_source") if local.get("update_from") else None)
+    set_local_settings(d, **dict(dict.fromkeys(APP_KEYS), **app_settings(d, cfg_path)), app_moved=True, update_from=None,
+                       update_last_source=last)
+
+
+def set_app_settings(d, cfg_path=None, **kw):
+    if set(kw) & set(APP_KEYS):
+        move_app_settings(d, cfg_path, wait=False)
+    set_local_settings(d, **kw)
+
+
 def list_configs(d):
     """Klasördeki config_<Ad>.toml dosyaları: [(dosya adı, kanal ya da None)]."""
     out = []
@@ -1923,7 +1999,7 @@ def hardware_check(cfg, monitors=None, receivers=None, directs=None):
         except (TypeError, ValueError):
             same = False
         if same and c.get("os") in ("windows", "linux") and c.get("os") != my_os:
-            problems.append(T("Config bir {0} bilgisayarı için ({1}), bu bilgisayar {2}.").format(
+            problems.append(T("Yapılandırma bir {0} bilgisayarı için ({1}), bu bilgisayar {2}.").format(
                 c["os"].capitalize(), c.get("name") or T("kanal {0}").format(ch), my_os.capitalize()))
     want = [str(d.get("match", "")).strip() for d in cfg.get("display_defs") or []]
     want = [w for w in want if w]
@@ -1932,19 +2008,19 @@ def hardware_check(cfg, monitors=None, receivers=None, directs=None):
         # dizüstünün kendi ekranı sayılmaz: harici monitör çıkarılmış dizüstü engellenmesin (rc8)
         ext = [m for m in mons or [] if not getattr(m, "internal", False)]
         if mons and not ext:
-            warnings.append(T("Yalnız dizüstünün kendi ekranı var; config'teki harici monitörler "
+            warnings.append(T("Yalnız dizüstünün kendi ekranı var; yapılandırmadaki harici monitörler "
                               "denetlenemedi."))
         elif not mons:
-            warnings.append(T("Monitörler okunamadı (DDC/CI); config'teki monitörler denetlenemedi."))
+            warnings.append(T("Monitörler okunamadı (DDC/CI); yapılandırmadaki monitörler denetlenemedi."))
         else:
             mons = ext
             found = [w for w in want if any(m.matches(w) for m in mons)]
             here = ", ".join(m.serial or m.model or m.connector or "?" for m in mons)
             if not found:
-                problems.append(T("Config'teki monitörler bu bilgisayarda yok: {0}. Bu bilgisayarda "
+                problems.append(T("Yapılandırmadaki monitörler bu bilgisayarda yok: {0}. Bu bilgisayarda "
                                   "bulunanlar: {1}.").format(", ".join(want), here))
             elif len(found) < len(want):
-                warnings.append(T("Config'teki şu monitörler bu bilgisayarda görünmüyor: {0}.").format(
+                warnings.append(T("Yapılandırmadaki şu monitörler bu bilgisayarda görünmüyor: {0}.").format(
                     ", ".join(w for w in want if w not in found)))
     if receivers is None:
         try:
@@ -1959,7 +2035,7 @@ def hardware_check(cfg, monitors=None, receivers=None, directs=None):
     rk = str(cfg.get("receiver") or "auto").lower()
     if receivers and (rk in ("bolt", "unifying") or re.fullmatch(r"[0-9a-f]{4}", rk)) and \
             not any(rk in (r["kind"].lower(), "%04x" % r["pid"]) for r in receivers):
-        problems.append(T("Config {0} alıcısı istiyor, bu bilgisayardaki: {1}.").format(
+        problems.append(T("Yapılandırma {0} alıcısı istiyor, bu bilgisayardaki: {1}.").format(
             rk.capitalize(), ", ".join(sorted({r["kind"] for r in receivers}))))
     return {"ok": not problems, "problems": problems, "warnings": warnings}
 
@@ -2018,16 +2094,16 @@ def activation_blocked(cfg_path, cfg=None):
 
 
 def print_activation(a, out=print):
-    out(T("!! Config bu bilgisayarda devreye alınmadı ({0}): donanım uymuyor.").format(a["config"]))
+    out(T("!! Yapılandırma bu bilgisayarda devreye alınmadı ({0}): donanım uymuyor.").format(a["config"]))
     for p in a.get("problems") or []:
         out("   - " + p)
-    out(T("   kovmate uygulamasını açın: bu bilgisayar için yeni ayar oluşturun, kendi ayarlarınızı "
+    out(T("   kovmate uygulamasını açın: bu bilgisayar için yeni yapılandırma oluşturun, kendi yedeğinizi "
           "içe aktarın ya da yine de devreye alın (komut satırında: kovmate activate --force)."))
 
 
 def cmd_activate(args, cfg_path):
     if not os.path.exists(cfg_path):
-        print(T("HATA: config dosyası yok: {0}").format(cfg_path))
+        print(T("HATA: yapılandırma dosyası yok: {0}").format(cfg_path))
         return 1
     a = activate(cfg_path, force=args.force)
     for w in a["warnings"]:
@@ -2038,9 +2114,9 @@ def cmd_activate(args, cfg_path):
     if a["state"] == "forced":
         for p in a["problems"]:
             print("   ! " + p)
-        print(T("==> Config uyuşmazlığa rağmen devreye alındı: {0}").format(a["config"]))
+        print(T("==> Yapılandırma uyuşmazlığa rağmen devreye alındı: {0}").format(a["config"]))
     else:
-        print(T("==> Config bu bilgisayarda devreye alındı: {0}").format(a["config"]))
+        print(T("==> Yapılandırma bu bilgisayarda devreye alındı: {0}").format(a["config"]))
     return 0
 
 
@@ -2167,20 +2243,6 @@ class RetentionFileHandler(logging.FileHandler):
         super().emit(record)
 
 
-def set_language_in_file(path, lang):
-    """[general] language = "<lang>" satırını yazar/günceller (kurulum: --lang)."""
-    with open(path, "rb") as f:
-        text = f.read().decode("utf-8-sig")
-    if re.search(r"(?m)^\s*language\s*=", text):
-        text = re.sub(r'(?m)^(\s*language\s*=\s*)"[^"]*"', lambda m: m.group(1) + f'"{lang}"', text)
-    elif re.search(r"(?m)^\[general\]", text):
-        text = re.sub(r"(?m)^\[general\][ \t]*\r?\n", f'[general]\nlanguage = "{lang}"\n', text, count=1)
-    else:
-        text = f'[general]\nlanguage = "{lang}"\n\n' + text
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
-
-
 def cmd_init_config(args):
     """Kurulum yardımcısı: v1.x düzenini çevirir; config yoksa şablonları kopyalar; bu bilgisayarın
     config'ini (kanala ya da işletim sistemine göre) seçer; --lang verildiyse dili yazar."""
@@ -2213,7 +2275,7 @@ def cmd_init_config(args):
             ch = None
     active = resolve_active_config(d, channel=ch)
     if active:
-        print(T("==> Bu bilgisayarın config'i: {0}").format(active))
+        print(T("==> Bu bilgisayarın yapılandırması: {0}").format(active))
         a = ensure_activation(active)
         if a and a["state"] == "blocked":
             print_activation(a)
@@ -2221,21 +2283,18 @@ def cmd_init_config(args):
             for w in a.get("warnings") or []:
                 print("   ! " + w)
     else:
-        print(T("==> Bu bilgisayar için config yok: kovmate uygulaması ilk açılışta Masamı kur ekranını "
-                "gösterir (yeni ayar ya da kendi ayarlarınızı içe aktarma)."))
+        print(T("==> Bu bilgisayar için yapılandırma yok: kovmate uygulaması ilk açılışta Masamı kur ekranını "
+                "gösterir (yeni yapılandırma ya da kendi yedeğinizi içe aktarma)."))
         try:     # sihirbaz kurulumda seçilen kanal ve dille açılsın
-            set_local_settings(d, channel=int(ch) if ch else None,
-                               language=("en" if str(args.lang).lower().startswith("en") else "tr")
-                               if args.lang else None)
+            set_local_settings(d, channel=int(ch) if ch else None)
         except (OSError, ValueError):
             pass
     if args.lang:
-        target = os.path.join(d, SHARED_FILE)
-        if not os.path.exists(target):
-            target = active
-        if target and os.path.exists(target):
-            set_language_in_file(target, "en" if str(args.lang).lower().startswith("en") else "tr")
-            print(T("==> Dil: {0} ({1})").format(args.lang, target))
+        try:
+            set_app_settings(d, active, language="en" if str(args.lang).lower().startswith("en") else "tr")
+            print(T("==> Dil: {0} ({1})").format(args.lang, settings_path(d)))
+        except OSError as e:
+            print("   ! %s" % e)
     return 0
 
 
@@ -2545,8 +2604,8 @@ def toml_load(path):
 # yalnız o bilgisayara özel ayarları (kanal, bölgeler, süreler, cihaz seçimi) taşır.
 SHARED_FILE = "common_config.toml"
 SHARED_GENERAL = ("channels", "display_force", "quick_switch_mode", "quick_switch_devices",
-                  "quick_switch_cids", "follow_keyboard", "language", "manual_switch_display",
-                  "devices_follow_displays", "follow_mouse", "mouse_switch_button", "safe_targets", "update_source", "update_period",
+                  "quick_switch_cids", "follow_keyboard", "manual_switch_display",
+                  "devices_follow_displays", "follow_mouse", "mouse_switch_button", "safe_targets",
                   "clipboard_send", "clipboard_send_keys", "clipboard_paste_keys", "clipboard_max_chars", "clipboard_max_age",
                   "clipboard_history", "clipboard_encrypt")
 # 2.1-rc30 (kullanıcı: Davranış tablosu, "her bilgisayarin altindaki kutu"): bu ortak ayarlar
@@ -2555,7 +2614,7 @@ SHARED_GENERAL = ("channels", "display_force", "quick_switch_mode", "quick_switc
 # eklenecek"): bir bilgisayarda farklı olması düzeni bozmayan her ayar. Bütün bilgisayarların aynı bilmesi gerekenler ortak
 # kalır: kanallar, Hızlı Geçiş, klavye takibi, uçan panonun şifrelemesi ve geçmiş sınırı
 OVERRIDABLE_GENERAL = ("devices_follow_displays", "manual_switch_display", "safe_targets", "follow_mouse",
-                       "language", "display_force", "mouse_switch_button", "update_source", "update_period",
+                       "display_force", "mouse_switch_button",
                        "clipboard_send", "clipboard_send_keys", "clipboard_paste_keys", "clipboard_max_chars", "clipboard_max_age")
 SHARED_TABLES = ("computer", "display", "layout", "quick_switch")
 LOCAL_ONLY_TABLES = ("zone", "devices", "screen")
@@ -2589,7 +2648,7 @@ def period_text(minutes):
 
 def flat_update(data):
     """[update] source / period / mode -> program içinde [general] update_source / update_period (dakika) / update_mode.
-    Bölüm iki dosyada da olabilir: config_<Ad>.toml'da yazılan alan ortak değerin yerine geçer; mode yalnız orada.
+    Yalnız eski dosyalarda vardır; değerler settings.json'a taşınır (move_app_settings).
     v2.2 bu iki ayarı doğrudan [general]'a yazıyordu: okunur, ikisi de yazılıysa [update] geçerlidir.
     [update]'teki tanınmayan adlar yerinde kalır (unknown_shared söyler)."""
     u = data.get("update")
@@ -2616,7 +2675,7 @@ def unknown_shared(shared):
     known = SHARED_TABLES + LOCAL_ONLY_TABLES + ("general", "hotkey", "update")
     shared = flat_update(shared)
     g, u = shared.get("general"), shared.get("update")
-    return ["[general] " + k for k in (g if isinstance(g, dict) else {}) if k not in SHARED_GENERAL and k not in DEFAULTS and k != "update_mode"] \
+    return ["[general] " + k for k in (g if isinstance(g, dict) else {}) if k not in SHARED_GENERAL and k not in DEFAULTS and k not in APP_KEYS] \
         + ["[update]" + (" " + k if k else "") for k in (u if isinstance(u, dict) else [""] if u is not None else [])] \
         + ["[%s]" % t for t in shared if t not in known]
 
@@ -2638,10 +2697,8 @@ def merge_config_data(local, shared):
             if k in g and g[k] != v:
                 notes.append(T("config_<Ad>.toml [general] {0}: common_config.toml'daki değer ({1!r}) geçerli, buradaki ({2!r}) yok sayıldı").format(k, v, g[k]))
             g[k] = v
-        elif k == "update_mode":         # ortak dosyayla taşınıp başka bilgisayarda kendiliğinden kurulumu açmasın
-            notes.append(T("common_config.toml [update] mode: bilgisayara özel bir ayar, ortak dosyada yok sayıldı (config_<Ad>.toml'a yazın)"))
-        elif k in DEFAULTS:
-            notes.append(T("common_config.toml [general] {0}: bilgisayara özel bir ayar, ortak dosyada yok sayıldı (config_<Ad>.toml'a yazın)").format(k))
+        elif k in DEFAULTS and k not in APP_KEYS:
+            notes.append(T("common_config.toml [general] {0}: bilgisayara özel bir değer, ortak dosyada yok sayıldı (config_<Ad>.toml'a yazın)").format(k))
     data["general"] = g
     for t in SHARED_TABLES:
         if t in shared:
@@ -2723,10 +2780,13 @@ def load_config(path):
         cfg["quick_switch_cfg"] = data.get("quick_switch", {})
         cfg["computer_defs"] = data.get("computer", [])
         cfg["screen_defs"] = data.get("screen", [])
-        i18n_set_language(cfg.get("language"))
+        app = app_settings(os.path.dirname(os.path.abspath(path)), path)
+        cfg.update(dict({k: DEFAULTS.get(k) for k in APP_KEYS}, **app))
+        if app.get("language"):
+            i18n_set_language(app["language"])
         LOG.info(T("Yapılandırma: %s%s"), path, f" + {sp}" if sp else "")
         for n in notes:
-            LOG.warning(T("Config: %s"), n)
+            LOG.warning(T("Yapılandırma: %s"), n)
     elif path:
         LOG.warning(T("Yapılandırma dosyası yok (%s); bölge tanımlı değil."), path)
     # Tüm monitörleri tek bilgisayara geçiren düzen (move_devices, varsayılan açık): yalnız düzen
@@ -2884,23 +2944,11 @@ def parse_display_config(cfg):
             if not isinstance(devs, list) or any(d not in ("keyboard", "mouse") for d in devs):
                 raise ValueError(T('{0}: devices = {1!r} geçersiz; "keyboard" ve/veya "mouse" olmalı').format(where, devs))
             if not devs and not (quick[ch]["displays"] or quick[ch]["layout"]):
-                raise ValueError(T("{0}: devices = [] ise monitör ya da hazır monitör ayarı (layout) verilmeli").format(where))
+                raise ValueError(T("{0}: devices = [] ise monitör ya da hazır monitör düzeni (layout) verilmeli").format(where))
             quick[ch]["devices"] = list(devs)
     if mouse_button_cid(cfg) == -1:
         raise ValueError(T('mouse_switch_button = {0!r} geçersiz; "none", "gesture" ya da tuş kodu (ör. 0x00C3) olmalı').format(
             cfg.get("mouse_switch_button")))
-    if cfg.get("update_source") is not None or cfg.get("update_period") is not None:
-        import kovmate_update as upd
-        src, per = cfg.get("update_source"), cfg.get("update_period")
-        try:
-            if src is not None and not (isinstance(src, str) and (src.strip().lower() == "internet" or upd.clean_source(src))):
-                raise upd.UpdateError()
-        except upd.UpdateError:
-            raise ValueError(T('[update] source = {0!r} geçersiz; "internet", adres (http://…) ya da klasör yolu olmalı').format(src))
-        if per is not None and (isinstance(per, bool) or not isinstance(per, int) or not 1 <= per <= upd.MAX_PERIOD):
-            raise ValueError(T('[update] period = {0!r} geçersiz; "30m" (dakika), "12h" (saat) ya da "1d" (gün) biçiminde, en çok 365 gün olmalı').format(per))
-    if cfg.get("update_mode") not in (None, "manual", "auto"):
-        raise ValueError(T('[update] mode = {0!r} geçersiz; "manual" ya da "auto" olmalı').format(cfg.get("update_mode")))
     if kovmate_clipboard is not None:
         cs = kovmate_clipboard.check_config(cfg)
         cks = clipboard_hotkeys(cfg)
@@ -3103,7 +3151,7 @@ class DisplayManager:
                         continue
                     if not self.defs[name]["match"]:
                         LOG.warning(T("Ekran '%s' için seri numarası henüz yok; bağlı olduğu bilgisayarda "
-                                      "ayar uygulamasını açıp kaydedin"), name)
+                                      "kovmate uygulamasını açıp kaydedin"), name)
                     else:
                         LOG.warning(T("Ekran '%s' (%s) bu bilgisayarda bulunamadı; kablosu bu "
                                       "bilgisayara bağlı mı?"), name, self.defs[name]["match"])
@@ -3155,7 +3203,7 @@ class App:
             self.active = active_channels(cfg)
             disp, layouts, self.quick_cfg = parse_display_config(cfg)
         except ValueError as e:
-            raise SystemExit(T('Config hatası: {0}').format(e))
+            raise SystemExit(T('Yapılandırma hatası: {0}').format(e))
         self.displays = DisplayManager(disp, layouts, self.active) if disp else None
         self.rx = None
         self.rx_info = None
@@ -3846,8 +3894,8 @@ class App:
             if key in self._newer_logged:
                 continue
             self._newer_logged.add(key)
-            LOG.warning(T("Kanal %d'deki bilgisayarda ortak ayarlar (common_config.toml) buradakinden daha yeni "
-                          "görünüyor: oradan Profil → Kaydet ve dağıt yapılmamış olabilir (%s hafızası)"), ch, dev.name)
+            LOG.warning(T("Kanal %d'deki bilgisayarda ortak yapılandırma (common_config.toml) buradakinden daha yeni "
+                          "görünüyor: oradan Dosyalar ve Aktarma → Kaydet ve dağıt yapılmamış olabilir (%s hafızası)"), ch, dev.name)
 
     def blocked_target(self, channel, roles=("keyboard", "mouse")):
         """Otomatik geçiş kanal channel'a cihaz götürmemeli mi? (safe_targets; uyarı 30 sn'de bir)"""
@@ -4034,7 +4082,7 @@ class App:
             mp = dm.mapping(this_ch, ecfg.get("displays"), ecfg.get("layout"))
             todo = [n for n, c in mp.items() if n in cur and cur[n] != c]
             if todo:
-                LOG.info(T("Fare bu bilgisayara klavyesiz bağlandı; Hızlı Geçiş %d ayarındaki monitörler alınıyor: %s"),
+                LOG.info(T("Fare bu bilgisayara klavyesiz bağlandı; Hızlı Geçiş %d tuşundaki monitörler alınıyor: %s"),
                          this_ch, ", ".join(todo))
                 self.apply_displays(this_ch, ecfg.get("displays"), ecfg.get("layout"))
                 return todo
@@ -4196,11 +4244,11 @@ class App:
             self.mouse_button_attach(mb_dev())
         det = self.detected_channel()
         if det and this_ch and det != this_ch:
-            LOG.warning(T("Config'de this_channel = %s, ama cihazlar bu bilgisayara kanal %d "
-                        "üzerinden bağlı. Config'i düzeltin!"), this_ch, det)
+            LOG.warning(T("Yapılandırmada this_channel = %s, ama cihazlar bu bilgisayara kanal %d "
+                        "üzerinden bağlı. Yapılandırmayı düzeltin!"), this_ch, det)
         elif det and not this_ch:
             this_ch = det
-            LOG.info(T("this_channel config'de yok; cihazlardan algılandı: %d"), det)
+            LOG.info(T("this_channel yapılandırmada yok; cihazlardan algılandı: %d"), det)
         if this_ch and this_ch not in self.active:
             LOG.warning(T("Bu bilgisayarın kanalı (%d) channels listesinde yok!"), this_ch)
         self.this_ch = this_ch
@@ -4402,7 +4450,7 @@ class App:
                         if ch == this_ch:
                             # zaten bu bilgisayardayken tekrar basıldı: yalnız ekranlar
                             if ecfg.get("repeat_skip"):
-                                LOG.info(T("Hızlı Geçiş %d (bu bilgisayar): ayar gereği bir şey yapılmadı"), ch)
+                                LOG.info(T("Hızlı Geçiş %d (bu bilgisayar): seçiminiz gereği bir şey yapılmadı"), ch)
                             elif ecfg.get("repeat_displays") or ecfg.get("repeat_layout"):
                                 LOG.info(T("Hızlı Geçiş %d (bu bilgisayar): ekranlar"), ch)
                                 self.apply_displays(ch, ecfg.get("repeat_displays"),
@@ -4926,10 +4974,10 @@ def migrate_legacy_config(old=None, new=None):
         return []
     if _has_config(new):
         dst = os.path.join(new, "config_backup", f"from_{LEGACY_NAME}_" + time.strftime("%Y%m%d-%H%M%S"))
-        msg = T("eski config yeni klasörde config olduğu için yedeğe taşındı: {0}").format(dst)
+        msg = T("eski yapılandırma yeni klasörde yapılandırma olduğu için yedeğe taşındı: {0}").format(dst)
     else:
         dst = new
-        msg = T("config taşındı: {0} -> {1}").format(old, new)
+        msg = T("yapılandırma taşındı: {0} -> {1}").format(old, new)
     os.makedirs(dst, exist_ok=True)
     for n in items:
         src, tgt = os.path.join(old, n), os.path.join(dst, n)
@@ -5032,7 +5080,7 @@ def migrate_legacy_install():
     try:
         msgs += migrate_legacy_config()
     except OSError as e:
-        msgs.append(T("!! eski config taşınamadı: {0}").format(e))
+        msgs.append(T("!! eski yapılandırma taşınamadı: {0}").format(e))
     if os.path.isdir(old_app):
         if IS_WINDOWS:
             if not _has_config(old_app):         # config taşındıysa klasörün tamamı silinir
@@ -5480,14 +5528,14 @@ def config_check(cfg_path, quiet=False, history=True):
     """config'i doğrular; geçerliyse 0. quiet değilse özet yazar."""
     out = (lambda *a: None) if quiet else print
     if not os.path.exists(cfg_path):
-        print(T('HATA: config dosyası yok: {0}').format(cfg_path))
+        print(T('HATA: yapılandırma dosyası yok: {0}').format(cfg_path))
         return 1
     lvl = logging.root.manager.disable
     logging.disable(logging.CRITICAL)
     try:
         cfg = load_config(cfg_path)
     except Exception as e:  # TOML sözdizimi hatası satır/sütun bilgisini içerir
-        print(T('HATA: config okunamadı: {0}').format(e))
+        print(T('HATA: yapılandırma okunamadı: {0}').format(e))
         return 1
     finally:
         logging.disable(lvl)
@@ -5516,11 +5564,11 @@ def config_check(cfg_path, quiet=False, history=True):
         print(T('HATA: quick_switch_devices içinde geçersiz değer: {0}').format(bad))
         return 1
     this_ch = cfg.get("this_channel")
-    out(T('Config geçerli ({0}): {1} bölge, {2} kısayol, bu bilgisayar kanal {3}').format(cfg_path, len(zones), len(hks), this_ch))
+    out(T('Yapılandırma geçerli ({0}): {1} bölge, {2} kısayol, bu bilgisayar kanal {3}').format(cfg_path, len(zones), len(hks), this_ch))
     if cfg.get("shared_path"):
-        out(T('  ortak ayarlar: {0}').format(cfg['shared_path']))
+        out(T('  ortak yapılandırma: {0}').format(cfg['shared_path']))
     else:
-        out(T("  ortak ayarlar: tek dosya düzeni ({0} yok; tüm ayarlar config_<Ad>.toml'da)").format(SHARED_FILE))
+        out(T("  ortak yapılandırma: tek dosya düzeni ({0} yok; hepsi config_<Ad>.toml'da)").format(SHARED_FILE))
     for n in cfg.get("config_notes", []):
         out(T('  UYARI: {0}').format(n))
     for n in kovmate_clipboard.config_notes(cfg) if kovmate_clipboard else []:
@@ -5532,8 +5580,8 @@ def config_check(cfg_path, quiet=False, history=True):
     if this_ch and any(str(c.get("channel")) == str(this_ch) for c in cfg.get("computer_defs") or []):
         ff = detect_form_factor()
         if ff.get("value") and (ff["value"] == "laptop") != is_laptop(cfg, this_ch):
-            out(T("  not: bu bilgisayar {0} görünüyor ({1}); ayarda {2}. kovmate uygulaması → Bilgisayarlar ve "
-                  "monitörler → Tür").format(T("dizüstü") if ff["value"] == "laptop" else T("masaüstü"), ff["reason"],
+            out(T("  not: bu bilgisayar {0} görünüyor ({1}); yapılandırmada {2}. kovmate uygulaması → Bilgisayarlar ve "
+                  "Monitörler → Tür").format(T("dizüstü") if ff["value"] == "laptop" else T("masaüstü"), ff["reason"],
                                             T("dizüstü") if is_laptop(cfg, this_ch) else T("masaüstü")))
     if history and kovmate_history is not None and is_config_file(os.path.basename(cfg_path)) \
             and (os.environ.get("KOVMATE_STATE")
@@ -5583,7 +5631,7 @@ def config_check(cfg_path, quiet=False, history=True):
         r = disp_note(ch, e["repeat_displays"], e["repeat_layout"])
         out(f"  Hızlı Geçiş {ch}:{a or T(' ekran yok')}" + (T('; bu bilgisayardayken tekrar:{0}').format(r) if r else ""))
     if quick and mode != "control":
-        out(T("  UYARI: [quick_switch.N] ekran ayarları yalnız quick_switch_mode = \"control\" iken çalışır"))
+        out(T("  UYARI: [quick_switch.N] monitör seçimleri yalnız quick_switch_mode = \"control\" iken çalışır"))
     for z in zones:
         if z.target is not None and z.target not in active:
             out(T("  bölge '{0}' -> kanal {1}  (kanal kapalı, kullanılmayacak)").format(z.name, z.target))
@@ -5637,7 +5685,7 @@ def svc_release_keys(cfg_path):
 
 def stop_reason(code):
     """Servisi kim durdurdu (günlük için; v2.2)."""
-    return {"save": T("ayarlar kaydedildi, yeniden başlıyor"), "restart": T("yeniden başlatma istendi"),
+    return {"save": T("yapılandırma kaydedildi, yeniden başlıyor"), "restart": T("yeniden başlatma istendi"),
             "update": T("güncelleme"), "test": T("Tanılama testi, bitince yeniden başlar")
             }.get(code, T("durdurma komutu"))
 
@@ -5691,7 +5739,7 @@ def svc_stop(cfg_path, quiet=False, reason="stop"):
 
 def svc_start(cfg_path):
     if config_check(cfg_path, quiet=True) != 0:
-        print(T("!! Config hatalı; servis BAŞLATILMADI. Ayrıntı: kovmate check"))
+        print(T("!! Yapılandırma hatalı; servis BAŞLATILMADI. Ayrıntı: kovmate check"))
         return 1
     blk = activation_blocked(cfg_path)
     if blk:
@@ -5728,7 +5776,7 @@ def svc_status(cfg_path):
     print(T('kovmate v{0}').format(__version__))
     print(T('  Servis            : {0}').format(T('çalışıyor') + (f' (PID {pid})' if pid else '') if running else T('durmuş')))
     print(T('  Açılışta başlatma : {0}').format(T('açık') if svc_enabled() else T('kapalı')))
-    print(T('  Config            : {0}').format(cfg_path))
+    print(T('  Yapılandırma      : {0}').format(cfg_path))
     a = activation_state(cfg_path) if os.path.exists(cfg_path) else None
     if a:
         print(T('  Devreye alma      : {0}').format(
@@ -5829,8 +5877,8 @@ def svc_uninstall(cfg_path, purge, yes):
         print(T("  - servis durdurulur, Hızlı Geçiş tuşları serbest bırakılır"))
         print(T("  - açılışta başlatma, Başlat menüsü kısayolu, komut, Uygulamalar kaydı silinir"))
         print(T("  - program dosyaları silinir: {0}").format(d))
-        print(T("  - config, settings.json ve config_backup SİLİNİR (--purge): {0}").format(d) if purge else
-              T("  - config dosyaları, settings.json ve config_backup klasörde kalır: {0}").format(d))
+        print(T("  - yapılandırma, settings.json ve config_backup SİLİNİR (--purge): {0}").format(d) if purge else
+              T("  - yapılandırma dosyaları, settings.json ve config_backup klasörde kalır: {0}").format(d))
         print(T("  Python ve hidapi kaldırılmaz."))
     else:
         cfg_dir = user_root()
@@ -5838,7 +5886,7 @@ def svc_uninstall(cfg_path, purge, yes):
         print(T("  - servis durdurulur (Hızlı Geçiş tuşları serbest bırakılır) ve kaldırılır"))
         print(T('  - GNOME yardımcı eklentisi, komut ve {0} silinir').format(d))
         print(T("  - udev kuralı silinir (sudo şifresi istenebilir)"))
-        print(T('  - config SİLİNİR: {0}').format(cfg_dir) if purge else f"  - config korunur: {cfg_dir}")
+        print(T('  - yapılandırma SİLİNİR: {0}').format(cfg_dir) if purge else T("  - yapılandırma korunur: {0}").format(cfg_dir))
     if not confirm("\nDevam edilsin mi?", yes):
         print(T("Vazgeçildi."))
         return 0
@@ -5930,11 +5978,11 @@ def svc_uninstall(cfg_path, purge, yes):
             cd = user_root()
             if os.path.basename(cd) == "kovmate":   # emniyet: yalnız kendi klasörümüz
                 shutil.rmtree(cd, ignore_errors=True)
-                print(T("==> Config ve config geçmişi silindi"))
+                print(T("==> Yapılandırma ve yapılandırma geçmişi silindi"))
     web_progress(100)
     print(T("\nkovmate kaldırıldı."))
     if not purge:
-        print(T('Config duruyor: {0}  (yeniden kurarsanız kullanılır)').format(user_root()))
+        print(T('Yapılandırma duruyor: {0}  (yeniden kurarsanız kullanılır)').format(user_root()))
     return 0
 
 
@@ -6014,24 +6062,24 @@ def manage(cmd, args, cfg_path):
         return 0
     if cmd in ("start", "enable") and not os.path.exists(cfg_path):
         # 2.1-rc12: kurulumda config henüz yokken hata değil; servis sihirbazdan sonra başlatılır
-        print(T("==> Bu bilgisayar için henüz config yok; servis şimdi başlatılmadı. kovmate uygulamasını "
+        print(T("==> Bu bilgisayar için henüz yapılandırma yok; servis şimdi başlatılmadı. kovmate uygulamasını "
                 "açın: Masamı kur adımlarının sonunda servis başlatılır ve açılışta başlatma açılır."))
         return 0
     if cmd == "start":
         print(T("==> Servis başlatılıyor"))
         return svc_start(cfg_path)
     if cmd == "restart":
-        print(T('==> Config kontrol ediliyor: {0}').format(cfg_path))
+        print(T('==> Yapılandırma kontrol ediliyor: {0}').format(cfg_path))
         if config_check(cfg_path) != 0:
-            print(T("\n!! Config hatalı; servis yeniden BAŞLATILMADI "
-                  "(eski ayarlarla çalışmaya devam ediyor)."))
+            print(T("\n!! Yapılandırma hatalı; servis yeniden BAŞLATILMADI "
+                  "(önceki yapılandırmayla çalışmaya devam ediyor)."))
             return 1
         print(T("\n==> Servis yeniden başlatılıyor"))
         svc_stop(cfg_path, quiet=True, reason="restart")
         return svc_start(cfg_path)
     if cmd == "enable":
         if config_check(cfg_path, quiet=True) != 0:
-            print(T("!! Config hatalı; önce düzeltin. Ayrıntı: kovmate check"))
+            print(T("!! Yapılandırma hatalı; önce düzeltin. Ayrıntı: kovmate check"))
             return 1
         print(T("==> Açılışta başlatma açılıyor"))
         if IS_WINDOWS:
@@ -6069,7 +6117,7 @@ def display_command(argv, cfg_path):
             print(T('HATA: {0}').format(e))
             return 1
         if not disp:
-            print(T("Config'de [[display]] tanımlı değil."))
+            print(T("Yapılandırmada [[display]] tanımlı değil."))
             return 1
         dm = DisplayManager(disp, layouts, active)
         follow_off = False
@@ -6222,7 +6270,7 @@ def cmd_list(app, args):
     det = app.detected_channel()
     if det:
         cfg_ch = app.cfg.get("this_channel")
-        note = "" if cfg_ch in (None, det) else T("   !! config'de this_channel = {0}").format(cfg_ch)
+        note = "" if cfg_ch in (None, det) else T("   !! yapılandırmada this_channel = {0}").format(cfg_ch)
         print(T('Bu bilgisayarın kanalı (cihazlara göre): {0}{1}').format(det, note))
     return 0
 
@@ -6423,8 +6471,8 @@ def diagnose_report(cfg_path):
 
     def paths():
         print(T("Program klasörü : {0}").format(app_dir()))
-        print(T("Config klasörü  : {0}").format(d))
-        print(T("Config          : {0}{1}").format(cfg_path, "" if os.path.exists(cfg_path) else T("  (YOK)")))
+        print(T("Yapılandırma klasörü : {0}").format(d))
+        print(T("Yapılandırma    : {0}{1}").format(cfg_path, "" if os.path.exists(cfg_path) else T("  (YOK)")))
         print(T("Günlük klasörü  : {0}").format(logs_dir(d)))
         home = home_of(d)
         print(T("kovmate klasörü : {0}").format(home))
@@ -6473,7 +6521,7 @@ def diagnose_report(cfg_path):
         hw = hardware_summary(cfg)
         print_hardware(hw)
         if cfg and is_laptop(cfg) != (hw["form_factor"].get("value") == "laptop") and hw["form_factor"].get("value"):
-            print(T("!! Config'teki bilgisayar türü algılanandan farklı."))
+            print(T("!! Yapılandırmadaki bilgisayar türü algılanandan farklı."))
         if hw.get("mouse"):
             # farenin kanal düğmesi yakalanabilir mi? (2.1-rc19 araştırması)
             app = None
@@ -6556,7 +6604,7 @@ def diagnose_report(cfg_path):
 
     _diag_section(T("Yollar ve dosyalar"), paths, out)
     _diag_section("settings.json", settings, out)
-    _diag_section(T("Config denetimi (kovmate check)"), check, out)
+    _diag_section(T("Yapılandırma denetimi (kovmate check)"), check, out)
     _diag_section(T("Devreye alma"), activation, out)
     _diag_section(T("Donanım (alıcı, Bluetooth, klavye, fare, monitörler)"), hardware, out)
     _diag_section(T("Ekran düzeni"), screens, out)
@@ -6820,7 +6868,7 @@ def cmd_check_quick_switch(app, args):
     if not ok_all:
         print(T("\nHızlı Geçiş tuşlarının hepsi yakalanamıyor; quick_switch_mode = \"control\" "
               "bu klavyede çalışmaz.\n(Kodlar farklıysa yukarıdaki listeden bulup "
-              "quick_switch_cids ayarına yazabilirsiniz.)"))
+              "quick_switch_cids değerine yazabilirsiniz.)"))
         return 2
     if not app.quick_switch_attach(kb):
         print(T("Yönlendirme komutu başarısız oldu."))
@@ -6845,7 +6893,7 @@ def cmd_check_quick_switch(app, args):
         key_mark("end")
         app.quick_switch_release()
     if seen:
-        print(T('\nBAŞARILI: {0} tuşları yakalandı. Config\'de quick_switch_mode = "control" kullanabilirsiniz.').format(sorted(seen)))
+        print(T('\nBAŞARILI: {0} tuşları yakalandı. Yapılandırmada quick_switch_mode = "control" kullanabilirsiniz.').format(sorted(seen)))
         return 0
     print(T("\nHiçbir tuş algılanmadı."))
     return 2
@@ -6938,7 +6986,7 @@ def cmd_cookies(app, args):
         for i, v in enumerate(ck):
             ch = i + 1
             if v & 0xF0 == App.PROFILE_MARK:
-                what = T("kovmate işareti, ortak profil rev ≡ {0} (mod 16)").format(v & 0x0F)
+                what = T("kovmate işareti, ortak yapılandırma rev ≡ {0} (mod 16)").format(v & 0x0F)
             elif v & 0xF0 == App.SEEN_MARK:
                 what = T("kovmate işareti")
             elif v & 0xF0 == App.SENT_MARK:
@@ -6954,9 +7002,9 @@ def cmd_cookies(app, args):
         for x in parts:
             print("  " + x)
         if app.profile_rev is not None:
-            print("  " + T("bu bilgisayarın ortak profil rev'i: {0} (≡ {1})").format(app.profile_rev, app.profile_rev & 0x0F))
+            print("  " + T("bu bilgisayarın ortak yapılandırma rev'i: {0} (≡ {1})").format(app.profile_rev, app.profile_rev & 0x0F))
         for ch, tag in app.newer_profiles(ck, app.cfg.get("this_channel") or d.cur_host + 1):
-            print("  " + T("UYARI: kanal {0}'deki bilgisayarda ortak ayarlar daha yeni görünüyor; dağıtılmamış olabilir").format(ch))
+            print("  " + T("UYARI: kanal {0}'deki bilgisayarda ortak yapılandırma daha yeni görünüyor; dağıtılmamış olabilir").format(ch))
         rem = seen.get(d.name, [])
         print("  " + (T("bu bilgisayarın kaydında görülmüş kanallar: {0}").format(", ".join(map(str, rem))) if rem
                        else T("bu bilgisayarın kaydında görülmüş kanal yok")))
@@ -6967,7 +7015,7 @@ def cmd_cookies(app, args):
 
 def cmd_switch(app, args):
     if args.channel not in app.active:
-        print(T("Kanal {0} kapalı (config'de channels = {1}).").format(args.channel, app.active))
+        print(T("Kanal {0} kapalı (yapılandırmada channels = {1}).").format(args.channel, app.active))
         return 2
     if not app.open_receiver():
         return 1
@@ -6985,7 +7033,7 @@ def cmd_key(app, args):
     Ana sayfa › Sık kullanılanlar düğmesi (2.1-rc44, kullanıcı A'yı seçti: düğme = tuş). --what yalnız bu seferlik."""
     ch = args.channel
     if ch not in app.active:
-        print(T("Kanal {0} kapalı (config'de channels = {1}).").format(ch, app.active))
+        print(T("Kanal {0} kapalı (yapılandırmada channels = {1}).").format(ch, app.active))
         return 2
     if not app.open_receiver():
         return 1
@@ -7084,11 +7132,10 @@ def cmd_where(app, args):
 
 
 def config_language(cfg_path):
-    """Config'teki dili (common_config.toml + config_<Ad>.toml) sessizce okur; okunamazsa "tr"."""
+    """Bu bilgisayarın dili (settings.json); seçilmemişse "tr"."""
     try:
-        if cfg_path and os.path.exists(cfg_path):
-            data, _notes, _sp = read_config_data(cfg_path)
-            return data.get("general", {}).get("language", "tr")
+        if cfg_path:
+            return app_settings(os.path.dirname(os.path.abspath(cfg_path)), cfg_path).get("language", "tr")
     except Exception:
         pass
     return "tr"
@@ -7110,8 +7157,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(
         prog="kovmate",
         description=T("Klavye, fare ve monitörleri bilgisayarlar arasında geçirir"),
-        epilog=T("Servis: status, start, stop, restart, enable, disable, log, check, uninstall · Ayarlar: setup"))
-    ap.add_argument("-c", "--config", default=None, help=T("config klasörü ya da config_<Ad>.toml yolu"))
+        epilog=T("Servis: status, start, stop, restart, enable, disable, log, check, uninstall · Uygulama: setup"))
+    ap.add_argument("-c", "--config", default=None, help=T("yapılandırma klasörü ya da config_<Ad>.toml yolu"))
     ap.add_argument("-v", "--verbose", action="store_true")
     ap.add_argument("--version", action="version", version=f"kovmate v{__version__}")
     ap.add_argument("--log", help=T("günlük dosyası (Windows'ta servis kullanır)"))
@@ -7120,15 +7167,15 @@ def main(argv=None):
     sub.add_parser("status", help=T("servis durumu, sürüm ve son günlük satırları"))
     sub.add_parser("start", help=T("servisi başlat"))
     sub.add_parser("stop", help=T("servisi durdur (Hızlı Geçiş tuşları serbest bırakılır)"))
-    sub.add_parser("restart", help=T("config'i kontrol edip servisi yeniden başlat"))
+    sub.add_parser("restart", help=T("yapılandırmayı kontrol edip servisi yeniden başlat"))
     sub.add_parser("enable", help=T("açılışta başlatmayı aç ve servisi başlat"))
     sub.add_parser("disable", help=T("servisi durdur ve açılışta başlatmayı kapat"))
     lp = sub.add_parser("log", help=T("günlüğü göster"))
     lp.add_argument("-n", "--lines", type=int, default=30, help=T("satır sayısı"))
     lp.add_argument("-f", "--follow", action="store_true", help=T("canlı izle (Ctrl+C ile çık)"))
-    sub.add_parser("check", help=T("config'i doğrula"))
-    up = sub.add_parser("uninstall", help=T("kaldır (config korunur)"))
-    up.add_argument("--purge", action="store_true", help=T("config'i de sil"))
+    sub.add_parser("check", help=T("yapılandırmayı doğrula"))
+    up = sub.add_parser("uninstall", help=T("kaldır (yapılandırma korunur)"))
+    up.add_argument("--purge", action="store_true", help=T("yapılandırmayı da sil"))
     up.add_argument("-y", "--yes", action="store_true", help=T("onay sorma"))
     sub.add_parser("list", help=T("alıcı ve cihazları listele"))
     sp = sub.add_parser("switch", help=T("elle kanal değiştir"))
@@ -7137,7 +7184,7 @@ def main(argv=None):
     sp.add_argument("--display", metavar="NAME|none",
                     help=T("hedefte hiç monitör yoksa geçirilecek monitör (varsayılan: "
                            "manual_switch_display; none = monitör geçirme)"))
-    kp = sub.add_parser("key", help=T("Hızlı Geçiş N tuşuna basılmış gibi geç (tuşun ayarıyla)"))
+    kp = sub.add_parser("key", help=T("Hızlı Geçiş N tuşuna basılmış gibi geç (tuşun göreviyle)"))
     kp.add_argument("channel", type=int, choices=[1, 2, 3])
     kp.add_argument("--what", choices=["all", "devices", "monitors"],
                     help=T("yalnız bu seferlik: all = her şey, devices = klavye ve fare, monitors = yalnız monitörler"))
@@ -7152,16 +7199,16 @@ def main(argv=None):
     dp = sub.add_parser("display", help=T("monitör girişleri: display list | set | layout <ad> | "
                                         "switch <kanal> [ekran ...] | diag"))
     dp.add_argument("args", nargs=argparse.REMAINDER)
-    hp = sub.add_parser("history", help=T("config dosyalarının yerel geçmişi"))
+    hp = sub.add_parser("history", help=T("yapılandırma dosyalarının yerel geçmişi"))
     hp.add_argument("args", nargs="*", help=T("[common|config] ya da: show <no>"))
-    rp = sub.add_parser("restore", help=T("geçmişteki bir config'i geri yükle"))
+    rp = sub.add_parser("restore", help=T("geçmişteki bir yapılandırmayı geri yükle"))
     rp.add_argument("no", type=int)
-    acp = sub.add_parser("activate", help=T("config'in bu bilgisayarın donanımına uyduğunu denetleyip "
+    acp = sub.add_parser("activate", help=T("yapılandırmanın bu bilgisayarın donanımına uyduğunu denetleyip "
                                             "devreye al"))
     acp.add_argument("--force", action="store_true", help=T("uymasa da devreye al"))
     dgp = sub.add_parser("diagnose", help=T("tam tanı: her şeyi denetler, raporu logs/ klasörüne yazar"))
-    dgp.add_argument("--zip", action="store_true", help=T("logs/ ve config'i tek zip dosyasında topla"))
-    dgp.add_argument("--md", action="store_true", help=T("raporu, günlükleri ve config'i tek Markdown (.md) dosyasında topla (logs/ klasörüne)"))
+    dgp.add_argument("--zip", action="store_true", help=T("logs/ ve yapılandırmayı tek zip dosyasında topla"))
+    dgp.add_argument("--md", action="store_true", help=T("raporu, günlükleri ve yapılandırmayı tek Markdown (.md) dosyasında topla (logs/ klasörüne)"))
     dgp.add_argument("--brief", type=int, nargs="?", const=30, metavar=T("DK"), help=T("kısa tanı: bulgular, durum ve son dakikaların günlüğü (varsayılan 30); adlar gizlenir, dosya yazılmaz"))
     sub.add_parser("hardware", help=T("bu bilgisayardaki alıcı, klavye, fare ve monitörler"))
     upp = sub.add_parser("update", help=T("yeni sürümü denetle ve kur (kaynak: kovmate sitesi, HTTP sunucusu ya da paylaşılan klasör)"))
@@ -7169,7 +7216,7 @@ def main(argv=None):
     upp.add_argument("-y", "--yes", action="store_true", help=T("onay sorma"))
     upp.add_argument("--list", action="store_true", help=T("kaynaktaki sürümleri listele"))
     upp.add_argument("--to", metavar=T("SÜRÜM"), help=T("son sürüm yerine kaynaktaki bu sürümü kur (eskisi de olabilir)"))
-    upp.add_argument("--source", metavar="internet|shared|URL|" + T("klasör"), help=T("güncelleme kaynağını ayarla: update.json'un bulunduğu yer, “internet” (kovmate sitesi) ya da “shared” (bu bilgisayara özel ayarı kaldırır, ortak ayara döner)"))
+    upp.add_argument("--source", metavar="internet|shared|URL|" + T("klasör"), help=T("güncelleme kaynağını ayarla: update.json'un bulunduğu yer ya da “internet” (kovmate sitesi)"))
     upp.add_argument("--mode", choices=["manual", "auto"], help=T("manual = elle, auto = düzenli denetle (varsayılan günde bir) ve kendiliğinden kur"))
     upp.add_argument("--auto", action="store_true", help=argparse.SUPPRESS)      # servisin otomatik denetimi
     ic = sub.add_parser("init-config", help="-")       # kurulum yardımcısı; yardımda gösterilmez
@@ -7178,7 +7225,7 @@ def main(argv=None):
     ic.add_argument("--lang", default=None)
     sub.add_parser("migrate-legacy", help="-")       # kurulum yardımcısı: eski addan geçiş
     sub._choices_actions = [a for a in sub._choices_actions if a.dest not in ("init-config", "migrate-legacy")]
-    stp = sub.add_parser("setup", help=T("ayar uygulamasını tarayıcıda aç (config'i görsel düzenle)"))
+    stp = sub.add_parser("setup", help=T("kovmate uygulamasını tarayıcıda aç (yapılandırmayı görsel düzenle)"))
     stp.add_argument("--no-browser", action="store_true", help=T("tarayıcıyı açma, adresi yaz"))
     stp.add_argument("--port", type=int, default=0, help=T("yerel port (varsayılan: boş bir port)"))
     stp.add_argument("--uninstall", action="store_true", help=T("yalnız kaldırma penceresini aç"))
@@ -7294,13 +7341,13 @@ def history_check_on_start(cfg_path):
     try:
         found = kovmate_history.check_files(cfg_path, record=True, source="servis")
     except Exception as e:  # geçmiş yardımcıdır; hata servisi durdurmasın
-        LOG.warning(T("Profil geçmişi denetlenemedi: %s"), e)
+        LOG.warning(T("Yapılandırma geçmişi denetlenemedi: %s"), e)
         return []
     for lv, msg in found:
-        (LOG.warning if lv == "uyari" else LOG.info)(T("Profil geçmişi: %s"), msg)
+        (LOG.warning if lv == "uyari" else LOG.info)(T("Yapılandırma geçmişi: %s"), msg)
     warns = [m for lv, m in found if lv == "uyari"]
     if warns:
-        kovmate_history.notify(T("kovmate: config uyarısı"),
+        kovmate_history.notify(T("kovmate: yapılandırma uyarısı"),
                           "\n\n".join(warns) + T("\n\nAyrıntı ve geri alma: kovmate history"))
     return found
 
@@ -7322,7 +7369,7 @@ def cmd_history(args, cfg_path):
     if not es:
         print(T('Geçmiş boş ({0}).').format(hist.dir))
         return 0
-    print(T('Profil geçmişi ({0}):').format(hist.dir))
+    print(T('Yapılandırma geçmişi ({0}):').format(hist.dir))
     print("  {0:>4}  {1:<26} {2:>4}  {3:<16} {4:<25} {5}".format(
         T("no"), T("dosya"), "rev", T("yazan"), T("tarih"), T("kaynak")))
     for e in es[-40:]:
@@ -7368,7 +7415,7 @@ def cmd_restore(args, cfg_path):
     print(T('{0} geri yüklendi (kayıt {1}).').format(target, e['id']))
     rc = config_check(cfg_path, quiet=True) if os.path.exists(cfg_path) else 1
     print(T("Uygulamak için: kovmate restart") if rc == 0 else
-          T("UYARI: geri yüklenen config denetimden geçmedi: kovmate check"))
+          T("UYARI: geri yüklenen yapılandırma denetimden geçmedi: kovmate check"))
     return 0
 
 

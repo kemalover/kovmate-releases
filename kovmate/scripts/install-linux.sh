@@ -41,7 +41,10 @@ CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/kovmate"
 # 2.1-rc2 ve öncesi eski ürün adıyla kuruluyordu (mx-edge-switch); kurulumda yeni ada geçirilir
 LEGACY_CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/mx-edge-switch"
 if [ -z "$L" ]; then
-  if grep -qsE '^[[:space:]]*language[[:space:]]*=[[:space:]]*"en' "$CFG_DIR/config/common_config.toml" "$CFG_DIR/common_config.toml" "$CFG_DIR/ortak.toml" "$CFG_DIR/config.toml" \
+  # dil settings.json'da; app_moved yoksa ayarlar henüz yapılandırma dosyasındadır (26.12'nin ilk paketleri ve öncesi)
+  if grep -qs '"app_moved": true' "$CFG_DIR/settings/settings.json"; then
+    if grep -qs '"language": "en"' "$CFG_DIR/settings/settings.json"; then L=en; fi
+  elif grep -qsE '^[[:space:]]*language[[:space:]]*=[[:space:]]*"en' "$CFG_DIR/config/common_config.toml" "$CFG_DIR/common_config.toml" "$CFG_DIR/ortak.toml" "$CFG_DIR/config.toml" \
        "$LEGACY_CFG_DIR/common_config.toml" "$LEGACY_CFG_DIR/ortak.toml" "$LEGACY_CFG_DIR/config.toml"; then
     L=en
   fi
@@ -124,7 +127,7 @@ print("unknown" if a is None or b is None else "newer" if a > b else "same" if a
 ' "$VERSION" "$INSTALLED")"
 if [ "$CMP" = older ] && [ -z "$FORCE" ]; then
   say "!! Kurulu sürüm (v$INSTALLED) bu paketten (v$VERSION) daha yeni; kurulum yapılmadı.
-   Yine de eski sürüme geçmek için --force ekleyin (config önce yedeklenir)." \
+   Yine de eski sürüme geçmek için --force ekleyin (yapılandırma önce yedeklenir)." \
 "!! The installed version (v$INSTALLED) is newer than this package (v$VERSION); nothing was installed.
    To install the older version anyway, add --force (the config is backed up first)."
   exit 3
@@ -154,7 +157,7 @@ if [ -n "$INSTALLED" ] && [ "$CMP" != same ] && [ -n "$HAVE_TOML" ]; then
   for j in "$CFG_DIR/settings/settings.json" "$CFG_DIR/settings.json"; do
     if [ -f "$j" ]; then cp -p "$j" "$BK/"; break; fi
   done
-  say "    config yedeklendi: $BK" "    config backed up: $BK"
+  say "    yapılandırma yedeklendi: $BK" "    config backed up: $BK"
 fi
 # Çalışan servis dosyalar taşınırken eski yerlere yazmasın (sonunda yeniden başlatılır)
 if [ -n "$INSTALLED" ] && [ "$USER_BUS" = 1 ]; then

@@ -14,32 +14,39 @@
 //   }
 // S[key] = seçili bölüm. Birlikte görülmesi gerekenler (durum, uyarı, komut çıktısı) bölüm değil, before / after'dır.
 
-function onePage() { return (S.prefs || {}).page_layout === "page"; }
+// Seçim menü başına hatırlanır (kullanıcı: "her menuyu ayrı ayrı ele alacaktık"): { <menü>: "tabs" | "page" }; "*" = eski tek seçim,
+// kendi seçimi olmayan menülerde geçerli
+function layoutPrefs() { const l = (S.prefs || {}).page_layout; return typeof l === "string" ? { "*": l } : l || {}; }
+function onePage() { const l = layoutPrefs(); return (l[navPage(S.page)] || l["*"]) === "page"; }
 async function setPageLayout(v) {
-  S.prefs = Object.assign({}, S.prefs, { page_layout: v }); renderPage();
-  try { await api("/api/prefs", { prefs: { page_layout: v } }); } catch (e) { toast(e.message, 4000); }
+  const l = Object.assign({}, layoutPrefs(), { [navPage(S.page)]: v });
+  S.prefs = Object.assign({}, S.prefs, { page_layout: l }); renderPage();
+  try { await api("/api/prefs", { prefs: { page_layout: l } }); } catch (e) { toast(e.message, 4000); }
 }
 // Kayan düğme, yalnız simgeler (kullanıcı: "kayan düğme sadece simge ... hem göze batmıyor hem de basınca ne olduğunu anlıyor"):
 // tıklama ve Boşluk/Enter diğerine geçer, sürükleme ve ← → seçer. Sayfa yeniden çizildiği için kayma eski yerden başlatılır.
-let layoutWas = null;
-function layoutSwitch() {
-  const on = onePage(), W = 30;
-  const tip = on ? T("Tek sayfa: bölümler alt alta. Sekmelere geçmek için basın.") : T("Sekmeli: bölümler sekmelerde. Tek sayfaya geçmek için basın.");
-  const thumb = h("i"), at = (x) => { thumb.style.transform = `translateX(${x}px)`; };
-  const pick = (v) => { if (v !== onePage()) { layoutWas = !v; setPageLayout(v ? "page" : "tabs"); const n = document.querySelector(".layoutsw"); if (n) n.focus({ preventScroll: true }); } else at(v ? W : 0); };
+// o: cls (sınıf, sayfada tek), on, label (ekran okuyucu), icons ve tips ([sol, sağ]), set(sağ mı)
+const slideWas = {};
+function slideSwitch(o) {
+  const on = o.on, W = 30, thumb = h("i"), at = (x) => { thumb.style.transform = `translateX(${x}px)`; };
+  const pick = (v) => { if (v !== on) { slideWas[o.cls] = on; o.set(v); const n = document.querySelector("." + o.cls); if (n) n.focus({ preventScroll: true }); } else at(v ? W : 0); };
   let from = null, dx = 0;
-  const el = h("button", { type: "button", class: "layoutsw" + (on ? " page" : ""), role: "switch", "aria-checked": String(on), "aria-label": T("Tek sayfa"), title: tip,
+  const el = h("button", { type: "button", class: "slidesw " + o.cls + (on ? " right" : ""), role: "switch", "aria-checked": String(on), "aria-label": o.label,
     onclick: () => { if (Math.abs(dx) > 3) dx = 0; else pick(!on); },
     onkeydown: (e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); pick(e.key === "ArrowRight"); } },
     onpointerdown: (e) => { if (e.button) return; from = e.clientX; dx = 0; el.setPointerCapture(e.pointerId); },
     onpointermove: (e) => { if (from == null) return; dx = e.clientX - from; if (Math.abs(dx) > 3) { el.classList.add("drag"); at(Math.max(0, Math.min(W, (on ? W : 0) + dx))); } },
     onpointerup: () => { if (from == null) return; from = null; el.classList.remove("drag"); if (Math.abs(dx) > 3) pick((on ? W : 0) + dx > W / 2); },
     onpointercancel: () => { from = null; dx = 0; el.classList.remove("drag"); at(on ? W : 0); } },
-    thumb, icon("laytabs", 16), icon("laypage", 16));
-  const start = layoutWas == null ? on : layoutWas; layoutWas = null;
+    thumb, o.icons.map((n, k) => h("span", { title: o.tips[k] }, icon(n, 16))));
+  const start = slideWas[o.cls] == null ? on : slideWas[o.cls]; delete slideWas[o.cls];
   at(start ? W : 0);
   if (start !== on) requestAnimationFrame(() => requestAnimationFrame(() => at(on ? W : 0)));
   return el;
+}
+function layoutSwitch() {
+  return slideSwitch({ cls: "layoutsw", on: onePage(), label: T("Tek sayfa"), icons: ["laytabs", "laypage"],
+    tips: [T("Sekmeli: bölümler sekmelerde"), T("Tek sayfa: bölümler alt alta")], set: (v) => setPageLayout(v ? "page" : "tabs") });
 }
 
 // Çerçeve türü: bölümün kendi çerçevesi ve başlığı var mı?

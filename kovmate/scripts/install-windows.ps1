@@ -36,7 +36,11 @@ $LegacyDir = Join-Path $env:LOCALAPPDATA "mx-edge-switch"
 
 $L = $Lang
 if (-not $L) { $L = $env:KOVMATE_LANG }
-if (-not $L) {
+$SettingsFile = Join-Path $AppDir "settings\settings.json"
+if (-not $L -and (Test-Path $SettingsFile) -and (Select-String -Path $SettingsFile -SimpleMatch '"app_moved": true' -Quiet)) {
+    $L = if (Select-String -Path $SettingsFile -SimpleMatch '"language": "en"' -Quiet) { "en" } else { "tr" }
+}
+if (-not $L) {      # dil henüz yapılandırma dosyasında (26.12'nin ilk paketleri ve öncesi)
     foreach ($f in (Join-Path $CfgDir "common_config.toml"), (Join-Path $AppDir "common_config.toml"), (Join-Path $AppDir "ortak.toml"), (Join-Path $AppDir "config.toml"),
                    (Join-Path $LegacyDir "common_config.toml"), (Join-Path $LegacyDir "config.toml")) {
         if ((Test-Path $f) -and (Select-String -Path $f -Pattern '^\s*language\s*=\s*"en' -Quiet)) { $L = "en"; break }
@@ -419,7 +423,7 @@ $Installed = (Get-InstallState).installed
 $Cmp = if ($Installed) { Compare-KovmateVersion $Version $Installed } else { "unknown" }
 if ($Cmp -eq "older" -and -not $Force) {
     Say "!! Kurulu sürüm (v$Installed) bu paketten (v$Version) daha yeni; kurulum yapılmadı." "!! The installed version (v$Installed) is newer than this package (v$Version); nothing was installed." Red
-    Say "   Yine de eski sürüme geçmek için -Force ekleyin (config önce yedeklenir)." "   To install the older version anyway, add -Force (the config is backed up first)."
+    Say "   Yine de eski sürüme geçmek için -Force ekleyin (yapılandırma önce yedeklenir)." "   To install the older version anyway, add -Force (the config is backed up first)."
     exit 3
 }
 Progress 3
@@ -471,7 +475,7 @@ if ($Installed -and $Cmp -ne "same" -and $tomls.Count -gt 0) {
     foreach ($sj in (Join-Path $SetDir "settings.json"), (Join-Path $AppDir "settings.json")) {
         if (Test-Path -LiteralPath $sj) { Copy-Item -LiteralPath $sj -Destination $bk; break }
     }
-    Say "    config yedeklendi: $bk" "    config backed up: $bk"
+    Say "    yapılandırma yedeklendi: $bk" "    config backed up: $bk"
 }
 
 Progress 35

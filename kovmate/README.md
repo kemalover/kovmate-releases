@@ -11,7 +11,7 @@ Kanal geçişi yapabilen klavye ve fareyi, her bilgisayardaki **USB alıcısı**
 değiştirir. Bilgisayarların birbirini görmesine gerek yoktur.
 
 > Programın eski adı **mx-edge-switch** idi. Yeni sürümü kurmak yeterli: eski
-> servis kaldırılır, config yeni klasöre taşınır (`~/.config/kovmate`, `%LOCALAPPDATA%\kovmate`).
+> servis kaldırılır, yapılandırma yeni klasöre taşınır (`~/.config/kovmate`, `%LOCALAPPDATA%\kovmate`).
 
 | Ne yapar | Nasıl tetiklenir |
 |---|---|
@@ -30,12 +30,12 @@ değiştirir. Bilgisayarların birbirini görmesine gerek yoktur.
 3. **Ayarlayın:** kurulum bitince **kovmate** uygulaması **Masamı kur** adımlarıyla açılır: bu bilgisayar, diğer
    bilgisayarlar, monitörler, nasıl geçileceği (ekran kenarı, Hızlı Geçiş tuşları, fare). Son adımda **Kaydet ve bitir**'e basın.
    Aynı ayarlar sonra menüdeki **Masamı düzenle** sayfasında durur.
-4. **Diğer bilgisayarlara taşıyın:** **Sistem → Ayarlar → İçe/dışa aktar → Ayarları yedekle** ile tek bir `.json` dosyası alın; diğer
-   bilgisayarda **Masamı kur** ekranında **Ayarları içe aktar** ile seçin.
+4. **Diğer bilgisayarlara taşıyın:** **Dosyalar ve Aktarma → Yapılandırmayı yedekle** ile tek bir `.json` dosyası alın; diğer
+   bilgisayarda **Masamı kur** ekranında **Yapılandırmayı içe aktar** ile seçin.
 5. **Kullanın:** imleci tanımladığınız kenara götürün ya da Hızlı Geçiş tuşuna basın; klavye, fare ve monitörler birlikte geçer.
    Ana sayfa masanızın o anki hâlini gösterir; bir monitöre tıklayarak da geçebilirsiniz.
 
-Aşağıdaki bölümler başvuru içindir: ayrıntılı ayarlar, komut satırı ve config dosyası. Bir şey ters giderse:
+Aşağıdaki bölümler başvuru içindir: ayrıntılı ayarlar, komut satırı ve yapılandırma dosyası. Bir şey ters giderse:
 [Hata ayıklama](#hata-ayiklama).
 
 ---
@@ -50,7 +50,7 @@ Aşağıdaki bölümler başvuru içindir: ayrıntılı ayarlar, komut satırı 
 | **1. [Genel bakış](#genel-bakis)** | [Nasıl çalışır](#nasil-calisir) |
 | **2. [Kurulum ve bakım](#kurulum)** | [Linux](#kurulum-linux) · [Windows](#kurulum-windows) · [Güncelleme](#guncelleme) · [Kaldırma](#kaldirma) |
 | **3. [Kullanım](#kullanim)** | [Uygulama (kovmate)](#ayar-uygulamasi) · [Uçan pano](#ucan-pano) · [Servisi yönetme](#servis) · [Klavye/fare komutları](#cihaz-komutlari) · [Monitör komutları](#monitor-komutlari) |
-| **4. [Yapılandırma (config)](#yapilandirma)** | [Config dosyaları](#config-dosyasi) · [Yeni bilgisayar](#yeni-bilgisayar) · [Profil geçmişi](#gecmis) · [Genel ayarlar](#genel-ayarlar) · [Dil](#dil) · [Bölgeler](#bolgeler) · [Kısayollar](#kisayollar) · [Hızlı Geçiş tuşları](#switch-keys) · [Monitörler](#monitorler) |
+| **4. [Yapılandırma](#yapilandirma)** | [Yapılandırma dosyaları](#config-dosyasi) · [Yeni bilgisayar](#yeni-bilgisayar) · [Yapılandırma geçmişi](#gecmis) · [Genel ayarlar](#genel-ayarlar) · [Dil](#dil) · [Bölgeler](#bolgeler) · [Kısayollar](#kisayollar) · [Hızlı Geçiş tuşları](#switch-keys) · [Monitörler](#monitorler) |
 | **5. [Sorunlar](#sorunlar)** | [Hata ayıklama](#hata-ayiklama) · [Sorun giderme](#sorun-giderme) |
 
 ---
@@ -115,7 +115,7 @@ tarayıcıda açılan kurulum sayfasında ilerler. Paketin düzeni:
 |---|---|
 | `Install-Windows.cmd`, `Install-Linux.sh` | Başlatıcılar: kurulum sayfasını tarayıcıda açar |
 | `README.md`, `README.en.md` | Kullanım kılavuzu |
-| `examples/` | Örnek config dosyaları (iki bilgisayar, iki monitör); program bunları kullanmaz, yalnız örnektir |
+| `examples/` | Örnek yapılandırma dosyaları (iki bilgisayar, iki monitör); program bunları kullanmaz, yalnız örnektir |
 | `scripts/` | Kurulum betikleri (`install-windows.ps1`, `install-linux.sh`, `install_server.py`) ve program (`kovmate*.py`) |
 | `data/` | Kurulum sayfası (`install.html`), uygulama arayüzü (`setup_ui.html`), dil dosyası (`lang.tr_en.json`), udev/systemd dosyaları (`linux/`), GNOME eklentisi (`gnome-extension/`), `VERSION` |
 
@@ -125,7 +125,7 @@ sunucusu açar ve kurulum sayfasını tarayıcıda açar: dil, kanal (otomatik y
 da 1/2/3), Linux'ta sudo şifresi; **Kur**'a basınca ilerleme çubuğu o anki adımı ve yüzdeyi gösterir, altındaki **Ayrıntılar**
 penceresinde yapılan her adım akar (gizlenebilir, kopyalanabilir); sonunda **kovmate'i
 aç** düğmesi çıkar. Bilgisayarda kurulu sürüm varsa sayfa onu gösterir; yeni sürüm üzerine
-kurulur, config korunur. Sayfa kapatılınca sunucu birkaç dakika içinde kendiliğinden kapanır.
+kurulur, yapılandırma korunur. Sayfa kapatılınca sunucu birkaç dakika içinde kendiliğinden kapanır.
 
 <a id="kurulum-linux"></a>
 
@@ -160,9 +160,9 @@ Kurulum şunları yapar:
 
 - Programı `~/.local/share/kovmate/` altına kopyalar: betikler `scripts/`, veri dosyaları `data/`
   altında.
-- kovmate klasörünü (`~/.config/kovmate/`; config dosyaları `config/` altında) hazırlar: v1.x düzenini dönüştürür, config varsa bu
+- kovmate klasörünü (`~/.config/kovmate/`; yapılandırma dosyaları `config/` altında) hazırlar: v1.x düzenini dönüştürür, yapılandırma varsa bu
   bilgisayarınkini seçer ve donanıma uyup uymadığını denetler (bkz. [Yeni bilgisayar](#yeni-bilgisayar)).
-  Paket hazır config getirmez.
+  Paket hazır yapılandırma getirmez.
 - Alıcıya erişim için udev kuralını kurar (sudo şifresi ister).
 - GNOME yardımcı eklentisini kurar.
 - systemd kullanıcı servisini kurar, açılışta başlatmayı açar ve servisi başlatır.
@@ -174,7 +174,7 @@ Eklenti ilk kez kurulduğunda veya güncellendiğinde **oturumu kapatıp açmak*
 kurulum gerekirse bunu söyler. X11 oturumunda Alt+F2 → `r` → Enter ile GNOME'u yeniden
 başlatmak da yeter.
 
-Dil: mesajlar, günlük, ayar uygulaması ve config açıklamaları Türkçe ya da İngilizce olabilir
+Dil: mesajlar, günlük, kovmate uygulaması ve yapılandırma açıklamaları Türkçe ya da İngilizce olabilir
 (bkz. [Dil](#dil)). İngilizce kurmak için: `bash scripts/install-linux.sh --lang en`. İlk kurulumda
 bu bilgisayarın kanalını elle vermek için: `--channel 2`.
 
@@ -205,7 +205,7 @@ Kurulum şunları yapar:
 
 - Python 3.11+ yoksa kurar (winget varsa winget ile, yoksa python.org'dan imzası doğrulanarak; yönetici izni gerekmez) ve `hidapi` paketini kurar.
 - Dosyaları `%LOCALAPPDATA%\kovmate\` altına koyar: betikler `scripts\`, veri dosyaları `data\`,
-  config `config\`, ayar dosyaları `settings\` altında; kökte yalnız `kovmate.cmd` (bkz. [Config dosyaları](#config-dosyasi)).
+  yapılandırma `config\`, uygulama ayarları `settings\` altında; kökte yalnız `kovmate.cmd` (bkz. [Yapılandırma dosyaları](#config-dosyasi)).
 - Servisi pencere açmadan (`pythonw`) arka planda başlatır ve açılışta başlatmayı açar.
 - Başlat menüsüne tek kısayol ekler: **"kovmate"** (uygulama; konsol / PowerShell penceresi
   açmadan, `pythonw` ile). Eski kısayollar (Yeniden başlat, Ayarlar) silinir.
@@ -214,7 +214,7 @@ Kurulum şunları yapar:
   çalıştırma ayarı gerekmez.
 - Uygulamayı **Ayarlar → Uygulamalar** listesine "kovmate" olarak kaydeder.
 
-İlk kurulumda config oluşmaz: uygulama açılınca **Masamı kur** ekranı gelir (bkz. [Yeni
+İlk kurulumda yapılandırma oluşmaz: uygulama açılınca **Masamı kur** ekranı gelir (bkz. [Yeni
 bilgisayar](#yeni-bilgisayar)). Klavye ve fare o an bu bilgisayara bağlıysa kanal cihazlardan
 algılanır (ya da kanalı sayfada / `-Channel N` ile seçin); ekran bu kanalla açılır. Günlükler:
 `%LOCALAPPDATA%\kovmate\logs\` (bkz. [Günlük klasörü ve tam tanı](#tani)).
@@ -225,27 +225,27 @@ algılanır (ya da kanalı sayfada / `-Channel N` ile seçin); ekran bu kanalla 
 
 Her bilgisayarda yeni zip'i **boş bir klasöre** çıkarın ve kurulumu oradan yeniden çalıştırın
 (başlatıcı ya da yukarıdaki komutlar). Zip'i eski klasörün üzerine açarsanız
-dosyalar değişmeyebilir. Mevcut config **her zaman korunur**; yeni sürümde gelen ayarlar config'de
+dosyalar değişmeyebilir. Mevcut yapılandırma **her zaman korunur**; yeni sürümde gelen ayarlar yapılandırmada
 yoksa varsayılan değerleriyle çalışır.
 
 Kurulum ekranı bilgisayarda kurulu sürümü algılar ve ona göre seçenek sunar:
 
 | Durum | Önerilen | Diğer |
 |---|---|---|
-| Kurulu değil | **Kur** (önceki kurulumdan config kaldıysa o kullanılır, kanal sorulmaz) | — |
+| Kurulu değil | **Kur** (önceki kurulumdan yapılandırma kaldıysa o kullanılır, kanal sorulmaz) | — |
 | Paket daha yeni | **Güncelle (eski → yeni)** | Kaldır |
-| Aynı sürüm | **Onar** (dosyalar, servis, kısayollar yeniden kurulur; config'e dokunulmaz) | Kaldır |
+| Aynı sürüm | **Onar** (dosyalar, servis, kısayollar yeniden kurulur; yapılandırmaya dokunulmaz) | Kaldır |
 | Eksik/bozuk kurulum | **Onar** | Kaldır |
 | Paket daha eski | **Kaldır** | Eski sürüme geç (onay kutusuyla) |
 
-Sürüm değişirken (güncelleme ya da eski sürüme geçiş) config dosyaları ve `settings.json` önce
+Sürüm değişirken (güncelleme ya da eski sürüme geçiş) yapılandırma dosyaları ve `settings.json` önce
 `config_backup/before_v<sürüm>_<tarih>/` klasörüne kopyalanır. Sürüm sırası:
 `2.0-rc9 < 2.0-rc10 < 2.0 < 2.0.1`. Komut satırında paket kurulu sürümden eskiyse kurulum durur
 (çıkış kodu 3); yine de kurmak için Linux'ta `--force`, Windows'ta `-Force` ekleyin.
 
-**v1.x'ten v2.0'a:** İlk çalıştırmada (kurulum dahil) config klasörü kendiliğinden dönüştürülür:
+**v1.x'ten v2.0'a:** İlk çalıştırmada (kurulum dahil) yapılandırma klasörü kendiliğinden dönüştürülür:
 `config.toml` → `config_<Ad>.toml` (ad, `ortak.toml`'daki bilgisayar adından), `ortak.toml` →
-`common_config.toml`, eski geçmiş klasörü → `config_backup`, bu bilgisayarın config'i →
+`common_config.toml`, eski geçmiş klasörü → `config_backup`, bu bilgisayarın yapılandırması →
 `settings.json`. Eski dosyalardaki damgalar da okunur.
 
 Zip adındaki sürüm numarasını (`v26.12`) indirdiğiniz dosyaya göre değiştirin.
@@ -270,18 +270,15 @@ Ne zaman kurulacağını siz seçersiniz:
   ulaşamazsa en geç bir saat sonra yeniden dener. **Gelişmiş** görünümde **Denetim aralığı** değiştirilebilir: bir sayı ve
   gün, saat ya da dakika (ör. 7 gün, 2 saat, 30 dakika).
 
-Kaynak ve denetim aralığı bütün bilgisayarlar içindir: `common_config.toml`'daki `[update]` bölümüne yazılır, dosyayı diğer
-bilgisayarlara taşıyınca orada ayrıca adres yazmanız gerekmez. Bir bilgisayar başka bir yer kullanacaksa orada **Yalnız bu
-bilgisayarda** kutusunu işaretleyin (Gelişmiş görünüm); işareti kaldırınca yeniden ortak olan geçerli olur. Ağdaki bir
-klasörün adresi (`\\SUNUCU\paylasim\kovmate` ya da `smb://sunucu/paylasim/kovmate`) Windows'ta da Linux'ta da çalışır.
-
-**Elle / Otomatik** seçimi her bilgisayarda ayrıca yapılır. Dosyadaki karşılıkları: [Güncelleme ayarları](#update).
+Kaynak, denetim aralığı ve **Elle / Otomatik** seçimi bu bilgisayarın uygulama ayarıdır; hemen kaydedilir. Kaynağı ve aralığı diğer
+bilgisayara **Sistem → Ayarlar → Uygulama ayarlarını aktar** ile taşıyabilirsiniz (**Otomatik** seçimi taşınmaz). Ağdaki bir klasörün adresi
+(`\\SUNUCU\paylasim\kovmate` ya da `smb://sunucu/paylasim/kovmate`) Windows'ta da Linux'ta da çalışır.
 
 Kurulum bitince açık olan sayfa aynı sekmede yeni sürümle açılır. Kaydedilmemiş değişikliğiniz varsa önce kaydetmeniz
 beklenir.
 
 **Başka bir sürüme geçmek:** **Belirli bir sürüm…** düğmesi kaynaktaki sürümleri listeler; birini seçip **Yükle** deyin.
-Eski bir sürüm de olabilir; config korunur ve önce yedeklenir. Son sürüm dışında bir sürüm seçerseniz otomatik güncelleme
+Eski bir sürüm de olabilir; yapılandırma korunur ve önce yedeklenir. Son sürüm dışında bir sürüm seçerseniz otomatik güncelleme
 **Elle**'ye alınır, yoksa sonraki denetimde son sürüm yeniden kurulurdu. **Güncelle** düğmesi her zaman son sürüme götürür.
 
 <a id="kapali-ag"></a>
@@ -310,7 +307,7 @@ Klasörün içindekiler:
 Ağda bir klasörü HTTP ile sunmak için o klasörde `python3 -m http.server 8000` yeterlidir.
 
 - Dosyalar `update.json`'daki SHA-256 özetleriyle karşılaştırılır; eksik kopyalanmış ya da bozuk paket kurulmaz.
-- Config korunur ve yedeklenir. Kurulum başarısız olursa ya da yeni sürümde servis açılmazsa eski sürüm geri konur; o sürüm
+- Yapılandırma korunur ve yedeklenir. Kurulum başarısız olursa ya da yeni sürümde servis açılmazsa eski sürüm geri konur; o sürüm
   kendiliğinden yeniden denenmez. Ayrıntı: `logs/update.log`.
 - Kapatılmış servis ve “Açılışta başlatma” ayarı güncellemede değişmez.
 - Linux'ta aygıt izinleri de değişen bir sürüm yönetici şifresi ister; böyle bir sürüm otomatik kurulmaz, uygulamada
@@ -330,14 +327,14 @@ sayfasında. Kurulum sayfası da bilgisayardaki sürümü gösterir. (Komut sat�
 Her iki platformda:
 
 ```
-kovmate uninstall            # onay sorar, config'i korur
-kovmate uninstall --purge    # config'i ve config geçmişini de siler
+kovmate uninstall            # onay sorar, yapılandırmayı korur
+kovmate uninstall --purge    # yapılandırmayı ve yapılandırma geçmişini de siler
 kovmate uninstall -y         # onay sormaz
 ```
 
 Windows'ta **Ayarlar → Uygulamalar → kovmate → Kaldır** de kullanılabilir. Kurulum ekranında
 (başlatıcı) kurulu programın yanında **Kaldır…** düğmesi var: neyin silineceğini gösterir,
-“Ayarları ve config geçmişini de sil” kutusu `--purge` ile aynıdır. Paketten komut satırıyla:
+“Ayarları ve yapılandırma geçmişini de sil” kutusu `--purge` ile aynıdır. Paketten komut satırıyla:
 `bash scripts/install-linux.sh --uninstall [--purge]` ya da
 `powershell -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1 -Uninstall [-Purge]`.
 
@@ -349,11 +346,11 @@ Windows'ta **Ayarlar → Uygulamalar → kovmate → Kaldır** de kullanılabili
 | GNOME eklentisi | Silinir | — |
 | udev kuralı | Silinir (sudo) | — |
 | Açılışta başlatma, kısayol, PATH, Uygulamalar kaydı | — | Silinir |
-| Config dosyaları, `settings.json`, `config_backup`, işlem günlüğü | Yerinde kalır (`~/.config/kovmate`) | Yerinde kalır (`%LOCALAPPDATA%\kovmate`; yalnız program dosyaları silinir) |
+| Yapılandırma dosyaları, `settings.json`, `config_backup`, işlem günlüğü | Yerinde kalır (`~/.config/kovmate`) | Yerinde kalır (`%LOCALAPPDATA%\kovmate`; yalnız program dosyaları silinir) |
 | Python, hidapi | — | Kaldırılmaz (başka programlar da kullanıyor olabilir) |
 
-Yeniden kurduğunuzda korunan config otomatik olarak kullanılır. İsterseniz klasörü elle silin;
-`--purge` seçeneği config klasörünü (config geçmişi dahil) tamamen siler. Windows'ta Başlat menüsü →
+Yeniden kurduğunuzda korunan yapılandırma otomatik olarak kullanılır. İsterseniz klasörü elle silin;
+`--purge` seçeneği yapılandırma klasörünü (yapılandırma geçmişi dahil) tamamen siler. Windows'ta Başlat menüsü →
 kovmate → Uninstall kovmate, Linux'ta uygulama menüsünde “Uninstall kovmate”.
 
 [↑ İçindekiler](#icindekiler)
@@ -381,20 +378,20 @@ yeni bir erişim anahtarı); ağa açılmaz, internet gerekmez. Ek paket gerekme
 uygulama kendiliğinden kapanır.
 
 **Menü** görünüme göre değişir. **Basit** görünümde günlük kullanım için altı madde vardır: Ana sayfa, Masamı düzenle (ilk kurulumda Masamı kur), Uçan pano (ortak klasör ayarlanınca görünür),
-Servis ve tanılama, Ayarlar, Hakkında. **Gelişmiş** görünümde bunlara iki grup eklenir: **Masam** ve **Geçiş tetikleyicileri**.
+Servis ve Tanılama, Ayarlar, Hakkında. **Gelişmiş** görünümde bunlara iki grup eklenir: **Masam** ve **Geçiş tetikleyicileri**.
 Menünün altındaki **Gelişmiş görünüme geç** / **Basit görünüme dön** bağlantısı görünümü değiştirir. Grup başlıkları ▸/▾ ile
 açılıp kapanır; menü, altındaki « düğmesiyle gizlenir.
 
 | Menü | Sayfa | Ne yapılır |
 |---|---|---|
-| | Ana sayfa | **Başlarken** (Basit görünümde, ilk kullanımda adım adım: bu bilgisayarı seç, monitörleri algıla, ilk kenarı ekle, kaydet), uyarılar (servis çalışmıyor, config hatası, kaydedilmemiş değişiklik), **Masam şu an** ve yanında **Sık kullanılanlar** (dar pencerede alt alta) (masa çizimi: her monitör gösterdiği bilgisayarın rengiyle, adı ve kanal numarasıyla; monitöre tıklayınca diğer bilgisayara geçer, üç ve daha çok bilgisayarda hedef seçilir; klavye ve fare bağlantı gibi bağlı oldukları bilgisayarı gösterir, bu bilgisayardaysa tıklayınca birlikte geçer; ayrı ayrı yalnız Gelişmiş görünümde), **Sık kullanılanlar** (tek tıklık düğmeler: “Her şey → X”, “Klavye ve fare → X”, monitörler, hazır monitör ayarları, duraklatma, servisi yeniden başlatma; **+ Ekle** ile listeden eklenir, **Düzenle** ile sıralanır ve çıkarılır, **Varsayılan düzen** ilk hâline döndürür; şu anki durum ✓ ile; Gelişmiş görünümde ▾ ile bu seferlik yalnız klavye ya da yalnız fare), altta yan yana bu bilgisayardaki tetikleyicilerin özeti ve servis |
-| | Masamı düzenle | Masanızın temel ayarları; ilk kurulumda adı **Masamı kur**'dur ve adım adım ilerler, sonra sekmeli ya da tek sayfadır: bilgisayarlar (ekle/sil), monitörler (tara, elle ekle, seri no), monitörlerin hangi girişine hangi bilgisayarın bağlı olduğu, varsayılan monitör, nasıl geçileceği (kenar/köşe, Hızlı Geçiş tuşları, fare takibi); bkz. [Yeni bilgisayar](#yeni-bilgisayar) |
-| Masam (Gelişmiş) | Bilgisayarlar ve monitörler, Davranış, Profil | Aşağıdaki ayar sayfaları |
-| Geçiş tetikleyicileri (Gelişmiş) | Kenar ve köşeler, Klavye ve fare | Aşağıdaki ayar sayfaları |
-| Sistem | Servis ve tanılama › Servis | Durum; başlat, durdur, yeniden başlat; açılışta başlatmayı aç/kapat; **Canlı günlük** düğmesi Günlükler → Servis günlüğü sekmesini açar |
-| Sistem | Servis ve tanılama › Tanılama | Gruplar: **Rapor ve donanım**, **Klavye ve fare testleri**, Gelişmiş görünümde **Geliştirici araçları**. **Tam tanı** (her şeyi denetleyip raporu günlük klasörüne yazar) ve **Tanı paketini indir (zip)** / **Tek dosya olarak indir (.md)** / **Panoya kopyala (.md)**, dosya gönderilemiyorsa **Kısa tanı**, bkz. [Günlük klasörü ve tam tanı](#tani); bu bilgisayarın donanımı; Hızlı Geçiş testi ve klavye takibi testi (isteğe bağlı olarak servis test süresince durdurulup sonra başlatılır). Gelişmiş görünümde ayrıca: config denetimi, cihazları ve monitörleri listele, bir monitörün girişini değiştir, monitör tanısı (Linux), canlı imleç konumu, tuşları serbest bırak, **Terminal** (kovmate komutlarını art arda yazıp çalıştırma, ↑/↓ önceki komutlar, Ctrl+C / Durdur) |
-| Sistem | Ayarlar | **Görünüm** (dil, açık/koyu/sistem, görünüm Basit/Gelişmiş, renk teması, pencere ve panel boyutları: sürüklenerek değiştirilen genişlik ve yükseklikler sonraki açılışta da kalır; “Varsayılan boyutlara dön”), **Ortak klasör** (bkz. [Uçan pano](#ucan-pano)), **İçe/dışa aktar** (bütün ayarlar tek dosyada, config zip'i, ortak klasör) |
-| Sistem | Servis ve tanılama › Günlükler | **Servis günlüğü** (son N satır, canlı; **Temizle** yalnız pencereyi boşaltır, Windows'ta **Sil** geçmişi siler; Linux'ta günlüğü journald tutar) ve **İşlem günlüğü** (uygulamadan yapılan her işlem: komutlar, kaydetme, içe aktarma, indirme, elle düzenleme, geçmiş işlemleri; ayrıntı için satıra tıklanır) sekmeleri; sağda **Günlük ayarları**. İşlem tablosunun sütunları başlıktaki çizgiden sürüklenerek genişler. İkisi de açıkken kendiliğinden yenilenir; **Yenile** hemen yeniler; **Seçenekler ▾** menüsünde **↓ Yeni üstte / ↑ Yeni altta** sırayı değiştirir ve seçim hatırlanır. Pencere büyütülünce bütün işlemler görünür |
+| | Ana sayfa | **Başlarken** (Basit görünümde, ilk kullanımda adım adım: bu bilgisayarı seç, monitörleri algıla, ilk kenarı ekle, kaydet), uyarılar (servis çalışmıyor, yapılandırma hatası, kaydedilmemiş değişiklik), **Masam şu an** ve yanında **Sık kullanılanlar** (dar pencerede alt alta) (masa çizimi: her monitör gösterdiği bilgisayarın rengiyle, adı ve kanal numarasıyla; monitöre tıklayınca diğer bilgisayara geçer, üç ve daha çok bilgisayarda hedef seçilir; klavye ve fare bağlantı gibi bağlı oldukları bilgisayarı gösterir, bu bilgisayardaysa tıklayınca birlikte geçer; ayrı ayrı yalnız Gelişmiş görünümde), **Sık kullanılanlar** (tek tıklık düğmeler: “Her şey → X”, “Klavye ve fare → X”, monitörler, hazır monitör ayarları; **+ Ekle** ile listeden eklenir, **Düzenle** ile sıralanır ve çıkarılır, **Varsayılan düzen** ilk hâline döndürür; şu anki durum ✓ ile; Gelişmiş görünümde ▾ ile bu seferlik yalnız klavye ya da yalnız fare), altta yan yana bu bilgisayardaki tetikleyicilerin özeti ve servis |
+| | Masamı düzenle | Masanızın temel ayarları; ilk kurulumda adı **Masamı kur**'dur ve adım adım ilerler, sonra sekmeli ya da tek sayfadır: bilgisayarlar (ekle/sil), monitörler (tara, elle ekle, seri no), monitörlerin hangi girişine hangi bilgisayarın bağlı olduğu, varsayılan monitör, nasıl geçileceği (kenar/köşe, Hızlı Geçiş tuşları, fare takibi). Sekmelerin altındaki **Ayrıntılı ayarlar** bağlantıları ilgili sayfayı açar; bkz. [Yeni bilgisayar](#yeni-bilgisayar) |
+| Masam (Gelişmiş) | Bilgisayarlar ve Monitörler, Davranış, Dosyalar ve Aktarma | Aşağıdaki ayar sayfaları |
+| Geçiş tetikleyicileri (Gelişmiş) | Kenar ve köşeler, Klavye ve Fare | Aşağıdaki ayar sayfaları |
+| Sistem | Servis ve Tanılama › Servis | Durum; başlat, durdur, yeniden başlat; açılışta başlatmayı aç/kapat; **Canlı günlük** düğmesi Günlükler → Servis günlüğü sekmesini açar |
+| Sistem | Servis ve Tanılama › Tanılama | Gruplar: **Rapor ve donanım**, **Klavye ve fare testleri**, Gelişmiş görünümde **Geliştirici araçları**. **Tam tanı** (her şeyi denetleyip raporu günlük klasörüne yazar) ve **Tanı paketini indir (zip)** / **Tek dosya olarak indir (.md)** / **Panoya kopyala (.md)**, dosya gönderilemiyorsa **Kısa tanı**, bkz. [Günlük klasörü ve tam tanı](#tani); bu bilgisayarın donanımı; Hızlı Geçiş testi ve klavye takibi testi (isteğe bağlı olarak servis test süresince durdurulup sonra başlatılır). Gelişmiş görünümde ayrıca: yapılandırma denetimi, cihazları ve monitörleri listele, bir monitörün girişini değiştir, monitör tanısı (Linux), canlı imleç konumu, tuşları serbest bırak, **Terminal** (kovmate komutlarını art arda yazıp çalıştırma, ↑/↓ önceki komutlar, Ctrl+C / Durdur; altında komut satırı karşılıkları) |
+| Sistem | Ayarlar | **Görünüm** (dil, açık/koyu/sistem, görünüm Basit/Gelişmiş, renk teması, pencere ve panel boyutları: sürüklenerek değiştirilen genişlik ve yükseklikler sonraki açılışta da kalır; “Varsayılan boyutlara dön”), **Ortak klasör** (bkz. [Uçan pano](#ucan-pano)), **Uygulama ayarlarını aktar** (dil, güncelleme kaynağı ve aralığı, tema, görünüm, sayfa düzenleri, pencere boyutları ve Sık kullanılanlar başka bilgisayara dosyayla taşınır; masanızın yapılandırması **Dosyalar ve Aktarma** sayfasından) |
+| Sistem | Servis ve Tanılama › Günlükler | **Servis günlüğü** (son N satır, canlı; **Temizle** yalnız pencereyi boşaltır, Windows'ta **Sil** geçmişi siler; Linux'ta günlüğü journald tutar) ve **İşlem günlüğü** (uygulamadan yapılan her işlem: komutlar, kaydetme, içe aktarma, indirme, elle düzenleme, geçmiş işlemleri; ayrıntı için satıra tıklanır) sekmeleri; sağda **Günlük ayarları**. İşlem tablosunun sütunları başlıktaki çizgiden sürüklenerek genişler. İkisi de açıkken kendiliğinden yenilenir; **Yenile** hemen yeniler; **Seçenekler ▾** menüsünde **↓ Yeni üstte / ↑ Yeni altta** sırayı değiştirir ve seçim hatırlanır. Pencere büyütülünce bütün işlemler görünür |
 | Sistem | Hakkında | Sürüm, işletim sistemi (sürüm ve derleme numarasıyla), **Güncelle** (yeni sürüme bakar, varsa kurar), yanındaki ⚙ ile güncelleme ayarları (kaynak, elle / otomatik; bkz. [Güncelleme](#guncelleme)), sürüm sayfası ve GitHub adresi, kaldırma yolu; Gelişmiş görünümde ayrıca **Kurulum ayrıntıları** düğmesi (yanda açılır: klasörler ve dosyalar ağaç olarak; dosya adına tıklayınca dosya gezgini açılır) |
 
 **Görünüm** (Sistem → Ayarlar ya da menünün altındaki bağlantı): **Basit / Gelişmiş**. Yalnız ne kadarının
@@ -402,29 +399,27 @@ gösterildiğini değiştirir; ayarlar ve dosyalar aynıdır. Basit görünümde
 yanındaki ⓘ işaretindedir (üzerine gelince görünür). Bir sayfada görünmeyen ayarlar varsa sayfanın altında
 “Gelişmiş görünümde N öğe daha var” satırı çıkar; bunlardan varsayılandan farklı olanlar sayılır ve
 **Göster** onları yalnız o sayfada açar. Komut satırı karşılıkları (`kovmate …`), dosya yolları,
-donanım ayarları, hazır monitör ayarları ve **✎ Elle düzenle** yalnız Gelişmiş görünümündedir. Görünüm bu bilgisayara
+donanım ayarları, hazır monitör düzenleri ve **✎ Elle düzenle** yalnız Gelişmiş görünümündedir. Görünüm bu bilgisayara
 özeldir (`settings.json` → `ui_level`); kaydı olmayan kurulum Gelişmiş, **Masamı kur** ile yeni
 oluşturulan Basit açılır.
 
 Komutlar düğmelerle çalışır; çıktı sayfadaki konsolda canlı akar. Kendiliğinden bitmeyen komutlar
 (canlı günlük, imleç konumu) **Durdur** ile kesilir.
 
-Monitör ve cihaz komutları **kaydedilmiş** config'i kullanır; kaydedilmemiş ayar değişikliği
+Monitör ve cihaz komutları **kaydedilmiş** yapılandırmayı kullanır; kaydedilmemiş ayar değişikliği
 varsa sayfada uyarı çıkar. Aynı anda tek komut çalışır. Çıktı konsollarında satırlar düzeye göre
 renklidir (bilgi normal, uyarı sarı, hata kırmızı, ayrıntı/debug soluk). Her günlük penceresinin üst satırı
 aynıdır: solda başlık, **● Canlı** (yanında son yenileme saati) ve **Seçenekler ▾**; sağda pencereye
 göre **Kopyala**, **Yenile**, **Temizle** (yalnız pencereyi boşaltır, kayıt silinmez) ve **Sil** (kaydın geçmişini siler,
 önce sorar). Seçenekler menüsünde filtre (metin kutusu ve renklerin açıklaması da olan **Bilgi / Uyarı / Hata / Ayrıntı**
 düğmeleri; işlem günlüğünde Tümü / Başarılı / Hatalı), satır sayısı ve sıra bulunur; seçim yapılınca açık kalır. Filtre
-etkinken düğme renklenir ve seçileni yazar, **Filtreyi temizle** hepsini geri açar. Sistem → Servis ve tanılama → Günlükler → Günlük ayarları işlem
+etkinken düğme renklenir ve seçileni yazar, **Filtreyi temizle** hepsini geri açar. Sistem → Servis ve Tanılama → Günlükler → Günlük ayarları işlem
 günlüğüne de uygulanır: “Günlük tutma” işlem kaydetmez, “Son N gün” eskileri siler; işlem günlüğünde en çok yaklaşık son 1000 işlem kalır. Terminal yalnız kovmate komutlarını çalıştırır (kabuk
 değildir).
 
-Sistem → Ayarlar'da **dil** (TR / EN; `common_config.toml`'a yazılır, tüm bilgisayarlar; bir bilgisayar için ayrı
-seçmek Davranış sayfasında),
-**tema** (Açık / Koyu / Sistem; yalnız bu bilgisayar, `settings.json`), **renk teması** ve **görünüm**
-(Basit / Gelişmiş; yalnız bu bilgisayar) seçilir. Tema değişikliği bir config dosyasını
-değiştirmediği için “kaydedilmemiş değişiklik” sayılmaz.
+Sistem → Ayarlar'da **dil** (TR / EN), **tema** (Açık / Koyu / Sistem), **renk teması** ve **görünüm**
+(Basit / Gelişmiş) seçilir. Bunlar yalnız bu bilgisayar içindir (`settings.json`), hemen kaydedilir ve yapılandırma dosyalarını
+değiştirmez.
 
 **Sayfa düzeni:** Ana sayfa dışındaki bölümlü sayfalarda sağ üstteki simgeli kayan düğme bölümleri sekmelerde (soldaki simge) ya da tek sayfada alt alta (sağdaki simge) gösterir; tıklanır ya da sürüklenir; seçim bütün sayfalar için geçerlidir ve bu bilgisayarda hatırlanır.
 
@@ -432,31 +427,31 @@ Ayar sayfaları:
 
 | Sayfa | Ne yapılır |
 |---|---|
-| Bilgisayarlar ve monitörler | Masadaki düzen: monitörler (sürükleyerek yerleştirilir), hangi monitörün hangi bilgisayara hangi girişle (DisplayPort, HDMI...) bağlı olduğu, klavyedeki 1/2/3 tuşlarının hangi bilgisayarı seçtiği. Bağlantılar **hat çekerek** de yapılır: monitörün ya da bilgisayarın yuvarlak ucundan diğerine sürükleyince hangi girişe takılı olduğu sorulur; klavye ya da faredeki 1/2/3 tuşundan bir bilgisayara sürükleyince o tuş o bilgisayarı seçer (o kanaldaki bilgisayarla yer değiştirir; girişler, tetikleyiciler ve yerleşimler bilgisayarla gider; Ctrl+Z geri alır). Gelişmiş görünümde sayfanın altında kapalı **Hazır monitör ayarları** bölümü: “sol Ubuntu, sağ Windows” gibi adlandırılmış ayarlar; monitöre tıklayarak bilgisayar seçilir; bir kısayola, kenar/köşeye ya da Hızlı Geçiş tuşuna bağlanınca monitörler tek hareketle farklı bilgisayarlara dağıtılır. Ayar tüm monitörleri tek bir bilgisayara geçiriyorsa klavye ve fare de o bilgisayara geçer (kart üzerindeki kutuyla kapatılabilir). “Algıla” bu bilgisayara bağlı monitörleri seri numaralarıyla bulur. Bir bilgisayara tıklayınca açılan panelden o bilgisayarın `config_<Ad>.toml`'u **içe aktarılır**; dosyayı çizimde bilgisayarın üzerine **sürükleyip bırakmak** da olur. Dosya başka kanalın config'iyse sorulur. Bilgisayar panelinde **Tür**: Masaüstü ya da Dizüstü (bkz. [Dizüstü](#dizustu)). |
+| Bilgisayarlar ve Monitörler | Masadaki düzen: monitörler (sürükleyerek yerleştirilir), hangi monitörün hangi bilgisayara hangi girişle (DisplayPort, HDMI...) bağlı olduğu, klavyedeki 1/2/3 tuşlarının hangi bilgisayarı seçtiği. Bağlantılar **hat çekerek** de yapılır: monitörün ya da bilgisayarın yuvarlak ucundan diğerine sürükleyince hangi girişe takılı olduğu sorulur; klavye ya da faredeki 1/2/3 tuşundan bir bilgisayara sürükleyince o tuş o bilgisayarı seçer (o kanaldaki bilgisayarla yer değiştirir; girişler, tetikleyiciler ve yerleşimler bilgisayarla gider; Ctrl+Z geri alır). Gelişmiş görünümde sayfanın altında kapalı **Hazır monitör ayarları** bölümü: “sol Ubuntu, sağ Windows” gibi adlandırılmış ayarlar; monitöre tıklayarak bilgisayar seçilir; bir kısayola, kenar/köşeye ya da Hızlı Geçiş tuşuna bağlanınca monitörler tek hareketle farklı bilgisayarlara dağıtılır. Ayar tüm monitörleri tek bir bilgisayara geçiriyorsa klavye ve fare de o bilgisayara geçer (kart üzerindeki kutuyla kapatılabilir). “Algıla” bu bilgisayara bağlı monitörleri seri numaralarıyla bulur. Bir bilgisayara tıklayınca açılan panelden o bilgisayarın `config_<Ad>.toml`'u **içe aktarılır**; dosyayı çizimde bilgisayarın üzerine **sürükleyip bırakmak** da olur. Dosya başka kanalın yapılandırmasıysa sorulur. Bilgisayar panelinde **Tür**: Masaüstü ya da Dizüstü (bkz. [Dizüstü](#dizustu)). |
 | Kenar ve köşeler | Her bilgisayarın ekran düzeni ve bölgeleri. Ekranın köşesindeki, kenarındaki ya da ortasındaki + işaretine tıklayarak bölge eklenir; her bölge için hedef bilgisayar, geçecek cihazlar, monitörler ve bekleme süresi seçilir. İki monitörün birleştiği yerdeki bölgeler için uyarı gösterilir. |
-| Klavye ve fare | Üç bölüm: **Hızlı Geçiş tuşları** (1/2/3 tuşlarının her biri için başka bilgisayardayken basılınca ve o bilgisayardayken tekrar basılınca ne geçeceği; altında tuşları kimin yönettiği ve klavye takibi), **Kısayollar** (ipuçları açıklamanın hemen altında; tuş kombinasyonu basılarak kaydedilir; hedef bilgisayar ya da hazır monitör ayarı seçilir) ve **Fare** (kanal düğmesiyle geçince monitör ve klavyenin de gelmesi `follow_mouse`, başparmak düğmesiyle geçiş `mouse_switch_button`; bkz. [Fareyle geçiş](#fare-gecis)). |
+| Klavye ve Fare | Üç bölüm: **Hızlı Geçiş tuşları** (1/2/3 tuşlarının her biri için başka bilgisayardayken basılınca ve o bilgisayardayken tekrar basılınca ne geçeceği; altında tuşları kimin yönettiği ve klavye takibi), **Kısayollar** (ipuçları açıklamanın hemen altında; tuş kombinasyonu basılarak kaydedilir; hedef bilgisayar ya da hazır monitör ayarı seçilir) ve **Fare** (kanal düğmesiyle geçince monitör ve klavyenin de gelmesi `follow_mouse`, başparmak düğmesiyle geçiş `mouse_switch_button`; bkz. [Fareyle geçiş](#fare-gecis)). |
 | Davranış | Üç grup: **Geçiş davranışı** (monitörlerle klavye/fare birlikte geçsin mi, elle geçişte geçecek monitör, yalnız kovmate'in görüldüğü bilgisayarlara kendiliğinden geçiş), **Zamanlama** (Gelişmiş: bekleme ve iki geçiş arası süreler, kilit ekranı, bölgelerde varsayılan cihazlar), **Donanım** (Gelişmiş: monitör girişini önce okuma, imleç okuma aralığı ve kaynağı, alıcı/klavye/fare seçimi). Varsayılandan farklı değerin yanında ● çıkar; tıklayınca varsayılana döner. |
-| Profil | Basit görünümde kaydetme ve içe/dışa aktarma; yazılacak dosyalardan birine tıklayınca içeriği hemen altında açılır, yeniden tıklayınca ya da ✕ ile kapanır. Gelişmiş görünümde solda dosya sekmeleri: `common_config.toml` ve her bilgisayarın `config_<Ad>.toml`'u; önizleme, revizyon, denetim ve **✎ Elle düzenle** (dosya olduğu gibi, açıklamalarıyla yazılır; önce denetlenir). Durum işaretleri: yeşil ✓ kayıtlı hâliyle aynı, sarı ● değişti, gri ? belirsiz (o bilgisayarın config'i henüz okunmadı; dosyası yazılmaz), kırmızı ✗ hata, – kullanılmıyor. Sağ üstte ayrı bir bölümde **İçe/dışa aktar** (dosya içe aktarma, düzeni dışa aktarma, **Tüm config dosyalarını indir (zip)**: `common_config.toml` ve tüm `config_<Ad>.toml` tek zip'te; diğer bilgisayarda İçe aktar ile zip seçilince içindeki tüm config'ler birlikte alınır, sonra Kaydet); altında sekmeler: **Bu bilgisayar** (yazılacak dosyalar ve Kaydet), **Diğer bilgisayarlar** (dağıtma, tek tek indirme). |
+| Dosyalar ve Aktarma | Masanızın yapılandırması yalnız bu sayfadan aktarılır. Basit görünümde solda **Yapılandırma dosyaları** (kaydetme), sağda **İçe/dışa aktar**; yazılacak dosyalardan birine tıklayınca içeriği hemen altında açılır, yeniden tıklayınca ya da ✕ ile kapanır. Gelişmiş görünümde solda dosya sekmeleri: `common_config.toml` ve her bilgisayarın `config_<Ad>.toml`'u; önizleme, revizyon, denetim ve **✎ Elle düzenle** (dosya olduğu gibi, açıklamalarıyla yazılır; önce denetlenir). Durum işaretleri: yeşil ✓ kayıtlı hâliyle aynı, sarı ● değişti, gri ? belirsiz (o bilgisayarın yapılandırması henüz okunmadı; dosyası yazılmaz), kırmızı ✗ hata, – kullanılmıyor. Sağda **İçe/dışa aktar** (dosya içe aktarma, düzeni dışa aktarma, **Tüm yapılandırma dosyalarını indir (zip)**: `common_config.toml` ve tüm `config_<Ad>.toml` tek zip'te; diğer bilgisayarda İçe aktar ile zip seçilince içindeki tüm yapılandırmalar birlikte alınır, sonra Kaydet); **Diğer bilgisayarların dosyalarını tek tek indir** satırı dosyaları ayrı ayrı verir. Kaydet, dosyaların altındadır. |
 
 Nasıl çalışır:
 
-- Ayarlar config klasöründedir (bkz. [Config dosyaları](#config-dosyasi)): **`common_config.toml`**
+- Ayarlar yapılandırma klasöründedir (bkz. [Yapılandırma dosyaları](#config-dosyasi)): **`common_config.toml`**
   tüm bilgisayarlarda aynıdır; her bilgisayarın **`config_<Ad>.toml`** dosyası vardır.
 - Uygulama **tüm düzeni** tek yerde tutar: bir bilgisayara tıklayıp onun ayarlarını
   yapabilirsiniz. “Kaydet” değişen dosyaları (ortak dosya ve bilinen tüm bilgisayarlarınki) bu
   klasöre yazar.
 - Dağıtmak için klasördeki `common_config.toml` ve `config_*.toml` dosyalarını diğer bilgisayarların
-  config klasörüne kopyalayın; orada Servis → Yeniden başlat. Klasör açılışta okunur: başka
+  yapılandırma klasörüne kopyalayın; orada Servis → Yeniden başlat. Klasör açılışta okunur: başka
   bilgisayardan gelen ya da elle değiştirilen dosyalar uygulamaya kendiliğinden alınır.
 - İnce ayarı bir bilgisayarın üzerinde de yapabilirsiniz (uygulamayı orada açıp). Sonra merkezden
   dağıtacaksanız önce o bilgisayarın güncel `config_<Ad>.toml`'unu bu klasöre kopyalayın (ya da
   bilgisayarın üzerine sürükleyin); yoksa o bilgisayardaki servis, kendi ince ayarlarının
-  kaybolduğunu fark edip uyarır (bkz. [Profil geçmişi](#gecmis)).
+  kaybolduğunu fark edip uyarır (bkz. [Yapılandırma geçmişi](#gecmis)).
 - Hiç okunmamış bir bilgisayarın `config_<Ad>.toml`'u yazılmaz ve indirilmez: oradaki bölgeler
   bilinmediği için gerçek dosyanın yerine geçip onları silerdi.
 - Dosyaların ilk satırında bir **damga** vardır: revizyon, tarih, hangi bilgisayarda yazıldığı.
   Revizyon yalnız içerik değişince artar; değişmeyen dosya bayt bayt aynı yazılır.
-- **Kaydet** düğmesi ve “Kaydedilmemiş değişiklikler” uyarısı yalnız bir config dosyasının
+- **Kaydet** düğmesi ve “Kaydedilmemiş değişiklikler” uyarısı yalnız bir yapılandırma dosyasının
   ayarları gerçekten değişecekse görünür. Değiştirip eski değere döndürmek ya da geri almak
   kaydedilecek bir şey bırakmaz. Yalnız açıklama satırları farklı olan dosya (ör. eski sürümün
   ürettiği) değişmiş sayılmaz ve kaydedilirken olduğu gibi bırakılır.
@@ -470,12 +465,12 @@ Nasıl çalışır:
 - Uygulama düzeni `setup.json`'da saklar (diğer bilgisayarların içe aktarılan ayarları dahil).
   Açılışta bu bilgisayarın dosyaları elle değişmişse onlar yeniden okunur.
 - Ekran koordinatları için “Ekran düzenini bu bilgisayardan al” en doğru sonucu verir; diğer
-  bilgisayarların ekranları içe aktarılan config'ten gelir ya da elle ayarlanır.
+  bilgisayarların ekranları içe aktarılan yapılandırmadan gelir ya da elle ayarlanır.
 - Windows “Çoğalt” modunda iki monitörü tek ekran olarak bildirir. Bu moddayken ekran düzeni
   alınırsa, artık var olmayan ekrandaki bölgeler eski koordinatlarıyla serbest alan olarak
   bırakılır ve uyarı gösterilir; başka bir ekrana kaydırılmaz.
-- **Dil:** Sistem → Ayarlar → **TR / EN**. Seçim `common_config.toml`'a
-  yazılır (tüm bilgisayarlar); Kaydet gerekmez; arayüz hemen değişir, servis iletileri servis
+- **Dil:** Sistem → Ayarlar → **TR / EN**. Yalnız bu bilgisayar
+  içindir; Kaydet gerekmez; arayüz hemen değişir, servis iletileri servis
   yeniden başlayınca.
 - **Geri al / Yinele:** üst çubuktaki düğmeler ya da Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z). Kaydettikten
   sonra da geri alınabilir; dosyaların revizyon damgaları geri alınmaz.
@@ -488,10 +483,10 @@ Nasıl çalışır:
 ### Uçan pano
 
 İki bilgisayar aynı ağda olmasa bile, ikisinin de erişebildiği bir klasör (ağ paylaşımı ya da eşitlenen bir klasör)
-varsa kopyaladığınız metin o klasör üzerinden diğer bilgisayara taşınır. Önce **Sistem → Ayarlar → Ortak klasör**'de her
-bilgisayar için klasörün o bilgisayardaki yolunu yazın (`\\sunucu\pay\klasör`, `smb://sunucu/pay/klasör` ya da
-`/mnt/pay/klasör`), her bilgisayarda **Klasörü dene**'ye basıp kaydedin. **Kullan** kutusu kaldırılan bilgisayar
-ortak klasörü kullanmaz, yazılan yol silinmez. En az iki bilgisayar klasörü görünce sol menüde
+varsa kopyaladığınız metin o klasör üzerinden diğer bilgisayara taşınır. Önce her
+bilgisayarda **Sistem → Ayarlar → Ortak klasör**'de klasörün o bilgisayardaki yolunu yazıp (`\\sunucu\pay\klasör`, `smb://sunucu/pay/klasör` ya da
+`/mnt/pay/klasör`) **Klasörü dene**'ye basın. Yol hemen kaydedilir, başka
+bilgisayara taşınmaz. **Bu bilgisayarda ortak klasörü kullan** kutusunu kaldırınca yazılan yol silinmez. En az iki bilgisayar klasörü görünce sol menüde
 **Uçan pano** çıkar; orada **Ayarlar** sekmesinde her bilgisayarı açın.
 
 - **Kısayolla (varsayılan):** metni seçip **Ctrl+Alt+C** ile kopyalayıp gönderin, diğer bilgisayarda
@@ -504,7 +499,7 @@ ortak klasörü kullanmaz, yazılan yol silinmez. En az iki bilgisayar klasörü
   diğerlerininkini orada kovmate çalışırken siler.
 - Yalnız metin taşınır, en çok 20.000 karakter. Parola yöneticisinin işaretlediği kopyalar gönderilmez.
 - **Şifreleme** (Gelişmiş görünüm, varsayılan kapalı): klasöre başkaları da erişebiliyorsa açın, her bilgisayarda aynı
-  parolayı girin. Parola bilgisayardan çıkmaz, ayar dosyalarına ve tanı raporuna yazılmaz.
+  parolayı girin. Parola bilgisayardan çıkmaz, yapılandırma dosyalarına ve tanı raporuna yazılmaz.
 
 Kısayolların çalışmadığı yerler: yönetici olarak çalışan pencereler (Windows), uzak masaüstü / Citrix pencereleri,
 Ctrl+Insert / Shift+Insert'i tanımayan birkaç program. Kopyalarken seçim alınamazsa yalnız son 30 saniyede Ctrl+C ile
@@ -515,20 +510,19 @@ açın; GNOME dışındaki Linux masaüstlerinde yalnız otomatik seçenek çal�
 
 <a id="ortak-profil"></a>
 
-### Profili ortak klasörle taşıma
+### Yapılandırmayı ortak klasörle taşıma
 
-Bilgisayarlarda ortak klasör yazılıysa ayarları dosya kopyalamadan taşıyabilirsiniz: **Profil → İçe/dışa aktar → Ortak klasörle**.
+Bilgisayarlarda ortak klasör yazılıysa yapılandırmayı dosya kopyalamadan taşıyabilirsiniz: **Dosyalar ve Aktarma → İçe/dışa aktar → Ortak klasörle**.
 
-- **Ortak klasöre gönder:** kaydedilmiş ayarları klasöre koyar. **Ortak klasöre de kaydet** seçilirse Kaydet'ten sonra kendisi gider.
-- **Elle dışa aktarma** (tüm ayarlar, düzen, zip) dosyayı ortak klasörün `kovmate-export` alt klasörüne yazar; isterseniz bu bilgisayara da indirirsiniz.
+- **Ortak klasöre gönder:** kaydedilmiş yapılandırmayı klasöre koyar. **Ortak klasöre de kaydet** seçilirse Kaydet'ten sonra kendisi gider.
+- **Elle dışa aktarma** (yapılandırma yedeği, düzen, zip) dosyayı ortak klasörün `kovmate-export` alt klasörüne yazar; isterseniz bu bilgisayara da indirirsiniz.
   Ortak klasör yoksa ya da ulaşılamıyorsa dosya eskisi gibi indirilir.
-- **Günlükler:** Sistem → Servis ve tanılama → Günlükler'de **Aktar** günlüğün o anki hâlini aynı alt klasöre kopyalar (dosya adında bilgisayarın adı vardır).
+- **Günlükler:** Sistem → Servis ve Tanılama → Günlükler'de **Aktar** günlüğün o anki hâlini aynı alt klasöre kopyalar (dosya adında bilgisayarın adı vardır).
   Tanılama'daki tanı dosyaları (zip, .md) da oraya gider. Bu dosyaları klasörü gören herkes okuyabilir.
-- Diğer bilgisayarda kovmate açılınca **Yeni profil var** görünür. **Farkları gör ve al** nelerin değişeceğini gösterir; **Al**'a basmadan hiçbir şey
-  değişmez. Önceki ayarlar Profil geçmişinde kalır.
-- Profil güncelleme adresini de değiştiriyorsa eski adresin kalıp kalmayacağı ayrıca sorulur.
+- Diğer bilgisayarda kovmate açılınca **Yeni yapılandırma var** görünür. **Farkları gör ve al** nelerin değişeceğini gösterir; **Al**'a basmadan hiçbir şey
+  değişmez. Önceki yapılandırma Yapılandırma geçmişinde kalır.
 - İki bilgisayarda da değişiklik yapıldıysa hangisinin kalacağını siz seçersiniz.
-- Ortak ayarlar taşınır. Her bilgisayarın kendi dosyası (bölgeler, ince ayarlar) klasörde yalnız yedek olarak durur.
+- Ortak yapılandırma taşınır; uygulama ayarları (dil, güncelleme, ortak klasörün yolu) taşınmaz. Her bilgisayarın kendi dosyası (bölgeler, ince ayarlar) klasörde yalnız yedek olarak durur.
 
 <a id="servis"></a>
 
@@ -537,29 +531,29 @@ Bilgisayarlarda ortak klasör yazılıysa ayarları dosya kopyalamadan taşıyab
 | Komut | Ne yapar |
 |---|---|
 | `kovmate status` | Servis çalışıyor mu, açılışta başlıyor mu, sürüm, son günlük satırları |
-| `kovmate restart` | Config'i kontrol eder, servisi yeniden başlatır, yeni günlük satırlarını gösterir |
+| `kovmate restart` | Yapılandırmayı kontrol eder, servisi yeniden başlatır, yeni günlük satırlarını gösterir |
 | `kovmate stop` | Servisi durdurur (Hızlı Geçiş tuşları serbest bırakılır) |
-| `kovmate start` | Servisi başlatır (önce config'i kontrol eder) |
+| `kovmate start` | Servisi başlatır (önce yapılandırmayı kontrol eder) |
 | `kovmate pause [dakika]` | Servisi duraklatır: çalışmaya devam eder ama hiçbir geçiş yapmaz, Hızlı Geçiş tuşları klavyeye bırakılır. Dakika verilmezse “Devam et”e kadar. Bkz. [Güvenlik ve duraklatma](#guvenlik) |
 | `kovmate resume` | Duraklatmayı kaldırır |
 | `kovmate cookies` | Klavye ve farenin kanal işaretlerini (CHANGE_HOST çerezleri) ve bu bilgisayarın kaydını yalnız okur |
 | `kovmate disable` | Servisi durdurur ve açılışta başlatmayı kapatır; program kurulu kalır |
 | `kovmate enable` | Açılışta başlatmayı açar ve servisi başlatır |
 | `kovmate log` | Günlüğün son satırları (`-n 100` satır sayısı, `-f` canlı izleme) |
-| `kovmate check` | Config'i doğrular; hangi bölge ve kısayolların kullanılacağını listeler |
+| `kovmate check` | Yapılandırmayı doğrular; hangi bölge ve kısayolların kullanılacağını listeler |
 | `kovmate setup` | Uygulamayı tarayıcıda açar; bkz. [Uygulama](#ayar-uygulamasi) |
-| `kovmate history` | Profil geçmişi; bkz. [Profil geçmişi](#gecmis) |
-| `kovmate restore <no>` | Geçmişteki bir config'i geri yükler |
+| `kovmate history` | Yapılandırma geçmişi; bkz. [Yapılandırma geçmişi](#gecmis) |
+| `kovmate restore <no>` | Geçmişteki bir yapılandırmayı geri yükler |
 | `kovmate update [--check] [-y]` | Yeni sürüme bakar ve sorarak kurar; `--check`: yalnız bakar, `-y`: sormaz. `--list`: kaynaktaki sürümler, `--to <sürüm>`: belirli bir sürümü kurar. `--source <adres ya da klasör>` kaynağı, `--mode manual\|auto` elle / otomatik ayarını yazar; bkz. [Güncelleme](#guncelleme) |
-| `kovmate diagnose [--zip] [--md]` | Tam tanı: sürüm, sistem, config, devreye alma, donanım, ekranlar, servis, son günlük ve işlem günlüğü tek raporda; `logs/diagnose-<tarih>.txt` olarak yazılır. `--zip`: günlük klasörü + config tek zip (İndirilenler'e); `--md`: aynısı tek Markdown dosyası (`logs/`'a, zip gönderilemiyorsa); bkz. [Günlük klasörü ve tam tanı](#tani) |
+| `kovmate diagnose [--zip] [--md]` | Tam tanı: sürüm, sistem, yapılandırma, devreye alma, donanım, ekranlar, servis, son günlük ve işlem günlüğü tek raporda; `logs/diagnose-<tarih>.txt` olarak yazılır. `--zip`: günlük klasörü + yapılandırma tek zip (İndirilenler'e); `--md`: aynısı tek Markdown dosyası (`logs/`'a, zip gönderilemiyorsa); bkz. [Günlük klasörü ve tam tanı](#tani) |
 | `kovmate diagnose --brief [dk]` | Kısa tanı: bulgular, durum ve son dakikaların günlüğü (varsayılan 30) ekrana yazılır; adlar gizlenir, dosya oluşmaz |
 | `kovmate hardware` | Bu bilgisayardaki alıcı, Bluetooth cihazları, klavye, fare (rolüyle), monitörler (dahili ekran, DDC/CI) ve bilgisayar türü |
-| `kovmate activate [--force]` | Config'in bu bilgisayarın donanımına uyduğunu denetleyip devreye alır (`--force`: uymasa da); bkz. [Yeni bilgisayar](#yeni-bilgisayar) |
+| `kovmate activate [--force]` | Yapılandırmanın bu bilgisayarın donanımına uyduğunu denetleyip devreye alır (`--force`: uymasa da); bkz. [Yeni bilgisayar](#yeni-bilgisayar) |
 | `kovmate uninstall` | Kaldırır; bkz. [Kaldırma](#kaldirma) |
 | `kovmate` | Seçenek verilmezse `status` gibi davranır |
 | `kovmate --help` | Tüm komutlar |
 
-**Ayar değişikliğinden sonra** `kovmate restart` çalıştırın. Config hatalıysa hata
+**Ayar değişikliğinden sonra** `kovmate restart` çalıştırın. Yapılandırma hatalıysa hata
 satır bilgisiyle gösterilir ve servise dokunulmaz; servis eski ayarlarla çalışmaya devam
 eder. Uygulamada: Servis → Yeniden başlat.
 
@@ -596,12 +590,12 @@ ayarını `"native"` yapın; aksi hâlde servis ile test aynı anda tepki verir.
 |---|---|
 | `kovmate display list` | Monitörler, seri numaraları, şu anki ve desteklenen girişler |
 | `kovmate display set <monitör> <giriş>` | Elle giriş değiştir, ör. `display set SERIAL-RIGHT hdmi1` (zaten o girişteyse göndermez; `-f` her durumda gönderir) |
-| `kovmate display switch <kanal> [ekran ...]` | Config'deki ekranları kanala geçirir (ekran verilmezse hepsi) |
-| `kovmate display layout <ad>` | Config'deki düzeni uygular |
+| `kovmate display switch <kanal> [ekran ...]` | Yapılandırmadaki ekranları kanala geçirir (ekran verilmezse hepsi) |
+| `kovmate display layout <ad>` | Yapılandırmadaki düzeni uygular |
 | `kovmate display diag` | Linux: monitör bulunamazsa tanı bilgisi |
 
 Monitör adı yerine seri numarası, model, bağlantı adı ya da `display list`'teki sıra numarası
-verilebilir. `display switch` ve `display layout` config'deki `[[display]]` / `[[layout]]`
+verilebilir. `display switch` ve `display layout` yapılandırmadaki `[[display]]` / `[[layout]]`
 tanımlarını kullanır.
 
 [↑ İçindekiler](#icindekiler)
@@ -610,19 +604,23 @@ tanımlarını kullanır.
 
 <a id="yapilandirma"></a>
 
-## 4. Yapılandırma (config)
+## 4. Yapılandırma
 
-Ayar değiştirdikten sonra `kovmate check` ile doğrulayıp `kovmate restart`
+**Yapılandırma ve uygulama ayarları ayrıdır:** _yapılandırma_ masanızdır (bilgisayarlar, monitörler, nasıl geçileceği;
+`common_config.toml` ve `config_<Ad>.toml`), _uygulama ayarları_ kovmate'in bu bilgisayardaki tercihleridir (dil,
+güncelleme, ortak klasörün yolu, tema, görünüm, sayfa düzenleri; `settings.json`). İkisi ayrı yedeklenir ve taşınır.
+
+Dosyayı elle değiştirdikten sonra `kovmate check` ile doğrulayıp `kovmate restart`
 çalıştırın.
 
 <a id="config-dosyasi"></a>
 
-### Config dosyaları
+### Yapılandırma dosyaları
 
 **Örnek dosyalar:** paketteki `examples/` klasöründe iki bilgisayarlı (kanal 1 Windows, kanal 2 Ubuntu), iki monitörlü
 bir masanın `common_config.toml`, `config_Windows.toml` ve `config_Ubuntu.toml` dosyaları var (İngilizcesi
 `examples/en/`). Program bu klasörü okumaz; dosyalar yalnız nasıl yazıldığını göstermek içindir. Seri
-numaraları (`SERIAL-LEFT`, `SERIAL-RIGHT`) yer tutucudur. Kendi config'inizi uygulamanın **Masamı kur** ekranıyla
+numaraları (`SERIAL-LEFT`, `SERIAL-RIGHT`) yer tutucudur. Kendi yapılandırmanızı uygulamanın **Masamı kur** ekranıyla
 oluşturmanız önerilir.
 
 kovmate klasörü: Linux'ta `~/.config/kovmate/`, Windows'ta `%LOCALAPPDATA%\kovmate\` (Windows'ta
@@ -630,9 +628,9 @@ program dosyaları da burada). Dosyalar türlerine göre alt klasörlerde:
 
 ```
 kovmate/
-  config/          common_config.toml, config_<Ad>.toml   (config klasörü)
+  config/          common_config.toml, config_<Ad>.toml   (yapılandırma klasörü)
   settings/        settings.json, setup.json  (Windows: python-path.txt, service.pid)
-  config_backup/   profil geçmişi
+  config_backup/   yapılandırma geçmişi
   logs/            service.log, activity_log.jsonl, install-*.log, diagnose-*.txt
   scripts/         kovmate.py … (yalnız Windows; Linux'ta ~/.local/share/kovmate/scripts)
   data/            setup_ui.html, lang.tr_en.json, VERSION (Linux'ta ~/.local/share/kovmate/data)
@@ -646,23 +644,23 @@ klasör) eskisi gibi her şey o klasörde aranır.
 
 | Dosya | İçerik | Bilgisayarlar arasında |
 |---|---|---|
-| `common_config.toml` | Bilgisayarlar ve kanalları, kullanılan kanallar, monitörler (seri numarası, port → bilgisayar), monitör yerleşimleri, Hızlı Geçiş tuşları ve modu, klavye takibi (açık/kapalı), kısayollar, dil | **Hepsinde aynı** olmalı |
+| `common_config.toml` | Bilgisayarlar ve kanalları, kullanılan kanallar, monitörler (seri numarası, port → bilgisayar), monitör yerleşimleri, Hızlı Geçiş tuşları ve modu, klavye takibi (açık/kapalı), kısayollar | **Hepsinde aynı** olmalı |
 | `config_<Ad>.toml` | Bir bilgisayarın kanalı, bölgeleri, ekran düzeni, bekleme süreleri, kilit ekranı, imleç kaynağı, alıcı/cihaz seçimi, klavye takibinde hedef, yalnız o bilgisayarda geçerli kısayollar. Her bilgisayar için bir dosya (ör. `config_Ubuntu.toml`, `config_Windows.toml`); **hepsi her klasörde durabilir** | Bilgisayara özel |
-| `settings/settings.json` | Bu bilgisayarın hangi `config_<Ad>.toml`'u kullandığı ve uygulama tercihleri (tema). Bilgisayar adına (hostname) göre tutulur; klasör başka bilgisayara kopyalansa da her bilgisayar kendi kaydını bulur | Yerel |
-| `config_backup/` | Profil geçmişi; bkz. [Profil geçmişi](#gecmis) | Yerel |
-| `logs/` | Tüm günlükler: `service.log`, `activity_log.jsonl` (uygulamadan yapılan işlemler; Sistem → Servis ve tanılama → Günlükler → İşlem günlüğü), `install-*.log`, `diagnose-*.txt`; bkz. [Günlük klasörü ve tam tanı](#tani) | Yerel |
+| `settings/settings.json` | Bu bilgisayarın hangi `config_<Ad>.toml`'u kullandığı ve uygulama ayarları (dil, güncelleme kaynağı, ortak klasörün yolu, tema …). Bilgisayar adına (hostname) göre tutulur; klasör başka bilgisayara kopyalansa da her bilgisayar kendi kaydını bulur | Yerel |
+| `config_backup/` | Yapılandırma geçmişi; bkz. [Yapılandırma geçmişi](#gecmis) | Yerel |
+| `logs/` | Tüm günlükler: `service.log`, `activity_log.jsonl` (uygulamadan yapılan işlemler; Sistem → Servis ve Tanılama → Günlükler → İşlem günlüğü), `install-*.log`, `diagnose-*.txt`; bkz. [Günlük klasörü ve tam tanı](#tani) | Yerel |
 | `settings/setup.json` | Uygulamanın çizim ve düzen bilgisi | Yerel |
 
 Dağıtmak kolaydır: bir bilgisayarda uygulamadan kaydedin, klasördeki `common_config.toml` ve
-`config_*.toml` dosyalarını diğer bilgisayarın config klasörüne kopyalayın, orada Servis → Yeniden
+`config_*.toml` dosyalarını diğer bilgisayarın yapılandırma klasörüne kopyalayın, orada Servis → Yeniden
 başlat. Bilgisayarın adı değişirse dosyası da yeniden adlandırılır (`config_<Yeni ad>.toml`; eski
-hâli geçmişte kalır); diğer bilgisayarlar kendi config'lerini kanal numarasından yeniden bulur.
+hâli geçmişte kalır); diğer bilgisayarlar kendi yapılandırmalarını kanal numarasından yeniden bulur.
 Dosya adındaki Türkçe harfler sadeleşir (Masaüstü → `config_Masaustu.toml`).
 
 Kurallar:
 
 - `common_config.toml` yoksa her şey `config_<Ad>.toml`'dan okunur (tek dosya düzeni; v1.8 ve öncesi).
-- Davranış ayarları, dil, Uçan pano ve güncelleme ayarları bir bilgisayara özel olabilir: `config_<Ad>.toml`'da yazılan, o
+- Davranış ve Uçan pano seçenekleri bir bilgisayara özel olabilir: `config_<Ad>.toml`'da yazılan, o
   bilgisayarda ortak değerin yerine geçer (liste: [Genel ayarlar](#genel-ayarlar)).
 - Diğer ortak ayarlar (kanallar, monitörler, Hızlı Geçiş tuşları, klavye takibi) `config_<Ad>.toml`'da da yazılıysa
   `common_config.toml`'daki geçerlidir; `check` hangi satırın yok sayıldığını söyler. Bilgisayara özel bir ayar `common_config.toml`'a yazılırsa yok sayılır.
@@ -689,72 +687,72 @@ tetikleyiciler günlüğe "bulunamadı" yazar, klavye ve fare yine geçer. Her k
 eşleşme tuttuğu için dizüstünün kanalını Bluetooth ile eşlemek, alıcıyı unuttuğunuzda da çalışmasını
 sağlar.
 - Komut satırında `--config` bir klasör, bir `config_<Ad>.toml` ya da (v1.x) `config.toml` yolu olabilir;
-  verilmezse config klasörü ve `settings.json` kullanılır.
+  verilmezse yapılandırma klasörü ve `settings.json` kullanılır.
 
 <a id="yeni-bilgisayar"></a>
 
-**Yeni bilgisayar ve devreye alma:** Paket hazır config getirmez (eskiden pakette
-geliştiricinin kendi monitörleri ve bilgisayar adlarıyla config vardı; başka bilgisayara kurulunca
-uygulama o düzen varmış gibi çalışıyordu). Config yoksa uygulama **Masamı kur** ekranıyla açılır:
+**Yeni bilgisayar ve devreye alma:** Paket hazır yapılandırma getirmez (eskiden pakette
+geliştiricinin kendi monitörleri ve bilgisayar adlarıyla yapılandırma vardı; başka bilgisayara kurulunca
+uygulama o düzen varmış gibi çalışıyordu). Yapılandırma yoksa uygulama **Masamı kur** ekranıyla açılır:
 
-- **Yeni ayar oluştur:** uygulama bu bilgisayarı tarar (işletim sistemi, USB alıcısı ya da
+- **Yeni yapılandırma oluştur:** uygulama bu bilgisayarı tarar (işletim sistemi, USB alıcısı ya da
   Bluetooth cihazı, monitörlerin seri numaraları ve şu anki girişleri, ekran düzeni). Bu bilgisayarın
   Hızlı Geçiş tuşunu, diğer bilgisayarların tuşlarını (bir ya da birkaç) ve bu bilgisayarın
   adını seçersiniz; monitörler, şu anki girişleri bu bilgisayarın girişi olarak ve ekran düzeni
   hazırlanır. Diğer bilgisayarların girişlerini seçip kaydedin.
-- **Ayarları içe aktar:** diğer bilgisayarda **Ayarlar → İçe/dışa aktar → Ayarları yedekle**
-  tek bir `kovmate-settings-<tarih>.json` dosyası verir (`common_config.toml`
-  ve tüm `config_<Ad>.toml`); Profil'den indirilen config zip'i de seçilebilir. Ekran dosyadaki her bilgisayarın bu bilgisayarın donanımına uyup
+- **Yapılandırmayı içe aktar:** diğer bilgisayarda **Dosyalar ve Aktarma → Yapılandırmayı yedekle**
+  tek bir `kovmate-config-<tarih>.json` dosyası verir (`common_config.toml`
+  ve tüm `config_<Ad>.toml`); Dosyalar ve Aktarma sayfasından indirilen yapılandırma zip'i de seçilebilir. Ekran dosyadaki her bilgisayarın bu bilgisayarın donanımına uyup
   uymadığını gösterir, uyanı önerir.
 
-**Kurulum adımları ve Masamı düzenle:** yeni ayar oluşturulunca kurulum beş adımla sürer:
+**Kurulum adımları ve Masamı düzenle:** yeni yapılandırma oluşturulunca kurulum beş adımla sürer:
 1. Bu bilgisayar, 2. Diğer bilgisayarlar (ekle / sil, en fazla 3), 3. Monitörler (yeniden tara, elle
 monitör ekle, her bilgisayarın girişi, varsayılan monitör), 4. Nasıl geçilsin? (ekran kenarı, Hızlı Geçiş
 tuşlarında ne geçsin, fare takibi), 5. Dene ve kaydet. İçe aktarınca doğrudan **Dene ve kaydet** bölümüne gelinir. Aynı
 ayarlar sonradan **Masamı düzenle** sayfasında (menüde Ana sayfa'nın altında), sekmelerde ya da tek sayfada düzenlenir.
 
-**Devreye alma:** bir config bu bilgisayarda ilk kez kullanılırken (kurulum, servis başlangıcı,
+**Devreye alma:** bir yapılandırma bu bilgisayarda ilk kez kullanılırken (kurulum, servis başlangıcı,
 uygulamada kaydetme ya da içe aktarma) donanım bir kez denetlenir; sonuç `settings.json`'da bu
 bilgisayarın kaydında (`activation`) saklanır. Yalnız kesin uyuşmazlık engeller:
 
-- config başka işletim sisteminin bilgisayarı için;
-- monitörler okunabildiği hâlde config'teki monitörlerin (seri numarası) hiçbiri yok;
+- yapılandırma başka işletim sisteminin bilgisayarı için;
+- monitörler okunabildiği hâlde yapılandırmadaki monitörlerin (seri numarası) hiçbiri yok;
 - USB alıcısı da Bluetooth'a bağlı uyumlu klavye/fare de yok;
-- config belirli bir alıcı türü istiyor (`receiver = "bolt"` ya da `"unifying"`), bu bilgisayardaki başka tür.
+- yapılandırma belirli bir alıcı türü istiyor (`receiver = "bolt"` ya da `"unifying"`), bu bilgisayardaki başka tür.
 
 Monitörler okunamıyorsa (ör. o an diğer bilgisayarı gösteriyorlar) ya da bir kısmı eksikse yalnız
-uyarılır. Engellenen config'te servis geçiş yapmaz (`kovmate start` başlatmaz, servis açılışta
+uyarılır. Engellenen yapılandırmada servis geçiş yapmaz (`kovmate start` başlatmaz, servis açılışta
 geçiş yapmadan kapanır); uygulama her sayfada nedenini gösterir: **Masamı yeniden kur**, **Yeniden
 denetle** (alıcıyı takınca) ya da **Yine de devreye al**. Komut satırında: `kovmate activate`
 (yeniden denetle), `kovmate activate --force` (yine de devreye al); durum `kovmate status`'ta görünür.
-Komut satırında `--config dosya.toml` ile verilen, `settings.json`'u olmayan klasörlerdeki config
+Komut satırında `--config dosya.toml` ile verilen, `settings.json`'u olmayan klasörlerdeki yapılandırma
 denetlenmez.
 
 Bölümler:
 
 | Bölüm | Dosya | Ne için | Ayrıntı |
 |---|---|---|---|
-| `[general]` | ikisi | Kanal, zamanlama (yerel); kanallar, Hızlı Geçiş modu, `display_force`, dil (ortak) | [Genel ayarlar](#genel-ayarlar) |
-| `[devices]` | config | Birden çok klavye/fare eşliyse adla seçim | [Sorun giderme](#sorun-giderme) |
-| `[[zone]]` | config | Ekran kenarı / köşesi / alanı ile geçiş | [Bölgeler](#bolgeler) |
+| `[general]` | ikisi | Kanal, zamanlama (yerel); kanallar, Hızlı Geçiş modu, `display_force` (ortak) | [Genel ayarlar](#genel-ayarlar) |
+| `[devices]` | yapılandırma | Birden çok klavye/fare eşliyse adla seçim | [Sorun giderme](#sorun-giderme) |
+| `[[zone]]` | yapılandırma | Ekran kenarı / köşesi / alanı ile geçiş | [Bölgeler](#bolgeler) |
 | `[[hotkey]]` | ortak (yerel ek) | Kısayol tuşu ile geçiş | [Kısayollar](#kisayollar) |
 | `[quick_switch.N]` | ortak | Hızlı Geçiş N tuşunda geçecek monitörler | [Hızlı Geçiş tuşları](#switch-keys), [Monitörler](#monitorler) |
 | `[[display]]` | ortak | Monitör tanımı: seri numarası, kanal → giriş, `force` | [Monitörler](#monitorler) |
 | `[[layout]]` | ortak | Adlandırılmış monitör yerleşimi | [Monitörler](#monitorler) |
 
 <a id="gecmis"></a>
-### Profil geçmişi ve uyarılar
+### Yapılandırma geçmişi ve uyarılar
 
 Her bilgisayar, kullandığı `common_config.toml` ve `config_<Ad>.toml` dosyalarının önceki hâllerini
-config klasöründeki **`config_backup/`** klasöründe tutar (dosya başına son 30 sürüm). Uygulamada
-**Profil → Profil geçmişi** sekmesi her kaydı gösterir; her satırda Göster / Geri yükle / Sil, üstte
+yapılandırma klasöründeki **`config_backup/`** klasöründe tutar (dosya başına son 30 sürüm). Uygulamada
+**Dosyalar ve Aktarma → Yapılandırma geçmişi** sekmesi her kaydı gösterir; her satırda Göster / Geri yükle / Sil, üstte
 **Tümünü sil** vardır. **Göster**, kaydı o dosyanın bugünkü hâliyle yan yana açar: solda kayıt,
 sağda mevcut dosya; yalnız kayıtta olan satırlar kırmızı, yalnız mevcutta olanlar yeşil, değişen
 satırlar sarı çizgiyle işaretlenir (“Yalnız farklar” kutusuyla aynı satırlar gizlenir). Kaldırmada klasör yerinde kalır; isterseniz elle silin.
 
 Servis başlarken yüklenen dosyaları geçmişle karşılaştırır. Şüpheli bir durumda **masaüstü
 bildirimi** gösterir (Windows'ta uyarı penceresi), günlüğe yazar; `check` ve `restart` çıktısında
-ve ayar uygulamasının üstünde de görünür:
+ve kovmate uygulamasının üstünde de görünür:
 
 | Durum | Düzey |
 |---|---|
@@ -778,10 +776,10 @@ kovmate restore 12           # geri yükle (mevcut hâl de geçmişe eklenir), s
 ### Genel ayarlar (`[general]`)
 
 `channels`, `display_force`, `quick_switch_mode`, `quick_switch_devices`, `quick_switch_cids`,
-`follow_keyboard`, `follow_mouse`, `mouse_switch_button`, `safe_targets` ve `language` **`common_config.toml`**'dadır (tüm
+`follow_keyboard`, `follow_mouse`, `mouse_switch_button` ve `safe_targets` **`common_config.toml`**'dadır (tüm
 bilgisayarlar); diğerleri `config_<Ad>.toml`'da. Tek dosya düzeninde hepsi `config_<Ad>.toml`'dadır.
 
-**Bir bilgisayara özel değer:** `language`, `display_force`, `follow_mouse`, `mouse_switch_button`, `safe_targets`,
+**Bir bilgisayara özel değer:** `display_force`, `follow_mouse`, `mouse_switch_button`, `safe_targets`,
 `devices_follow_displays` ve `manual_switch_display` bir bilgisayarın `config_<Ad>.toml` dosyasına da yazılabilir; orada
 yazılan yalnız o bilgisayarda geçerlidir. Uygulamada Davranış sayfasında o bilgisayarın sütununa tıklayın; ↺ ortak değere döner.
 
@@ -799,35 +797,27 @@ yazılan yalnız o bilgisayarda geçerlidir. Uygulamada Davranış sayfasında o
 | `follow_mouse` | `true` | Fare kendi kanal düğmesiyle geçince monitör ve klavye de izler. Bkz. [Fareyle geçiş](#fare-gecis). |
 | `mouse_switch_button` | `"none"` | `"gesture"` = farenin başparmak (hareket) düğmesi sıradaki bilgisayara geçirir; tuş kodu da verilebilir (ör. `"0x00C3"`). Bkz. [Fareyle geçiş](#fare-gecis). |
 | `safe_targets` | `true` | Otomatik geçişler (kenar ve köşeler, “monitör kalmayınca”, fare takibi) klavye ve fareyi kovmate'in hiç görülmediği bilgisayara götürmez. Bkz. [Güvenlik ve duraklatma](#guvenlik). |
-| `language` | `tr` | Mesajların, günlüğün, ayar uygulamasının ve config açıklamalarının dili: `tr` ya da `en`. Bkz. [Dil](#dil). |
 
 <a id="update"></a>
 
-**Güncelleme ayarları (`[update]`):** `common_config.toml`'da bütün bilgisayarlar için; bir bilgisayarın `config_<Ad>.toml`
-dosyasına yazılan satır yalnız o bilgisayarda onun yerine geçer.
+**Dil, güncelleme ve ortak klasör** yapılandırmada değil, her bilgisayarın uygulama ayarlarındadır (`settings.json`). Eski
+yapılandırmalarda yazılı olanlar (`language`, `[update]`, `shared_folder`) ilk açılışta oraya taşınır, bir sonraki kaydetmede
+dosyadan kalkar. Bütün bilgisayarları aynı sürüme güncelleyin; eski sürüm bu değerleri yapılandırmada arar.
 
-```toml
-[update]
-source = "internet"   # hazır adres; ya da kendi adresiniz: "http://…", "smb://sunucu/paylasim/kovmate"
-period = "1d"         # otomatik güncellemede denetim aralığı: "30m", "12h", "1d"
-mode = "manual"       # "manual" | "auto"; yalnız config_<Ad>.toml'da
-```
-
-**Bir bilgisayarı kaldırmak / geri eklemek:** Kalan her bilgisayarın config'inde
+**Bir bilgisayarı kaldırmak / geri eklemek:** Kalan her bilgisayarın yapılandırmasında
 `channels` listesini değiştirin, ör. kanal 3'ü kaldırırken `channels = [1, 2]`. Ardından
 `kovmate restart` çalıştırın. Kanal 3'e ait bölge ve kısayolları silmeniz gerekmez;
 servis onları atlar. Bilgisayar geri gelince listeye tekrar ekleyin.
 
 <a id="dil"></a>
 
-**Dil (`language`):** Varsayılan Türkçedir. İngilizce için `common_config.toml`'da `[general]` altına
-`language = "en"` yazın (ya da ayar uygulamasında **EN**), sonra `kovmate restart`.
-Dil tüm bilgisayarlar içindir; birinde farklı olsun isterseniz aynı satırı onun `config_<Ad>.toml` dosyasına yazın. Komutlar, günlük, bildirimler, ayar uygulaması ve ayar
-uygulamasının ürettiği config açıklamaları bu dille yazılır. Kurulum betikleri dili mevcut
-config'ten alır; ilk kurulumda `--lang en` (Linux) / `-Lang en` (Windows) verilebilir, bu
-seçenek dili config'e de yazar. Tek bir komutu başka dilde görmek için
-`KOVMATE_LANG=en kovmate check` (ortam değişkeni config'i geçersiz kılar).
-Config dosyalarındaki açıklamalar varsayılan olarak Türkçedir; ayar uygulamasında kaydedince seçilen dille
+**Dil:** Varsayılan Türkçedir. İngilizce için kovmate uygulamasında **Sistem → Ayarlar → English**'i seçin, sonra `kovmate restart`.
+Seçim yalnız o bilgisayar içindir. Komutlar, günlük, bildirimler, kovmate uygulaması ve
+uygulamanın ürettiği yapılandırma açıklamaları bu dille yazılır. Kurulum betikleri seçilmiş
+dili kullanır; ilk kurulumda `--lang en` (Linux) / `-Lang en` (Windows) verilebilir, bu
+seçenek kaydedilir. Tek bir komutu başka dilde görmek için
+`KOVMATE_LANG=en kovmate check` (ortam değişkeni seçilen dilin önüne geçer).
+Yapılandırma dosyalarındaki açıklamalar varsayılan olarak Türkçedir; kovmate uygulamasında kaydedince seçilen dille
 yeniden yazılır. Kullanıcının verdiği adlar (bölge, monitör, düzen) çevrilmez.
 
 **Kilit ekranı:**
@@ -841,7 +831,7 @@ yeniden yazılır. Kullanıcının verdiği adlar (bölge, monitör, düzen) çe
 
 ### Bölgeler (`[[zone]]`)
 
-Config'deki her `[[zone]]` bir tetik bölgesidir:
+Yapılandırmadaki her `[[zone]]` bir tetik bölgesidir:
 
 ```toml
 [[zone]]
@@ -856,7 +846,7 @@ dwell_ms = 300           # isteğe bağlı, bölgeye özel bekleme
 devices = ["keyboard", "mouse"]   # isteğe bağlı: yalnız ["mouse"] da olabilir
 no_screen = "display"    # monitör seçilmemişse, hedefte ekran yoksa: "display" varsayılan monitörü de
                          # geçirir, "devices" yalnız klavye ve fare (yazılmamışsa "display"
-                         # gibi çalışır ve Profil önizlemesi sorunun cevaplanmadığını söyler)
+                         # gibi çalışır ve Dosyalar ve Aktarma önizlemesi sorunun cevaplanmadığını söyler)
 
 [[zone]]
 name = "Sağ üst köşe"
@@ -893,7 +883,7 @@ klavye/fareyi geçirmez, yalnız monitörleri değiştirir; bkz. [Monitörler](#
 Kısayollar `common_config.toml`'dadır (tüm bilgisayarlarda aynı). Yalnız bir bilgisayarda geçerli
 kısayollar o bilgisayarın `config_<Ad>.toml`'una yazılır ve ortak olanlara eklenir.
 
-Kısayollar servisin içindedir ve config dosyasından tanımlanır. Yazım her platformda aynıdır:
+Kısayollar servisin içindedir ve yapılandırma dosyasından tanımlanır. Yazım her platformda aynıdır:
 
 ```toml
 [[hotkey]]
@@ -938,7 +928,7 @@ uykuya geçmesi fareyi taşımaz. Tuş, kenar ve kısayol aynı kurala uyar:
   İki basış arasında süre sınırı yoktur.
 - Kenar ve kısayolda monitör seçilmemişse ayar sayfası "X bilgisayarında ekran yoksa" diye sorar
   (`no_screen`): varsayılan monitörü de geçir ya da yalnız klavye ve fare. Soru geçiş anında
-  sorulmaz; cevaplanmamışsa varsayılan monitör de geçer ve Profil önizlemesi uyarır. Klavye tuş yakalamayı desteklemiyorsa tuşlar
+  sorulmaz; cevaplanmamışsa varsayılan monitör de geçer ve Dosyalar ve Aktarma önizlemesi uyarır. Klavye tuş yakalamayı desteklemiyorsa tuşlar
 klavyenin kendi işini görür (yalnız klavye geçer) ve günlüğe uyarı yazılır.
 
 ```toml
@@ -1013,7 +1003,7 @@ bir kanala gidebilir. Bunu önlemek için üç önlem var:
 
 **Farenin alttaki kanal düğmesi** fareyi kendisi geçirir. Bazı modellerde servis bu düğmeyi yakalar ve Hızlı Geçiş tuşu
 gibi klavye, fare ve monitörü birlikte sıradaki bilgisayara geçirir. Yakalanamayan modellerde monitör zinciri kullanılır
-(`follow_mouse = true`, varsayılan; uygulamada Geçiş tetikleyicileri › Klavye ve fare):
+(`follow_mouse = true`, varsayılan; uygulamada Geçiş tetikleyicileri › Klavye ve Fare):
 
 1. Fare kanal düğmesiyle B'ye geçer. B'deki servis fareyi görür, klavye gelmemişse varsayılan monitörü
    (ya da B'ye girişi olup başka bilgisayarı gösteren ilk monitörü) B'ye çeker.
@@ -1048,9 +1038,9 @@ numaralarını ve her bilgisayarın hangi girişle bağlı olduğunu (ör. Ubunt
 Windows HDMI-1) not edin. Aynı model monitörleri seri numarasıyla ayırın; sıra numarası ve
 Windows'taki `DISPLAY1/2` adları ekran ayarları (Genişlet/Çoğalt) değişince değişebilir.
 
-#### 2. Config'de tanımlayın
+#### 2. Yapılandırmada tanımlayın
 
-Bu bölüm her bilgisayarın config'inde aynı olabilir:
+Bu bölüm her bilgisayarın yapılandırmasında aynı olabilir:
 
 ```toml
 [[display]]
@@ -1218,7 +1208,7 @@ Hızlı Geçiş, monitör, hata) zamanıyla birlikte günlüğe yazar.
 | `kovmate status` | Servis çalışıyor mu, açılışta başlıyor mu, sürüm, son 10 günlük satırı |
 | `kovmate log -n 100` | Günlüğün son 100 satırı |
 | `kovmate log -f` | Günlüğü canlı izler (Ctrl+C ile çıkılır) |
-| `kovmate check` | Config hataları; hangi bölge, kısayol, ekran ve Hızlı Geçiş ayarının kullanılacağı |
+| `kovmate check` | Yapılandırma hataları; hangi bölge, kısayol, ekran ve Hızlı Geçiş ayarının kullanılacağı |
 
 En kullanışlı yöntem: bir pencerede `kovmate log -f` açın, sorunlu geçişi tekrarlayın ve
 o anda düşen satırlara bakın.
@@ -1243,7 +1233,7 @@ Servis çökerse systemd 5 saniye sonra yeniden başlatır. `systemctl --user st
 #### 3. Windows: günlük dosyası
 
 Günlük dosyası `%LOCALAPPDATA%\kovmate\logs\service.log` konumundadır (eski sürümlerdeki
-`log.txt` ilk açılışta taşınır). Eski kayıtlar saklama süresine göre silinir (Sistem → Servis ve tanılama → Günlükler → Günlük
+`log.txt` ilk açılışta taşınır). Eski kayıtlar saklama süresine göre silinir (Sistem → Servis ve Tanılama → Günlükler → Günlük
 ayarları). Servis beklenmedik bir hatayla durursa hatanın ayrıntısı (traceback) da bu dosyaya yazılır.
 
 ```powershell
@@ -1256,7 +1246,7 @@ notepad "$env:LOCALAPPDATA\kovmate\logs\service.log"
 
 #### Günlük klasörü ve tam tanı
 
-Sorunu anlamak için gereken her şey tek klasörde: config klasöründeki **`logs/`**
+Sorunu anlamak için gereken her şey tek klasörde: yapılandırma klasöründeki **`logs/`**
 (Windows `%LOCALAPPDATA%\kovmate\logs`, Linux `~/.config/kovmate/logs`).
 
 | Dosya | İçinde |
@@ -1265,16 +1255,16 @@ Sorunu anlamak için gereken her şey tek klasörde: config klasöründeki **`lo
 | `activity_log.jsonl` | Uygulamadan yapılan her işlem (komut, kaydetme, içe aktarma …) ve çıktısı |
 | `install-<tarih>-<işlem>.log` | Tarayıcıdan yapılan kurulum/güncelleme/kaldırma çıktısı (Windows'ta `install-web-*.log`: kurulum sunucusunun tanı günlüğü) |
 | `diagnose-<tarih>.txt` | **Tam tanı** raporu (son 10) |
-| `kovmate-diagnostics-<bilgisayar>-<tarih>.md` | Tek dosyalık tanı: rapor + günlükler + config, Markdown (son 5) |
+| `kovmate-diagnostics-<bilgisayar>-<tarih>.md` | Tek dosyalık tanı: rapor + günlükler + yapılandırma, Markdown (son 5) |
 
-**Tam tanı:** Uygulamada **Sistem → Servis ve tanılama → Tanılama → Tam tanı → Tanıyı çalıştır** ya da `kovmate diagnose`. Sürüm,
-sistem, yollar, settings.json, config denetimi, devreye alma, alıcı/Bluetooth/klavye/fare/monitörler
+**Tam tanı:** Uygulamada **Sistem → Servis ve Tanılama → Tanılama → Tam tanı → Tanıyı çalıştır** ya da `kovmate diagnose`. Sürüm,
+sistem, yollar, settings.json, yapılandırma denetimi, devreye alma, alıcı/Bluetooth/klavye/fare/monitörler
 (dahili ekran, DDC/CI okuması), ekran düzeni, servis durumu, son 300 günlük satırı, son işlemler ve
 kurulum günlükleri tek rapora yazılır. Bir sorun bildirirken **Tanı paketini indir (zip)** düğmesiyle
-(ya da `kovmate diagnose --zip`) oluşan tek dosyayı gönderin; içinde `logs/` klasörü ve config
+(ya da `kovmate diagnose --zip`) oluşan tek dosyayı gönderin; içinde `logs/` klasörü ve yapılandırma
 dosyaları vardır. `logs/` klasörünü elle sıkıştırıp göndermek de yeterlidir.
 
-**Kısa tanı:** Dosya gönderemiyorsanız **Sistem → Servis ve tanılama → Tanılama → Kısa tanı** sekmesi. Süreyi seçin (son 10 dakika, 30 dakika, 1 saat)
+**Kısa tanı:** Dosya gönderemiyorsanız **Sistem → Servis ve Tanılama → Tanılama → Kısa tanı** sekmesi. Süreyi seçin (son 10 dakika, 30 dakika, 1 saat)
 ve **Kısa tanıyı göster**'e basın: başta bulgular, sonra durum, ayarlar ve o sürenin günlüğü yaklaşık 60 satırda
 açılır; yinelenen uyarı bir kez, sayısıyla yazılır. Metni okuyup **Kopyala** ile alırsınız. Bilgisayar ve kullanıcı adları,
 monitör seri numaraları, ağ yolları ve adresler gizlenir; monitör, bölge ve hazır ayar adları kendi yazdığınız gibi kalır.
@@ -1282,7 +1272,7 @@ En iyi sonuç için sorunu yaşadıktan hemen sonra alın.
 
 **Zip gönderilemiyorsa** (ör. şirket ağı dosya yüklemeyi engelliyorsa): **Tek dosya olarak indir (.md)**
 ya da **Panoya kopyala (.md)** (ya da `kovmate diagnose --md`). Aynı bilgiler (tam tanı raporu, `logs/`
-içindeki günlükler, config dosyaları, settings.json) tek bir Markdown metninde toplanır ve `logs/` klasörüne
+içindeki günlükler, yapılandırma dosyaları, settings.json) tek bir Markdown metninde toplanır ve `logs/` klasörüne
 de yazılır; metni e-postaya ya da sohbete yapıştırabilirsiniz. Uzun günlüklerin yalnız son kısmı alınır
 (dosya başına son 1500 satır / 200 KB; kısaltılan dosyada not düşülür).
 
@@ -1363,8 +1353,8 @@ Sık görülen uyarılar ve anlamları:
 - Ne yaptınız ve ne bekliyordunuz, yaklaşık saatiyle (ör. "08:40'ta sağ üst köşeye gittim,
   sağ monitör geçmedi").
 - `kovmate check` çıktısı.
-- **Tanı paketi** (Sistem → Servis ve tanılama → Tanılama → Tanı paketini indir, ya da `kovmate diagnose --zip`): günlükler,
-  işlem günlüğü, kurulum günlükleri ve config tek zip'te. Ya da `logs/` klasörünü sıkıştırın.
+- **Tanı paketi** (Sistem → Servis ve Tanılama → Tanılama → Tanı paketini indir, ya da `kovmate diagnose --zip`): günlükler,
+  işlem günlüğü, kurulum günlükleri ve yapılandırma tek zip'te. Ya da `logs/` klasörünü sıkıştırın.
 - Mümkünse aynı olayın `kovmate -v run` ile alınmış ayrıntılı çıktısı.
 
 <a id="sorun-giderme"></a>

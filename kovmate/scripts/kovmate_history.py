@@ -382,7 +382,7 @@ def compare(kind, text, hist, this_host=None, name=None):
             except OSError:
                 diffs = []
             if diffs:
-                out.append(("uyari", T('{0} {1} bilgisayarında hazırlanmış ve bu bilgisayardaki son hâli temel almıyor. Bu bilgisayara özel ayarlarda farklar var (burada yapılmış ince ayarlar kaybolmuş olabilir): ').format(name, st['writer']) + "; ".join(diffs[:8]) +
+                out.append(("uyari", T('{0} {1} bilgisayarında hazırlanmış ve bu bilgisayardaki son hâli temel almıyor. Bu bilgisayara özel yapılandırmada farklar var (burada yapılmış ince ayarlar kaybolmuş olabilir): ').format(name, st['writer']) + "; ".join(diffs[:8]) +
                                      (f" (+{len(diffs) - 8})" if len(diffs) > 8 else "")))
     if not out:
         out.append(("bilgi", T('{0} güncellendi: {1}').format(name, describe_stamp(st))))
