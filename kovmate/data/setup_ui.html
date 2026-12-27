@@ -20,20 +20,21 @@
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Ubuntu, Cantarell, "Noto Sans", sans-serif;
   --mono: ui-monospace, "Cascadia Mono", "Ubuntu Mono", Consolas, monospace;
 }
+:root { --thumb: var(--panel); }     /* kayan düğmenin parçası */
 /* tema: açık / koyu / sistem (html[data-theme]) */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme=light]) {
     --bg: #15181f; --panel: #1d212b; --panel2: #232836; --line: #2d3342; --line2: #3a4153;
     --text: #cfd5df; --muted: #98a2b3; --h1: #f5f7fd; --h2: #eef2fd; --hint: #98a2b3; --accent: #7c96ff; --logo-a: #9dbdff; --logo-b: #3f9bff; --accent-soft: #252e4d;
     color-scheme: dark; --ok: #56c98a; --warn: #e0b050; --err: #f58a8a; --on-status: #14161b; --warn-soft: #3a2f17; --err-soft: #3d1f22; --ok-soft: #173326;
-    --shadow: 0 1px 2px rgba(0,0,0,.4); --screen: #2a3550; --screen2: #223047; --bezel: #0b0d12;
+    --shadow: 0 1px 2px rgba(0,0,0,.4); --screen: #2a3550; --screen2: #223047; --bezel: #0b0d12; --thumb: color-mix(in srgb, var(--text) 28%, var(--panel));
   }
 }
 :root[data-theme=dark] {
     --bg: #15181f; --panel: #1d212b; --panel2: #232836; --line: #2d3342; --line2: #3a4153;
     --text: #cfd5df; --muted: #98a2b3; --h1: #f5f7fd; --h2: #eef2fd; --hint: #98a2b3; --accent: #7c96ff; --logo-a: #9dbdff; --logo-b: #3f9bff; --accent-soft: #252e4d;
     color-scheme: dark; --ok: #56c98a; --warn: #e0b050; --err: #f58a8a; --on-status: #14161b; --warn-soft: #3a2f17; --err-soft: #3d1f22; --ok-soft: #173326;
-    --shadow: 0 1px 2px rgba(0,0,0,.4); --screen: #2a3550; --screen2: #223047; --bezel: #0b0d12;
+    --shadow: 0 1px 2px rgba(0,0,0,.4); --screen: #2a3550; --screen2: #223047; --bezel: #0b0d12; --thumb: color-mix(in srgb, var(--text) 28%, var(--panel));
   }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -90,8 +91,6 @@ h1 { font-size: 24px; font-weight: 650; margin: 0 0 4px; color: var(--h1); }
 h2 { font-size: 15px; font-weight: 650; margin: 0 0 10px; color: var(--h2); }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow);
   padding: 16px; margin-bottom: 16px; }
-.qsgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; align-items: stretch; }
-@media (max-width: 1000px) { .qsgrid { grid-template-columns: 1fr; } }
 .qslbl { min-width: 220px; }
 .qsmon { display: flex; flex-direction: column; gap: 4px; }
 .qsmon input { width: 170px; }
@@ -107,9 +106,9 @@ h2 { font-size: 15px; font-weight: 650; margin: 0 0 10px; color: var(--h2); }
   color: var(--muted); font: inherit; cursor: pointer; }
 .wstep.done, .wstep.cur { border-top-color: var(--accent); color: var(--text); }
 .wstep.cur { font-weight: 600; }
-.wstep:disabled { cursor: default; opacity: .6; }
 .wfoot { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; }
 .aboutpair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
+.aboutpair.files { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 .aboutbrand { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
 .aboutword { font-size: 24px; font-weight: 650; }
 .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) var(--side, 330px); gap: 16px; align-items: start; }
@@ -280,7 +279,6 @@ nav .navhead { font-size: 12px; font-weight: 700; color: var(--navhead, var(--mu
   align-items: center; cursor: pointer; margin: 0; border-radius: 6px; user-select: none; }
 nav .navhead:hover { background: none; color: var(--text); }
 nav .navhead .caret { width: 12px; font-size: 10px; text-align: center; }
-nav .navsub { font-size: 12px; font-weight: 500; color: var(--navhead, var(--muted)); padding: 6px 12px 2px 14px; }
 .secthead { margin: 26px 0 4px; }
 /* 2.1-rc30: tuşlar sütun, durumlar satır (kullanıcı: "kolonlarda tuslari ayiralim") */
 .hklist { display: flex; flex-direction: column; }
@@ -317,11 +315,12 @@ nav .navsub { font-size: 12px; font-weight: 500; color: var(--navhead, var(--mut
 .wbtn { padding: 5px 12px; border: 1px solid var(--line2); border-radius: 8px; background: var(--panel); color: inherit;
   font: inherit; font-size: 13px; cursor: pointer; }
 .wbtn:hover:not(:disabled) { border-color: var(--wc, var(--accent)); }
-.wbtn.on { background: var(--wc, var(--accent)); border-color: transparent; color: #fff; }
+.wbtn.on { background: var(--wc, var(--accent)); border-color: transparent; color: var(--on-accent, #fff); }
+.wbtn.on[style*="--wc"] { color: #fff; }
 .wbtn:disabled { opacity: .45; cursor: not-allowed; }
 .keygrid .kg-label .hint { font-weight: 400; }
 .what .note, .what .hint { margin-top: 6px; }
-.keytabs + .tabbox > div > .card:last-child { margin-bottom: 0; }
+.tabbox > div > .card:last-child { margin-bottom: 0; }
 .tblwrap { overflow-x: auto; }
 @container (max-width: 700px) {
   .keygrid { grid-template-columns: minmax(0, 1fr); }
@@ -361,14 +360,9 @@ nav .navsub { font-size: 12px; font-weight: 500; color: var(--navhead, var(--mut
 .grouphead:first-of-type { margin-top: 6px; }
 .grouphead .chk { font-weight: 400; font-size: 13px; color: var(--text); }
 .divider { border-top: 1px solid var(--line); margin: 16px 0 14px; }
-.sectlink { display: flex; gap: 6px; align-items: center; cursor: pointer; font-size: 15px; font-weight: 600; margin: 26px 0 10px; color: inherit; }
-.sectlink .caret { width: 14px; color: var(--muted); }
-.sectlink .cnt { color: var(--muted); font-weight: 400; }
 nav a.home { font-weight: 600; }
-nav a.navtop { font-weight: 600; }                     /* Gelişmiş: Ana sayfa biçiminde, açılır kapanır (2.1-rc43) */
-nav a.navtop .caret { margin-left: auto; font-size: 10px; color: var(--muted); width: 12px; text-align: center; }
-nav a.in { padding-left: 22px; }
-nav .navsub.in { padding-left: 24px; padding-top: 10px; }
+nav a.navlevel { margin-top: 18px; font-size: 12.5px; color: var(--link, var(--accent)); }
+.pagetabs { margin-bottom: 14px; }
 nav a.advhead { margin-top: 14px; border-top: 1px solid var(--line); border-radius: 0; color: var(--muted); font-weight: 600; padding-top: 12px; }
 nav a.advhead .caret { width: 18px; text-align: center; }
 nav a.advhead .cnt { margin-left: auto; font-size: 12px; font-weight: 400; }
@@ -383,8 +377,8 @@ nav .advlist a { padding-left: 18px; }
 .behtable input[type=number], .behtable input[type=text], .behtable select { max-width: 100%; box-sizing: border-box; }
 button.inherit { background: none; border: 1px dashed var(--line); border-radius: 6px; padding: 3px 8px; color: var(--muted); cursor: pointer; font: inherit; font-size: 13px; }
 button.inherit:hover { border-color: var(--accent); color: var(--text); }
-.ownval { white-space: nowrap; } .ownval > button { margin-left: 6px; }
-.groupbox.tabbox > div:not(.cmdgrid):not(.gb2) > .card + .card { margin-top: 14px; }
+.ownval select { max-width: 100%; } .ownval > button { margin: 2px 0 2px 6px; }
+.groupbox > div:not(.cmdgrid):not(.gb2) > .card + .card { margin-top: 14px; }
 .morenote.changed { color: var(--text); border-color: var(--warn); }
 .hdot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
 .pclegend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--muted); margin: 6px 0 4px; }
@@ -392,6 +386,7 @@ button.inherit:hover { border-color: var(--accent); color: var(--text); }
 .pclegend b { color: var(--text); font-weight: 600; }
 #deskcard { position: relative; }
 .hmons { display: flex; gap: 14px; justify-content: center; padding: 8px 0 4px; }
+.hmons.upper .hmon { flex: 0 1 25%; min-width: 130px; }
 .hmon { flex: 1; max-width: 250px; cursor: pointer; text-align: center; background: none; border: 0; padding: 0; font: inherit; color: inherit; }
 .hmon[disabled] { cursor: not-allowed; }
 .hmon .scr { aspect-ratio: 16/9; border: 7px solid var(--bezel); border-radius: 8px; background: var(--cc); display: grid; place-content: center; gap: 2px; color: #fff; padding: 6px; transition: background .25s, transform .12s; }
@@ -426,6 +421,30 @@ button.inherit:hover { border-color: var(--accent); color: var(--text); }
 .swgrp { display: flex; gap: 4px; align-items: stretch; max-width: 100%; }
 .swgrp > .btn:first-child { flex: 1 1 auto; min-width: 0; justify-content: flex-start; }
 .swgrp > .btn + .btn { flex: none; }
+.homepair .favhead { margin-bottom: 10px; }
+.favrow { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; background: var(--panel); cursor: grab; }
+.favrow .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.favrow .grip { color: var(--muted); }
+.favrow.over { border-color: var(--accent); }
+#favmenu .hdot, .favrow .hdot { margin-right: 7px; }
+#favmenu { max-height: 60vh; overflow: auto; }
+#favmenu .grouphead { margin: 6px 10px 2px; }
+.chg { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.chgname { display: flex; gap: 8px; align-items: center; margin-bottom: 2px; }
+.chgrow { display: grid; grid-template-columns: minmax(110px, 34%) 1fr; gap: 10px; font-size: 13px; padding: 2px 0; overflow-wrap: anywhere; }
+.chgrow .lbl, .chgrow .old { color: var(--muted); }
+.keytest { margin: 10px 0 12px; }
+.ktiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 520px; }
+.ktile { border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.ktile .kcap { border: 1px solid var(--line2); border-radius: 7px; min-width: 34px; padding: 4px 0; font-weight: 700; background: var(--panel2); }
+.ktile .kst { font-size: 13px; color: var(--muted); }
+.ktile.ok { border-color: var(--ok); } .ktile.ok .kst { color: var(--ok); font-weight: 600; }
+.ktile.no, .ktile.miss { border-color: var(--err); } .ktile.no .kst, .ktile.miss .kst { color: var(--err); font-weight: 600; }
+.keytest .note { margin: 10px 0 0; }
+.kleft { display: flex; align-items: center; gap: 10px; margin-top: 10px; max-width: 520px; }
+.ktime { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; } .ktime i { display: block; height: 100%; background: var(--accent); }
+.hdevs { margin-bottom: 12px; }
+.grid2 > * { min-width: 0; }
 .insetbox { margin-top: auto; align-self: flex-start; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg); }
 #deskcard .insetbox { margin-top: auto; }
 /* 2.1-rc45: Masam şu an en az bu boyda; tetikleyiciler kutusu monitör olsun olmasın sol alt köşede */
@@ -458,7 +477,7 @@ button.inherit:hover { border-color: var(--accent); color: var(--text); }
 .hmon.ghost .scr b { font-weight: 500; font-size: 14px; }
 @container (max-width: 960px) { .subframes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 620px) { .subframes { grid-template-columns: minmax(0, 1fr); } .subframe.wide { grid-column: auto; } }
-@container (max-width: 820px) { .aboutpair { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 820px) { .aboutpair, .aboutpair.files { grid-template-columns: minmax(0, 1fr); } }
 @container (max-width: 760px) { .homepair { grid-template-columns: minmax(0, 1fr) !important; } .homepair > .gutter { display: none; } .homepair .swrow { flex-direction: row; align-items: center; } }
 .homefoot { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 .homefoot > .card { margin: 0; }
@@ -489,8 +508,6 @@ button.inherit:hover { border-color: var(--accent); color: var(--text); }
 .cmdgrid > * { min-width: 0; margin: 0; }
 .cmd { margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .cmd .cdesc { color: var(--muted); font-size: 12.5px; line-height: 1.45; flex: 1; }
-.card > .cline { margin-top: 10px; font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
-.cmd .cline { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
 .console { background: #11151c; color: #d7dde8; border-radius: 10px; padding: 12px 14px; font-family: var(--mono);
   font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; min-height: 120px; max-height: 480px; overflow: auto; margin: 0; }
 .console .cmdl { color: #8fb4ff; }
@@ -626,6 +643,18 @@ pre.code.lines > div { padding-left: 2.2em; text-indent: -2.2em; } pre.code.line
 .groupbox > .grouphead { margin: 10px 0 10px; }
 .groupbox .card { margin: 0; }
 .groupbox .cmdgrid { margin-bottom: 0; }
+.card.cmd > .tabs { margin-bottom: 0; }
+#svctabs { margin-bottom: 16px; }
+/* Yerleşim katmanı (data/ui_layout.js) */
+.layoutsw { float: right; margin: 0 0 8px 16px; position: relative; display: grid; grid-template-columns: 30px 30px; place-items: center; width: 66px; height: 32px;
+  padding: 3px; border: 0; border-radius: 10px; background: var(--line); color: var(--muted); cursor: pointer; touch-action: none; }
+.layoutsw i { position: absolute; left: 3px; top: 3px; width: 30px; height: 26px; border-radius: 7px; background: var(--thumb); box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .2s ease; }
+.layoutsw.drag i { transition: none; } @media (prefers-reduced-motion: reduce) { .layoutsw i { transition: none; } }
+.layoutsw svg { position: relative; } .layoutsw:hover { color: var(--text); }
+.layoutsw:not(.page) svg:nth-of-type(1), .layoutsw.page svg:nth-of-type(2) { color: var(--accent); }
+.cardstack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 16px; } .cardstack > .card { margin: 0; }
+.innersec + .innersec { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.tabcard .cdesc { flex: 0 0 auto; }       /* düğmeler açıklamanın hemen altında */
 .gb2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
 .gbcol { display: grid; gap: 14px; }
 .gbnote { margin: 0 0 12px; font-size: 13px; }
@@ -669,6 +698,7 @@ pre.code.full { max-height: none; }
 <div id="toast"></div>
 <div id="modal"></div>
 
+<script src="ui_layout.js"></script>
 <script>
 "use strict";
 const TOKEN = "__MX_TOKEN__";
@@ -715,36 +745,28 @@ let CORNER_TR, EDGE_TR, PAGES;
 function buildTexts() {
   CORNER_TR = { "top-left": T("sol üst köşe"), "top-right": T("sağ üst köşe"), "bottom-left": T("sol alt köşe"), "bottom-right": T("sağ alt köşe") };
   EDGE_TR = { left: T("sol kenar"), right: T("sağ kenar"), top: T("üst kenar"), bottom: T("alt kenar") };
-  // 2.1-rc10: menü üç grupta; üçüncü öğe sayfanın ana menüde göründüğü en düşük görünüm seviyesi
-  // (simple < detailed < developer). Daha düşük seviyede sayfa silinmez, menünün altındaki kapalı
-  // "Gelişmiş" bölümüne iner.
+  // 26.12: üçüncü öğe sayfanın menüde göründüğü görünüm (simple | advanced); Basit'te ayrıntı sayfaları menüde yok, temelleri
+  // Masamı düzenle'de. Oraya götüren bir bağlantı (Düzelt, Ayrıntılar) sayfayı yine açar; açıkken menüde de görünür.
   PAGES = [
   ["home", T("Ana sayfa"), "simple"],
   // 2.1-rc41 (kullanıcı: "Basit modda ilk defa kullanack kişilerin hızlıca ayar yapıp denemesini sağlayabilmek için tek pencere
-  // de tüm ayarların yapılmasını sağlayabilir miyiz? Ya da wizard ile?", kartta "İkisi birden")
-  // 2.1-rc43 (kullanıcı: "hızlı ayar menusunu masam menusu dısınaa alsak ... Ana sayfanın hemen altına. diğer tüm meülerde
-  // gelişmiş menü ana başlığı altında toplasak. Hızlı Ayar ve Gelişmiş menü lerinin başlıkları Ana Sayfa ile aynı olsa";
-  // kartta "Sistem ayrı kalsın"): Hızlı ayar üst düzeyde; "top" Ana sayfa biçiminde açılır kapanır başlık (Gelişmiş);
-  // içinde Masam ve Geçiş tetikleyicileri tıklanmayan ara başlık ("sub"), menü iki katta kalır. Basit'te kapalı başlar.
-  ["quick", T("Hızlı ayar"), "simple"],
+  // de tüm ayarların yapılmasını sağlayabilir miyiz? Ya da wizard ile?"). 26.12: sihirbazla tek sayfa; ilk kayda kadar adı
+  // "Masamı kur" (pageTitle)
+  ["quick", T("Masamı düzenle"), "simple"],
   // 2026-12-25: uçan pano kendi sayfasında (Geçmiş + Ayarlar); menüdeki yeri ve adı yalnız bu satır
   ["clipboard", T("Uçan pano"), "simple"],
-  ["top", T("Gelişmiş"), "adv"],
-  ["sub", T("Masam")],
-  ["overview", T("Bilgisayarlar ve monitörler"), "simple"],
-  ["settings", T("Davranış"), "simple"],
-  ["save", T("Profil"), "simple"],
-  ["sub", T("Geçiş tetikleyicileri")],
-  ["zones", T("Kenar ve köşeler"), "simple"],
-  ["keys", T("Klavye ve fare"), "simple"],
-  // 2.1-rc39 (kullanıcı: "Sistem menusunun altinda Servis, Tanilama, Ayarlar, Kayitlar, Hakkında ... Gelismis menu
-  // ayiracinina ihtiyacimiz kalmiyor", "Bakim menu basligi kaldirip Sistem Menu basligi olarak ele alabiliriz"):
-  // her sayfa her görünümde menüde; ayrıntıyı sayfaların içi azaltır
+  ["head", T("Masam"), "desk"],
+  ["overview", T("Bilgisayarlar ve monitörler"), "advanced"],
+  ["settings", T("Davranış"), "advanced"],
+  ["save", T("Profil"), "advanced"],
+  ["head", T("Geçiş tetikleyicileri"), "triggers"],
+  ["zones", T("Kenar ve köşeler"), "advanced"],
+  ["keys", T("Klavye ve fare"), "advanced"],
+  // 26.12 (kullanıcı: "sistem ana menusunu sadeleştirsek mi? ... Tanılama ve Günlükleri buraya ana sekme olarak mı eklesek?"):
+  // Servis, Tanılama ve Günlükler tek menü maddesi, sayfada üç ana sekme (SERVICE_TABS)
   ["head", T("Sistem"), "system"],
-  ["service", T("Servis"), "simple"],
-  ["diag", T("Tanılama"), "simple"],
+  ["service", T("Servis ve tanılama"), "simple"],
   ["prefs", T("Ayarlar"), "simple"],
-  ["logs", T("Günlükler"), "simple"],
   ["about", T("Hakkında"), "simple"],
   ];
   document.documentElement.lang = LANG;
@@ -752,6 +774,8 @@ function buildTexts() {
   for (const el of document.querySelectorAll("[data-tt]")) el.title = T(el.getAttribute("data-tt"));
 }
 const ICONS = {
+  laytabs: '<path d="M3 9V5h6v4M9 5h6v4"/><rect x="3" y="9" width="18" height="11" rx="2"/>',
+  laypage: '<rect x="3" y="4" width="18" height="5" rx="1.5"/><rect x="3" y="11" width="18" height="5" rx="1.5"/><path d="M5 20h14"/>',
   mouse: '<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 3v6"/>',
   keys: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
   overview: '<rect x="2" y="3" width="9" height="7" rx="1.5"/><rect x="13" y="3" width="9" height="7" rx="1.5"/><path d="M6.5 10v4M17.5 10v4M4 21h5l-1-4H5zM15 21h5l-1-4h-3z"/>',
@@ -762,7 +786,7 @@ const ICONS = {
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   save: '<path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v6h8M7 21v-7h10v7"/>',
   quick: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
-  adv: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  clipboard: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4a3 3 0 0 1 6 0v2H9z"/><path d="M9 12h6M9 16h4"/>',
   home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
   service: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>',
   devices: '<rect x="2" y="8" width="13" height="9" rx="2"/><path d="M5 11h.01M8 11h.01M11 11h.01M5 14h7"/><rect x="17" y="7" width="5" height="11" rx="2.5"/><path d="M19.5 7v3"/>',
@@ -909,6 +933,8 @@ function changed(opts) {
 // ---------- model işlemleri ----------
 function renameMonitor(oldN, newN) {
   const m = M();
+  for (const x of m.monitors) if (x.name === oldN) x.name = newN;
+  for (const g of [m.shared_general, ...m.computers.map((c) => c.general)]) if (g && g.manual_switch_display === oldN) g.manual_switch_display = newN;
   for (const l of m.layouts) if (oldN in l.displays) { l.displays[newN] = l.displays[oldN]; delete l.displays[oldN]; }
   const fix = (arr) => (arr || []).map((d) => (d === oldN ? newN : d));
   for (const c of m.computers) {
@@ -1037,12 +1063,17 @@ function fixError(ch, e) {
   go(e.page);
   const f = e.field || null;
   if (e.sel) S.sel = e.sel;
+  if (e.page === "overview") S.overTab = "desk";
   if (f && f.t === "zone") {
     const cs = [comp(ch), ...comps()].filter(Boolean);
     for (const c of cs) { const i = (c.zones || []).findIndex((z) => z.name === f.name); if (i >= 0) { S.zoneCh = c.channel; S.zoneSel = i; break; } }
   }
   if (f && f.t === "hotkey") S.hkOpen = f.name;
-  if (f && f.name === "update") S.updOpen = true;
+  if (f && f.name === "update") { S.updOpen = true; }
+  if (f && f.t === "setting") {                 // ayarın bulunduğu sekme
+    S.behTab = ["dwell_ms", "cooldown_ms", "switch_when_locked"].includes(f.name) ? "timing" : ["poll_ms", "backend", "receiver", "keyboard", "mouse"].includes(f.name) ? "hw" : "beh";
+    if (f.name === "shared_folder") S.prefsTab = "shared";
+  }
   S.errMark = f; render();
 }
 function fixBtn(w) {
@@ -1079,6 +1110,7 @@ function showConfigError(ch, idx) {
   if (ch == null) ch = errs.includes(S.thisCh) ? S.thisCh : errs[0];
   if (ch == null) return;
   const e = previewErrorList(ch)[idx || 0] || {};
+  if (S.edit && S.edit.dirty && !confirm(T("Değişiklikler kaydedilmedi. Kapatılsın mı?"))) return;
   S.page = "save"; S.saveView = "files"; S.edit = null; S.sel = null;
   S.saveTab = e.file === "common" ? "common" : ch;
   S.reveal = Object.assign({}, S.reveal, { save: true });   // Basit'te de dosya görünür (yalnız bu sayfada)
@@ -1123,7 +1155,7 @@ function previewErrors() {
 }
 
 // ---------- çerçeve ----------
-// Bu bilgisayarda config hiç kaydedilmedi (ilk kurulum): önce sihirbaz ya da Hızlı ayar (2.1-rc44)
+// Bu bilgisayarda config hiç kaydedilmedi (ilk kurulum): önce "Masamı kur" (2.1-rc44)
 const fresh = () => S.everSaved === false;
 function renderStatus() {
   const st = document.getElementById("status"); st.className = "status"; st.innerHTML = "";
@@ -1131,7 +1163,7 @@ function renderStatus() {
   const errs = previewErrors();
   const sbtn = document.getElementById("savebtn");
   // 2.1-rc44 (kullanıcı: "Hçbirsey yapılmadan yukarıdaki status barında da "henuz kaydedilmedi" uyarı çıkıyor. Ayrıca kaydet
-  // aktif gorunuyor"): config hiç oluşturulmamışken üst Kaydet ve durum yazısı yok; kayıt sihirbazda / Hızlı ayar'da yapılır
+  // aktif gorunuyor"): config hiç oluşturulmamışken üst Kaydet ve durum yazısı yok; kayıt "Masamı kur"un son adımında yapılır
   sbtn.style.display = (S.dirty || S.saving) && !S.closed && (!fresh() || S.saving) ? "" : "none";
   sbtn.disabled = !!S.saving; sbtn.textContent = S.saving ? T("Kaydediliyor…") : T("Kaydet");
   if (S.saving) { st.append(h("span", { class: "spin" }), " ", T("Config denetleniyor, dosyalar yazılıyor…")); return; }
@@ -1139,7 +1171,7 @@ function renderStatus() {
   if (S.previewBusy || S.pending) { /* önizleme sürerken önceki durum korunur */ }
   else if (errs.length) { st.classList.add("err"); st.append(h("a", { class: "errlink", title: T("Hatayı göster"), onclick: () => showConfigError() }, T(`{0} config'inde hata var`, errs.map(cname).join(", ")))); }
   else if (fresh()) { /* henüz config yok: uyarı yok */ }
-  else if (S.dirty) { st.classList.add("warn"); st.append(S.everSaved === false ? T("Henüz kaydedilmedi") : langOnlyDirty() ? T("Dil değişti") : T("Kaydedilmemiş değişiklikler")); }
+  else if (S.dirty) { st.classList.add("warn"); st.append(h("a", { class: "errlink", id: "changeslink", style: { color: "inherit" }, title: T("Neler değişti?"), onclick: showChanges }, langOnlyDirty() ? T("Dil değişti") : T("Kaydedilmemiş değişiklikler"))); }
   const ub = document.getElementById("undobtn"), rb = document.getElementById("redobtn");
   ub.disabled = !S.undo.length; rb.disabled = !S.redo.length;
   document.getElementById("undomore").disabled = !S.undo.length && !canLastOk() && !canSaved();
@@ -1152,20 +1184,20 @@ function renderStatus() {
     chip.append(h("span", { class: "chip", style: { color: "var(--warn)" } }, T("Bu bilgisayarın kanalı seçilmedi")));
   }
 }
-// ---------- görünüm seviyesi (2.1-rc10) ----------
-// Basit / Detaylı / Geliştirici: yalnız ne kadarının gösterildiğini değiştirir; ayarlar ve dosyalar aynı.
-// Bu bilgisayara özeldir (settings.json → ui_level). Kaydı olmayan (eski) kurulum Detaylı açılır,
-// kurulum sihirbazıyla yeni oluşturulan config Basit.
-const LEVELS = ["simple", "detailed", "developer"];
-const LEVEL_NAMES = () => ({ simple: T("Basit"), detailed: T("Detaylı"), developer: T("Geliştirici") });
-function level() { const l = (S.prefs || {}).ui_level; return LEVELS.includes(l) ? l : "detailed"; }
-// bu seviye (ya da bu sayfada "Göster" ile açılmışsa) görünüyor mu
-const lvl = (need) => LEVELS.indexOf(level()) >= LEVELS.indexOf(need) || !!(S.reveal && S.reveal[S.page]);
-const dev = () => lvl("developer");
+// ---------- görünüm rolü ----------
+// 26.12 (kullanıcı: "kullanıcı profil rolünü de Basit - Gelişmiş diye ikiye indirip menü yapısıı bu şekilde ele alalım. Detaylya
+// gerek yok"): Basit "kurayım, çalışsın", Gelişmiş "her ayrıntıyı ben belirleyeyim". Yalnız ne kadarının gösterildiğini değiştirir;
+// ayarlar ve dosyalar aynı. Bu bilgisayara özeldir (settings.json → ui_level). Kaydı olmayan kurulum ve eski Detaylı / Geliştirici
+// Gelişmiş açılır, "Masamı kur" ile yeni oluşturulan config Basit.
+const LEVELS = ["simple", "advanced"];
+const LEVEL_NAMES = () => ({ simple: T("Basit"), advanced: T("Gelişmiş") });
+function level() { return (S.prefs || {}).ui_level === "simple" ? "simple" : "advanced"; }
+// Gelişmiş görünüyor mu (ya da bu sayfada "Göster" ile açılmış mı)
+const adv = () => level() === "advanced" || !!(S.reveal && S.reveal[S.page]);
 // 2.1-rc21 (kullanıcı: "detay log basit gorunumde cikmasin ... detayli ve gelistirici modlarinda bu
 // detaylar cikabilir"): Basit görünümde işlem sonuçları sade cümleyle; komut çıktısı, dosya adları ve
-// yollar kapalı "Ayrıntılar" altında. Detaylı ve Geliştirici'de olduğu gibi.
-const simpleView = () => !lvl("detailed");
+// yollar kapalı "Ayrıntılar" altında. Gelişmiş'te olduğu gibi.
+const simpleView = () => !adv();
 function moreBox(...kids) { return h("details", { class: "more" }, h("summary", {}, T("Ayrıntılar")), ...kids); }
 // çıktıdan okunur satırlar: zaman damgası, düzey, komut ve ==> başlıkları atılır; lv = "ew" gibi
 function plainLines(text, lv, n) {
@@ -1184,55 +1216,47 @@ async function setLevel(l) {
   try { await api("/api/prefs", { prefs: { ui_level: l } }); } catch (e) { toast(e.message, 4000); }
 }
 // Bu görünümde gizli öğeler için tek satır: kaç tane, kaçı varsayılandan farklı; "Göster" yalnız bu sayfada açar.
-function moreNote(need, n, changed) {
-  if (!n || lvl(need)) return null;
-  const nm = LEVEL_NAMES()[need];
+function moreNote(n, changed) {
+  if (!n || adv()) return null;
+  const nm = LEVEL_NAMES().advanced;
   return h("div", { class: "morenote" + (changed ? " changed" : "") },
-    changed ? T("{0} görünümünde {1} öğe daha var, {2} tanesi varsayılandan farklı.", nm, n, changed) : T("{0} görünümünde {1} öğe daha var.", nm, n), " ",
+    changed ? T("{0} görünümde {1} öğe daha var, {2} tanesi varsayılandan farklı.", nm, n, changed) : T("{0} görünümde {1} öğe daha var.", nm, n), " ",
     h("button", { class: "btn small", onclick: () => { S.reveal = Object.assign({}, S.reveal, { [S.page]: true }); renderPage(); } }, T("Göster")));
 }
 function renderNav() {
   const nav = document.getElementById("nav"); nav.innerHTML = "";
   const errs = previewErrors();
+  const page = navPage(S.page);
   const link = (id, title) => {
-    const a = h("a", { class: S.page === id ? "on" : "", onclick: () => go(id) }, icon(id), h("span", {}, title));
-    if (id === "home" || id === "quick") a.classList.add("home");
+    const a = h("a", { class: page === id ? "on" : "", onclick: () => go(id) }, icon(id), h("span", {}, title));
+    if (["home", "quick", "clipboard"].includes(id)) a.classList.add("home");
     if (id === "save" && errs.length && !fresh()) a.append(h("span", { class: "badge" }, errs.length));
     return a;
   };
   // 2.1-rc39 (kullanıcı: "Menu basliklarininin yaninda alt menuleri gizleme icin bir kucuk ok olsun ve menu basligina
-  // tiklandiginda expand, tekrar tiklandiginda collapse yapalim"): başlık açılır kapanır (ui_sizes navc-<grup>);
-  // kapalı grupta seçili sayfa yine görünür
-  let grp = null, sub = null;
+  // tiklandiginda expand, tekrar tiklandiginda collapse yapalim"): başlık açılır kapanır (ui_sizes navc-<grup>: 1 kapalı, 2 açık);
+  // kapalı grupta seçili sayfa yine görünür. Bu görünümde sayfası olmayan grubun başlığı da yok.
+  let grp = null;
   for (const [id, title, key] of PAGES) {
-    if (id === "top") {          // 2.1-rc43: Gelişmiş; kayıt yoksa Basit'te kapalı (navc-adv: 1 kapalı, 2 açık)
-      const pv = splitPrefs()["navc-" + key];
-      const closed = pv ? pv === 1 : simpleView();
-      grp = { closed, top: true };
-      nav.append(h("a", { class: "navtop" + (closed ? " shut" : ""), "data-grp": key, "aria-expanded": closed ? "false" : "true",
-        title: closed ? T("Grubu aç") : T("Grubu kapat"),
-        onclick: () => { setSplitPref("navc-" + key, closed ? 2 : 1); renderNav(); } },
-        icon(key), h("span", {}, title), h("span", { class: "caret" }, closed ? "▸" : "▾")));
-      sub = null; continue;
-    }
     if (id === "head") {
-      // 2.1-rc44 (kullanıcı: "ilk kurulumda sistem menusu de açık olarak gelmesin"): kayıt yoksa kapalı (1 kapalı, 2 açık)
-      const pv = splitPrefs()["navc-" + key], closed = pv ? pv === 1 : true;
-      grp = { closed };
-      nav.append(h("a", { class: "navhead" + (closed ? " shut" : ""), "data-grp": key, "aria-expanded": closed ? "false" : "true",
+      // 2.1-rc44 (kullanıcı: "ilk kurulumda sistem menusu de açık olarak gelmesin"): kayıt yoksa ilk kurulumda kapalı
+      const pv = splitPrefs()["navc-" + key], closed = pv ? pv === 1 : fresh();
+      grp = { closed, el: h("a", { class: "navhead" + (closed ? " shut" : ""), "data-grp": key, "aria-expanded": closed ? "false" : "true",
         title: closed ? T("Grubu aç") : T("Grubu kapat"),
         onclick: () => { setSplitPref("navc-" + key, closed ? 2 : 1); renderNav(); } },
-        h("span", { class: "caret" }, closed ? "▸" : "▾"), h("span", {}, title)));
-      sub = null; continue;
+        h("span", { class: "caret" }, closed ? "▸" : "▾"), h("span", {}, title)) };
+      continue;
     }
-    if (id === "sub") { sub = h("div", { class: "navsub" + (grp && grp.top ? " in" : "") }, title); continue; }
-    if (grp && grp.closed && S.page !== id) continue;
-    if (SHARED_PAGES.includes(id) && !sharedActive() && S.page !== id) continue;   // 26.12: ortak klasör yoksa görünmez
-    if (sub && !(grp && grp.closed)) { nav.append(sub); sub = null; }
-    const a = link(id, title);
-    if (grp && grp.top) a.classList.add("in");
-    nav.append(a);
+    if (page !== id && key === "advanced" && level() === "simple") continue;
+    if (page !== id && SHARED_PAGES.includes(id) && !sharedActive()) continue;   // 26.12: ortak klasör yoksa görünmez
+    if (grp && grp.el) { nav.append(grp.el); grp.el = null; }
+    if (grp && grp.closed && page !== id) continue;
+    nav.append(link(id, id === "quick" ? pageTitle(id) : title));
   }
+  if (level() === "simple" && !fresh()) nav.append(h("a", { class: "navlevel", id: "navlevel", title: T("Bütün ayar sayfaları menüde görünür"),
+    onclick: () => { setLevel("advanced"); toast(T("Gelişmiş görünüm açıldı. Sistem → Ayarlar'dan Basit'e dönebilirsiniz."), 5000); } }, T("Gelişmiş görünüme geç")));
+  else if (!fresh()) nav.append(h("a", { class: "navlevel", id: "navlevel", title: T("Menüde yalnız günlük işler kalır; ayarlar değişmez"),
+    onclick: () => setLevel("simple") }, T("Basit görünüme dön")));
 }
 // 26.12: dil bu bilgisayara özel yazılmışsa (config_<Ad>.toml) orası, yoksa ortak ayar
 function langHome(m) {
@@ -1383,7 +1407,7 @@ function prefsControls() {
   row(T("Açık / koyu"), th, T("Sistem: işletim sisteminin açık/koyu ayarına uyar."));
   const lv = h("div", { class: "seg", id: "levelseg", title: T("Görünüm: ne kadar ayrıntı gösterilsin (yalnız bu bilgisayar)") });
   for (const l of LEVELS) lv.append(h("button", { class: level() === l ? "on" : "", onclick: () => setLevel(l) }, LEVEL_NAMES()[l]));
-  row(T("Ayrıntı düzeyi"), lv, T("Sayfalarda ne kadar ayrıntı gösterilsin. Basit ilk kullanım için, Geliştirici dosya yolları ve komut satırı karşılıklarıyla."));
+  row(T("Görünüm rolü"), lv, T("Basit: kurmak ve kullanmak için gerekenler. Gelişmiş: menüde bütün ayar sayfaları, sayfalarda bütün ayrıntılar."));
   return box;
 }
 function render() {
@@ -1409,6 +1433,7 @@ function renderPage() {
   const g = hwNote(S.page);
   if (g) { main.append(g.el); if (g.off) content.classList.add("hwoff"); }
   main.append(content);
+  finishLayout(main, content);
   if (simpleView()) hintsToTips(main);
   initSplits(main);
   requestAnimationFrame(() => clampCheck(main));
@@ -1478,7 +1503,13 @@ addEventListener("resize", () => { const m = document.getElementById("main"); if
 
 // ---------- ana sayfa ve komut grupları ----------
 // Komutlar sunucuda (kovmate <komut>) çalışır; çıktı sayfadaki konsola akar.
-function pageTitle(id) { const p = PAGES.find((x) => x[0] === id); return p ? p[1] : id; }
+// Servis, Tanılama ve Günlükler ayrı sayfa kimlikleridir (geri tuşu ve bağlantılar doğrudan açar); menüde ve başlıkta tek sayfa
+const SERVICE_TABS = () => [["service", T("Servis")], ["diag", T("Tanılama")], ["logs", T("Günlükler")]];
+function navPage(id) { return SERVICE_TABS().some((t) => t[0] === id) ? "service" : id === "wizard" ? "quick" : id; }
+// 26.12 (kullanıcı: "kurulum ilk seferinde yapılır bir daha da yapılmaz gibi bir anlama gelir ... daha farklı bir algı yaratmalıyız"):
+// ilk kayda kadar "Masamı kur", sonra "Masamı düzenle"; "wizard" = kurulumun başlangıç ekranı (yeni ayar | içe aktar)
+function pageTitle(id) {
+  if (id === "wizard" || (id === "quick" && fresh())) return fresh() ? T("Masamı kur") : T("Masamı yeniden kur"); const p = SERVICE_TABS().concat(PAGES).find((x) => x[0] === id); return p ? p[1] : id; }
 // 2.1-rc45 (kullanıcı: "sayfadan sayfaya atlarken bir önceki sayfaya dönmek isterse dönmesine izin verebilirmiyiz?"): her
 // sayfa değişimi tarayıcı geçmişine yazılır; tarayıcının / farenin geri düğmesi ve Alt+← önceki sayfaya döner,
 // sayfa başlığının üstünde "← önceki sayfa" bağlantısı
@@ -1500,16 +1531,20 @@ function go(id, fromPop) {
   // 2.1-rc8: Profil geçmişi ana menüde değil, Profil sayfasında bir sekme
   const hist = id === "history"; if (hist) id = "save";     // 2.1-rc31: sekme sayfa değişince "files"e dönmesin
   if (id === "devices" || id === "monitors") id = "diag";   // 2.1-rc10: komut sayfaları Ana sayfa ve Tanılama'ya dağıldı
-  if (id === "quickkeys" || id === "hotkeys" || id === "mouse") { S.keysTab = id; id = "keys"; }   // 2.1-rc22/24: tek "Klavye ve fare" sayfası; rc30: sekme
+  if (id === "quickkeys" || id === "hotkeys" || id === "mouse") { openTab("keysTab", id); id = "keys"; }   // 2.1-rc22/24: tek "Klavye ve fare" sayfası; rc30: sekme
+  if (id === "quick" && !comps().length) id = "wizard";     // 26.12: hiç ayar yokken kurulumun başlangıç ekranı
   if (id === "system") id = "about";                        // 2.1-rc39: Sistem bir menü grubu
-  if (id === "layouts") { id = "overview"; S.layoutsOpen = true; }   // 2.1-rc22: Bilgisayarlar ve monitörler'de bölüm
+  if (id === "layouts") { id = "overview"; openTab("overTab", "layouts"); }   // 2.1-rc22: Bilgisayarlar ve monitörler'de bölüm
   else if (id === "save") S.saveView = hist ? "history" : (S.page !== "save" ? "files" : S.saveView);
   if (id !== S.page) S.actAll = false;          // işlem kaydı her girişte son 10 satırla açılır (2.1-rc9)
+  if (id !== S.page) S.ioTab = null;            // Profil hep durumuna uygun sekmeyle açılır
+  if (id !== S.page) { S.logq = ""; S.levels = { i: true, w: true, e: true, d: true }; }     // filtre yalnız açıldığı pencerede
   S.page = id; S.sel = null; S.errMark = null; render();
   document.getElementById("main").scrollTop = 0;
   if (["home", "service", "diag", "logs", "about", "prefs"].includes(id)) refreshInfo();
   if (id === "save" || id === "home") loadHistory();
-  if (id === "save" && S.cfgExists && !S.profBusy) profApi("status");
+  if (id === "home") refreshDesk(3000);
+  if ((id === "save" || id === "prefs") && S.cfgExists && !S.profBusy) profApi("status");
 }
 async function refreshInfo() {
   const n = S.infoN = (S.infoN || 0) + 1; let i;
@@ -1590,7 +1625,7 @@ async function pollJob() {
 function stopJob() { if (jobBusy()) api("/api/job_stop", { id: S.job.id }).catch(() => {}); }
 // \r ile güncellenen satırlar (canlı imleç gibi) son hâliyle gösterilir
 function termLines(text) {
-  return text.split("\n").map((l) => { if (l.indexOf("\r") < 0) return l; const p = l.split("\r").filter((x) => x !== ""); return p.length ? p[p.length - 1] : ""; });
+  return text.split("\n").filter((l) => !l.startsWith("##key ")).map((l) => { if (l.indexOf("\r") < 0) return l; const p = l.split("\r").filter((x) => x !== ""); return p.length ? p[p.length - 1] : ""; });
 }
 // günlük düzeyi: bilgi (i), uyarı (w), hata (e), ayrıntı/debug (d)
 function lineLevel(l) {
@@ -1726,8 +1761,34 @@ function updateConsole() {
   if (!j || !pre || j.page !== S.page) return;
   if (j.done && friendlyJob(j)) { const c = document.getElementById("jobcard"); if (c) c.replaceWith(friendlyCard(j)); return; }
   fillConsole(pre, j);
+  const kt = document.getElementById("keytest"), kn = keyTest(j);
+  if (kn) { if (kt) kt.replaceWith(kn); else pre.closest(".card").querySelector(".consolehead").after(kn); }
   if (st) { st.innerHTML = ""; st.append(...jobState(j)); }
   const sb = document.getElementById("jobstop"); if (sb && j.done) sb.remove();
+}
+// Hızlı Geçiş testi: komutun "##key …" satırları (wait <sn> <bu kanal> | <tuş> ok|no | end) geri sayım ve tuş kutularına çevrilir
+function keyTest(j) {
+  if (!j || j.cmd !== "check-quick-switch") return "";
+  const st = {}; let wait = null, end = j.done;
+  for (const l of j.text.split("\n")) {
+    const p = l.trim().split(" "); if (p[0] !== "##key") continue;
+    if (p[1] === "wait") wait = { sec: Number(p[2]), here: Number(p[3]) }; else if (p[1] === "end") end = true; else st[p[1]] = p[2];
+  }
+  if (!wait && !Object.keys(st).length) return "";
+  if (wait && !j.keyEnd) j.keyEnd = Date.now() + wait.sec * 1000;
+  const left = wait && !end ? Math.max(0, Math.ceil((j.keyEnd - Date.now()) / 1000)) : 0;
+  const box = h("div", { class: "keytest", id: "keytest" }), miss = [1, 2, 3].filter((n) => st[n] !== "ok");
+  box.append(h("div", { class: "ktiles" }, [1, 2, 3].map((n) => {
+    const s = st[n] || (end ? "miss" : "wait"), c = comp(n);
+    return h("div", { class: "ktile " + s }, h("span", { class: "kcap" }, n), h("span", { class: "kst" }, s === "ok" ? "✓ " + T("algılandı") : s === "no" ? "✗ " + T("yakalanamıyor") : s === "miss" ? "✗ " + T("algılanmadı") : T("basın…")),
+      c ? h("span", { class: "hint" }, c.name) : "");
+  })));
+  if (wait && !end) box.append(h("div", { class: "kleft" }, h("b", {}, T("{0} sn", left)), h("span", { class: "ktime" }, h("i", { style: { width: Math.min(100, left / wait.sec * 100) + "%" } }))),
+    h("p", { class: "hint" }, st[wait.here] ? T("Şimdi diğer tuşlara basın. Klavye bu bilgisayarda kalmalı.") : T("Önce {0} tuşuna basın (bu bilgisayar), sonra diğerlerine. Klavye bu bilgisayarda kalmalı.", wait.here)));
+  else if (!miss.length) box.append(h("div", { class: "note ok" }, T("Üç tuş da yakalandı: Hızlı Geçiş tuşlarını servis yönetebilir.")));
+  else if (miss.some((n) => st[n] === "no")) box.append(h("div", { class: "note warn" }, T("Bu klavyede {0} tuşu yakalanamıyor. Klavye ve fare sayfasında “Klavye kendisi” seçeneğini kullanın.", miss.filter((n) => st[n] === "no").join(", "))));
+  else box.append(h("div", { class: "note info" }, T("{0} tuşu algılanmadı. Basmadıysanız testi yeniden başlatın.", miss.join(", "))));
+  return box;
 }
 function consoleCard() {
   const j = S.job;
@@ -1747,6 +1808,7 @@ function consoleCard() {
     levelOpts(updateConsole), h("div", { class: "spacer" }),
     logBtns({ copy: () => termLines(j.text).join("\n"), clear: j.done ? () => { S.job = null; renderPage(); } : null })].forEach((x) => x && head.append(x));
   winify(card, head, "job", j.done ? () => { S.job = null; renderPage(); } : null);
+  const kt = keyTest(j); if (kt) card.append(kt);
   if (j.summary && j.done && j.results.length) {
     card.append(h("div", { class: "steps" }, j.results.map((r) => h("div", {},
       mark(r.rc === 0), h("span", { class: "mono" }, r.cmd),
@@ -1850,30 +1912,126 @@ document.addEventListener("keydown", (e) => {
   e.preventDefault(); el._esc();
 });
 
-// bir komut kartı: başlık, açıklama, komut satırı karşılığı, düğmeler
-function cmdCard(title, desc, line, ...controls) {
+// bir komut kartı: başlık, açıklama, düğmeler (komut satırı karşılıkları tek yerde: cmdLinesCard)
+function cmdCard(title, desc, ...controls) {
   return h("div", { class: "card cmd" }, h("h2", { style: { margin: 0 } }, title),
     desc ? h("div", { class: "cdesc" }, desc) : null,
-    line && dev() ? h("div", { class: "cline" }, line) : null,
     h("div", { class: "row" }, ...controls));
 }
 function cbtn(label, cmd, params, opts) {
   opts = opts || {};
   return h("button", { class: "btn small" + (opts.primary ? " primary" : "") + (opts.danger ? " danger" : ""),
-    disabled: jobBusy() ? "" : null, onclick: () => runCmd(cmd, params, Object.assign({ title: opts.title || label }, opts)) }, label);
+    disabled: jobBusy() || opts.off ? "" : null, onclick: () => runCmd(cmd, params, Object.assign({ title: opts.title || label }, opts)) }, label);
 }
 function backLink() {
   let st = null; try { st = history.state; } catch (e) { /* yok */ }
   const prev = st && st.page === S.page ? st.prev : null;
-  return prev && prev !== S.page ? h("a", { href: "#", class: "backlink", title: T("Önceki sayfaya dön (Alt+←)"),
-    onclick: (e) => { e.preventDefault(); history.back(); } }, "← " + (prev === "wizard" ? T("Kurulum sihirbazı") : pageTitle(prev))) : "";
+  return prev && prev !== S.page && navPage(prev) + navPage(S.page) !== "quickquick" ? h("a", { href: "#", class: "backlink", title: T("Önceki sayfaya dön (Alt+←)"),
+    onclick: (e) => { e.preventDefault(); history.back(); } }, "← " + pageTitle(prev)) : "";
 }
 function pageHeader(id, lead) {
-  return [backLink(), h("h1", {}, pageTitle(id)), h("p", { class: "lead" }, lead)];
+  if (navPage(id) !== "service") return [backLink(), h("h1", {}, pageTitle(id)), h("p", { class: "lead" }, lead)];
+  return [backLink(), h("h1", {}, T("Servis ve tanılama")), h("div", { class: "seg pagetabs" }, SERVICE_TABS().map(([p, l]) =>
+    h("button", { class: p === id ? "on" : "", "data-page": p, onclick: () => go(p) }, l))), h("p", { class: "lead" }, lead)];
+}
+// Basit'te ayrıntı sayfası yerine Masamı düzenle'deki bölümü
+function goDetail(page, tab) { if (adv()) go(page); else { openTab("quickTab", tab); go("quick"); } }
+function dirtyBtn(cls) {
+  return adv() ? h("button", { class: cls, onclick: () => go("save") }, T("Profil")) : h("button", { class: cls, onclick: () => saveThis() }, T("Kaydet"));
+}
+// ---------- Neler değişti? ----------
+// Kaydetmeden önce kayıtlı hâlle (S.savedSnap) karşılaştırma. Model okunur satırlara çevrilir, satırlar karşılaştırılır:
+// { g: bölüm, id, name, f: { etiket: metin } }; varsayılan ve boş değerler yazılmaz (sayfa açılınca eklenen boş alanlar değişiklik sayılmaz).
+const SETTING_NAMES = () => ({ dwell_ms: T("Bekleme süresi (ms)"), cooldown_ms: T("İki geçiş arası (ms)"), switch_when_locked: T("Ekran kilitliyken geçiş"),
+  poll_ms: T("İmleç okuma aralığı (ms)"), backend: T("İmleç kaynağı"), receiver: T("Alıcı"), keyboard: T("Klavye"), mouse: T("Fare"), devices: T("Bölgelerde varsayılan cihazlar"),
+  devices_follow_displays: T("Monitörlerin hepsi başka bilgisayara geçince klavye ve fare de geçsin"), manual_switch_display: T("Klavye ve fare elle geçirilince geçecek monitör"),
+  safe_targets: T("Klavye ve fare yalnız kovmate'in çalıştığı görülmüş bilgisayarlara kendiliğinden geçsin"), mouse_switch_button: T("Farenin sıradaki bilgisayara geçiren düğmesi"),
+  language: T("Dil"), display_force: T("Monitör komutunu girişi okumadan her seferinde gönder"), follow_mouse: T("Fare takibi"), quick_switch_mode: T("Hızlı Geçiş tuşlarını kim yönetsin"),
+  shared_folder: T("Ortak klasör"), clipboard: T("Uçan pano") });
+const SETTING_DEFS = { follow_mouse: true, devices_follow_displays: true, safe_targets: true, display_force: false, language: "tr", mouse_switch_button: "none",
+  receiver: "auto", keyboard: "auto", mouse: "auto", devices: ["keyboard", "mouse"] };
+function modelFacts(m, now) {       // now: bilgisayar adları bu modelden (adı değişen bilgisayar her satırda ayrı fark olmasın)
+  const out = [], names = SETTING_NAMES(), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const pc = (ch) => [...((now || m).computers || []), ...(m.computers || [])].filter((c) => c.channel === Number(ch)).map((c) => c.name)[0] || T("kanal {0}", ch);
+  const val = (v) => v === true ? T("açık") : v === false ? T("kapalı") : typeof v === "object" ? (Array.isArray(v) && v.every((x) => typeof x !== "object") ? v.join(", ") : JSON.stringify(v)) : String(v);
+  const empty = (v) => v == null || v === "" || (typeof v === "object" && !Object.keys(v).length);
+  const add = (g, id, name, f) => { for (const k of Object.keys(f)) if (empty(f[k])) delete f[k]; out.push({ g, id: String(id), name, f }); };
+  const settings = (o, f, pre) => { for (const [k, v] of Object.entries(o || {})) {
+    const def = k in SETTING_DEFS ? SETTING_DEFS[k] : DEFAULTS_GENERAL[k];
+    if (!empty(v) && (pre || !same(v, def))) f[names[k] || k] = val(v);
+  } return f; };
+  const what = (o) => (o.layout || (o.displays || []).length || o.devices) ? whatText(o) || T("hiçbiri") : T("Klavye ve fare");
+  const noScr = (o) => o.no_screen === "devices" ? T("yalnız klavye ve fare") : o.no_screen === "display" ? T("varsayılan monitör de geçer") : "";
+  add(T("Ortak ayarlar"), "shared", "", settings(Object.assign({}, m.shared_general, { display_force: !!m.display_force }), {}));
+  for (const c of m.computers || []) {
+    // bilgisayarın kendi değeri ortak değerden ayrı durur: varsayılanla aynı olsa da yazılır
+    const own = {}, gen = {};
+    for (const [k, v] of Object.entries(c.general || {})) (k in SETTING_DEFS ? own : gen)[k] = v;
+    add(T("Bilgisayarlar"), c.channel, c.name, settings(c.devices, settings(gen, settings(own, { [T("Ad")]: c.name, [T("İşletim sistemi")]: c.os,
+      [T("Tür")]: c.form_factor === "laptop" ? T("Dizüstü") : "", [T("Kullanılıyor")]: c.enabled === false ? T("hayır") : "",
+      [T("Ekran düzeni")]: (c.screens || []).map((s) => `${s.monitor || T("kendi ekranı")} ${s.w}×${s.h} (${s.x}, ${s.y})`).join("; ") }, true))));
+    for (const z of c.zones || []) add(T("Kenar ve köşeler"), c.channel + "/" + z.name, z.name + " · " + c.name, {
+      [T("Yeri")]: [z.kind, z.edge, z.corner, z.rect && z.rect.join(","), z.span && z.span.join("–"), z.thickness, z.size, T("ekran {0}", (z.screen || 0) + 1)].filter((x) => x != null && x !== "").join(" · "),
+      [T("Hedef")]: z.target == null ? "" : pc(z.target), [T("Ne geçsin")]: what(z), [T("Bekleme süresi (ms)")]: z.dwell_ms == null ? "" : String(z.dwell_ms), [T("Hedefte ekran yoksa")]: noScr(z) });
+  }
+  for (const x of m.monitors || []) add(T("Monitörler"), x.name, x.name, Object.assign({ [T("Ad")]: x.name, [T("Seri no")]: x.match,
+    [T("Monitör komutunu girişi okumadan her seferinde gönder")]: x.force == null ? "" : val(x.force), [T("Masadaki yeri")]: x.desk ? `${x.desk.x}, ${x.desk.y} · ${x.desk.w}×${x.desk.h}` : "" },
+    Object.fromEntries(Object.entries(x.inputs || {}).map(([ch, i]) => [T("{0} girişi", pc(ch)), i ? inputLabel(i) : ""]))));
+  for (const [ch, o] of Object.entries(m.quick_switch || {})) {
+    const f = { [T("Ne geçsin")]: what(o), [T("Tekrar basınca")]: o.repeat_skip ? T("Bir şey yapma") : o.repeat_layout || (o.repeat_displays || []).join(", ") };
+    if (f[T("Ne geçsin")] === T("Klavye ve fare") && !f[T("Tekrar basınca")]) continue;         // hiç ayarlanmamış tuşla aynı
+    add(T("Hızlı Geçiş tuşları"), ch, T("{0} tuşu ({1})", ch, pc(ch)), f);
+  }
+  const hk = (g, list, tail) => { for (const k of list || []) add(g, tail + k.keys, k.keys + tail, { [T("Tuşlar")]: k.keys, [T("Hedef")]: k.target == null ? "" : pc(k.target), [T("Ne geçsin")]: what(k), [T("Hedefte ekran yoksa")]: noScr(k) }); };
+  hk(T("Kısayollar"), m.hotkeys, "");
+  for (const c of m.computers || []) hk(T("Kısayollar"), c.local_hotkeys, " · " + c.name);
+  for (const l of m.layouts || []) add(T("Hazır monitör ayarları"), l.name, l.name, { [T("Ad")]: l.name,
+    [T("Monitörler")]: Object.entries(l.displays || {}).map(([d, ch]) => d + ": " + pc(ch)).join(", "), [T("Klavye ve fare de geçsin")]: l.move_devices === false ? T("hayır") : "" });
+  return out;
+}
+// Dönüş: [{ g, name, kind: "add" | "del" | "mod", rows: [[etiket, eski, yeni]] }]
+function modelDiff(oldM, newM) {
+  const A = modelFacts(oldM, newM), B = modelFacts(newM), out = [];
+  for (const g of [...new Set([...B, ...A].map((x) => x.g))]) {
+    const a = A.filter((x) => x.g === g), b = B.filter((x) => x.g === g), pairs = [];
+    const freeA = a.filter((x) => !b.some((y) => y.id === x.id));
+    for (const y of b) {
+      let x = a.find((q) => q.id === y.id);
+      // aynı sıradaki eşleşmeyen öğe: silinip eklenmiş değil, adı değişmiş
+      if (!x && a.length === b.length && freeA.includes(a[b.indexOf(y)])) { x = a[b.indexOf(y)]; freeA.splice(freeA.indexOf(x), 1); }
+      pairs.push([x, y]);
+    }
+    for (const x of freeA) pairs.push([x, null]);
+    for (const [x, y] of pairs) {
+      const f = x ? x.f : {}, n = y ? y.f : {};
+      const rows = [...new Set([...Object.keys(f), ...Object.keys(n)])].filter((k) => f[k] !== n[k]).map((k) => [k, f[k], n[k]]);
+      if (!x || !y || rows.length) out.push({ g, name: (y || x).name, kind: !x ? "add" : !y ? "del" : "mod", rows });
+    }
+  }
+  return out;
+}
+function whatChanged() { try { return S.savedSnap ? modelDiff(JSON.parse(S.savedSnap), M()) : []; } catch (e) { return []; } }
+function changesBtn(cls) {
+  return S.dirty && !fresh() ? h("button", { type: "button", class: cls || "btn small", onclick: showChanges }, T("Neler değişti?")) : "";
+}
+function showChanges() {
+  const none = (x) => [T("Ortak ayarlar"), T("Bilgisayarlar")].includes(x.g) ? T("(varsayılan)") : T("yok");
+  const list = whatChanged(), body = h("div", { id: "changes" });
+  if (!list.length) body.append(h("p", { class: "hint" }, T("Ayarların kendisi değişmedi; kaydedince dosyalar güncel biçimle yeniden yazılır.")));
+  for (const g of [...new Set(list.map((x) => x.g))]) {
+    body.append(h("div", { class: "grouphead" }, g));
+    for (const x of list.filter((y) => y.g === g)) body.append(h("div", { class: "chg " + x.kind },
+      x.name || x.kind !== "mod" ? h("div", { class: "chgname" }, x.kind === "mod" ? "" : h("span", { class: "chip" }, x.kind === "add" ? "+ " + T("Eklendi") : "− " + T("Silindi")), h("b", {}, x.name)) : "",
+      x.kind === "del" ? "" : x.rows.filter(([k]) => x.kind === "mod" || (k !== T("Ad") && k !== T("Tuşlar"))).map(([k, o, n]) => h("div", { class: "chgrow" }, h("span", { class: "lbl" }, k),
+        x.kind === "add" ? h("span", {}, n) : h("span", {}, h("span", { class: "old" }, o == null ? none(x) : o), " → ", h("b", {}, n == null ? none(x) : n))))));
+  }
+  const close = () => { document.getElementById("modal").innerHTML = ""; };
+  modal(T("Neler değişti?"), body, { key: "chg", actions: [
+    canSaved() ? h("button", { class: "btn", title: T("Ctrl+Z ile geri alınır"), onclick: () => { close(); toSaved(); } }, T("Değişikliklerden vazgeç")) : "",
+    h("button", { class: "btn primary", disabled: S.saving ? "" : null, onclick: () => { close(); saveThis(); } }, T("Kaydet"))] });
 }
 function dirtyNote() {
-  return S.dirty ? h("div", { class: "note warn" }, T("Kaydedilmemiş ayar değişiklikleri var: komutlar kaydedilmiş config'i kullanır."), " ",
-    h("button", { class: "btn small", onclick: () => go("save") }, T("Profil"))) : null;
+  return S.dirty ? h("div", { class: "note warn" }, T("Kaydedilmemiş ayar değişiklikleri var: komutlar kaydedilmiş config'i kullanır."), " ", dirtyBtn("btn small")) : null;
 }
 function svcStat(i) {
   if (!i) return [T("Durum okunuyor…")];
@@ -1895,9 +2053,17 @@ async function loadHw(force) {
   if (S.hwBusy) return;
   S.hwBusy = true; if (force) { S.hw = null; renderPage(); }
   try { S.hw = await api("/api/hardware", {}); } catch (e) { S.hw = { error: e.message }; }
-  S.hwBusy = false;
+  S.hwBusy = false; S.hwAt = Date.now();
   if (!S.closed && !jobBusyHere() && !document.querySelector(".modal")) renderPage();
 }
+// Geçiş çoğunlukla klavye tuşuyla yapılır, sayfanın haberi olmaz: Ana sayfa açılınca, sekmeye dönünce ve fare bir süre sonra yeniden
+// bu sayfada hareket edince (diğer bilgisayardan dönüş) masa yeniden okunur. Sürekli yoklama yok: monitör okumak yavaştır.
+function refreshDesk(minAge) {
+  if (S.page !== "home" || !S.booted || document.hidden || fresh() || jobBusy() || S.deskPick || S.favEdit || document.querySelector(".popmenu") || Date.now() - (S.hwAt || 0) < minAge) return;
+  loadHw(false);
+}
+let lastMove = Date.now();
+document.addEventListener("pointermove", () => { const n = Date.now(), away = n - lastMove > 3000; lastMove = n; if (away) refreshDesk(5000); }, { passive: true });
 function hwReady() {
   const hw = S.hw; if (!hw || hw.error || hw.gate === false || !hw.ready) return null;
   const seen = hw.seen || {}, r = hw.ready;
@@ -2137,17 +2303,17 @@ function startSteps() {
   const c = S.thisCh && comp(S.thisCh);
   const trig = c ? (c.zones || []).length + (M().hotkeys || []).length : 0;
   return [
-    [!!S.thisCh, T("Bu bilgisayarı ve kanalını seçin"), T("Hızlı ayar"), "quick"],
-    [M().monitors.length > 0 || (c && c.form_factor === "laptop"), T("Monitörleri ekleyin ya da algılayın"), T("Hızlı ayar"), "quick"],
-    [trig > 0, T("Bir geçiş tetikleyicisi ekleyin: ekran kenarı, köşe ya da kısayol"), T("Hızlı ayar"), "quick"],
+    [!!S.thisCh, T("Bu bilgisayarı ve kanalını seçin"), T("Masamı düzenle"), "quick"],
+    [M().monitors.length > 0 || (c && c.form_factor === "laptop"), T("Monitörleri ekleyin ya da algılayın"), T("Masamı düzenle"), "quick"],
+    [trig > 0, T("Bir geçiş tetikleyicisi ekleyin: ekran kenarı, köşe ya da kısayol"), T("Masamı düzenle"), "quick"],
     // 2.1-rc35 (kullanıcı: "Başlarken ... TR'de bir çıkıyor bir çıkmıyor ve EN'de kayboluyor"): adım ayarlar bir kez
     // kaydedilince tamamdır; sonraki kaydedilmemiş değişiklikler (dil dahil) kartı geri getirmez, üstteki durum yazısı söyler
-    [S.everSaved !== false, T("Kaydedin; diğer bilgisayar için Profil → Tüm ayarları dışa aktar"), T("Profil"), "save"],
+    [S.everSaved !== false, T("Kaydedin; diğer bilgisayar için Ayarlar → İçe/dışa aktar"), T("Masamı düzenle"), "quick"],
   ];
 }
 function startCard() {
   const st = startSteps(), done = st.filter((x) => x[0]).length;
-  if (done === st.length || (lvl("detailed") && !S.showStart)) return null;
+  if (done === st.length || (adv() && !S.showStart)) return null;
   let cur = st.findIndex((x) => !x[0]);
   return h("div", { class: "card", id: "startcard", style: { borderColor: "var(--accent)" } },
     h("h2", {}, T("Başlarken: {0} adımdan {1} tanesi tamam", st.length, done)),
@@ -2161,8 +2327,9 @@ function monitorNow(m) {
   const e = (hw.monitors || []).find((x) => x.serial && m.match && String(x.serial).toLowerCase() === String(m.match).toLowerCase());
   if (!e) return { off: true };
   if (!e.input) return { input: null, err: e.error };
-  const ch = Object.keys(m.inputs || {}).find((k) => String(m.inputs[k]).toLowerCase() === String(e.input).toLowerCase());
-  return { input: e.input, ch: ch ? Number(ch) : null };
+  const is = [e.input_key, e.input].filter(Boolean).map((v) => String(v).toLowerCase());
+  const ch = Object.keys(m.inputs || {}).find((k) => is.includes(String(m.inputs[k]).toLowerCase()));
+  return { input: e.input_key || e.input, ch: ch ? Number(ch) : null };
 }
 // 2.1-rc13 Ana sayfa "Masam şu an" (kullanıcının seçtiği B: masa çizimi). Monitörler masadaki sırasıyla,
 // gösterdiği bilgisayarın rengi + adı + kanal numarası; tıklayınca geçer (iki bilgisayarda doğrudan
@@ -2194,7 +2361,7 @@ function deskGo(kind, key, c) {
     // bu bilgisayarda monitör kalmazsa klavye ve fareyi `display set` kendisi geçirir (2.1-rc14)
     runCmd("display", { sub: "set", monitor: m.match, input: m.inputs[c.channel] }, { title: T("{0} → {1} (kanal {2})", m.name, c.name, c.channel), after: deskAfter() });
   } else {
-    // kind "both": klavye ve fare birlikte (Geliştirici dışında tek bağlantı)
+    // kind "both": klavye ve fare birlikte (Basit'te tek bağlantı)
     // birlikte geçiyorlarsa (ya da diğeri zaten oradaysa) hedefte monitör yoksa varsayılan monitör de
     // gider (kullanıcı 2.1-rc16: "klavye ve fare baska bir kanalda ancak monitorler o kanala ait
     // bilgisayarlarda degil"); tek cihaz ayrıca geçerken monitörlere dokunulmaz
@@ -2218,40 +2385,49 @@ function deskCard() {
   const hw = S.hw, pcs = enabledComps();
   const busy = jobBusy();
   const card = h("div", { class: "card", id: "deskcard" }, h("div", { class: "sectiontitle" }, h("h2", { style: { margin: 0 } }, T("Masam şu an")),
-    h("button", { class: "btn small", disabled: S.hwBusy ? "" : null, onclick: () => loadHw(true) }, T("Yenile"))));
-  if (!hw || S.hwBusy) { card.append(h("div", { class: "hint" }, h("span", { class: "spin" }), " ", T("Okunuyor…"))); return card; }
+    h("button", { class: "btn small", disabled: S.hwBusy ? "" : null, title: S.hwAt ? T("Son okuma: {0}", new Date(S.hwAt).toLocaleTimeString(LANG === "tr" ? "tr-TR" : "en-GB")) : null, onclick: () => loadHw(true) }, T("Yenile"))));
+  if (!hw) { card.append(h("div", { class: "hint" }, h("span", { class: "spin" }), " ", T("Okunuyor…"))); return card; }
   if (hw.error) { card.append(h("div", { class: "note warn" }, hw.error)); return card; }
   const mons = deskMons();
   const row = h("div", { class: "hmons" });
+  // masada üst üste duran monitörler burada da üst üste: dikeyde çakışmayan monitör kendi satırında
+  const levels = [];
+  for (const m of mons.slice().sort((a, b) => (a.desk.y || 0) - (b.desk.y || 0))) {
+    const mid = (m.desk.y || 0) + (m.desk.h || 0) / 2, l = levels.find((x) => mid >= x.y0 && mid < x.y1);
+    if (l) l.names.push(m.name); else levels.push({ y0: m.desk.y || 0, y1: (m.desk.y || 0) + (m.desk.h || 1), names: [m.name], el: h("div", { class: "hmons upper" }) });
+  }
+  const base = levels.reduce((b, l) => (!b || l.names.length > b.names.length ? l : b), null);
+  if (base) base.el = row;
+  const rowOf = (m) => levels.find((l) => l.names.includes(m.name)).el;
   for (const m of mons) {
     const r = monitorNow(m) || { off: true };
     const c = r.ch ? comp(r.ch) : null;
     let big, small;
     if (r.off) { big = T("Bu bilgisayarda görünmüyor"); small = ""; }
-    else if (!r.input) { big = T("Girişi okunamadı"); small = lvl("detailed") ? (r.err || "") : ""; }
+    else if (!r.input) { big = T("Girişi okunamadı"); small = adv() ? (r.err || "") : ""; }
     else if (!c) { big = T("Bilinmeyen giriş"); small = INPUT_NAME[r.input] || r.input; }
     else { big = c.name; small = T("kanal {0}", c.channel) + " · " + (INPUT_NAME[r.input] || r.input); }
     const targets = r.off ? [] : pcs.filter((x) => x.channel !== r.ch && (m.inputs || {})[x.channel]);
     const tip = r.off ? T("Bu monitör bu bilgisayara bağlı değil; buradan geçirilemez.")
       : !targets.length ? T("Bu monitörde başka bilgisayarın girişi tanımlı değil.")
       : targets.length === 1 ? T("Tıklayın: {0} (kanal {1}) bilgisayarına geçir", targets[0].name, targets[0].channel) + (deskFollow(m, targets[0]) ? " " + T("Klavye ve fare de geçer.") : "") : T("Tıklayın: hangi bilgisayara geçsin?");
-    row.append(h("button", { class: "hmon", title: tip, "aria-label": `${m.name}: ${big}. ${tip}`, disabled: busy || !targets.length ? "" : null,
+    rowOf(m).append(h("button", { class: "hmon", title: tip, "aria-label": `${m.name}: ${big}. ${tip}`, disabled: busy || !targets.length ? "" : null,
       style: { "--cc": c ? ccolor(c.channel) : "var(--c0)" }, onclick: (e) => deskClick(e, "mon", m.match, targets) },
       h("div", { class: "scr" }, h("b", {}, big), small ? h("small", {}, small) : null),
       h("div", { class: "hst" }), h("div", { class: "hbs" }),
-      h("div", { class: "lb" }, m.name + (lvl("detailed") ? " · " + m.match : ""))));
+      h("div", { class: "lb" }, m.name + (adv() ? " · " + m.match : ""))));
   }
   // 2.1-rc46 (kullanıcı: "Monıtor yerinin oldugu alana tıklandıgında oraya monıtor eklensin"): seri numarası henüz olmayan
-  // monitörler kesikli çerçevede adıyla; en az iki monitör yeri, boş yere tıklayınca monitör eklenir (Hızlı ayar'da tamamlanır)
+  // monitörler kesikli çerçevede adıyla; en az iki monitör yeri, boş yere tıklayınca monitör eklenir (Masamı düzenle'de tamamlanır)
   const pending = M().monitors.filter((m) => !m.match);
-  for (const m of pending) row.append(h("button", { class: "hmon ghost", title: T("Seri numarası henüz yok: monitörün bağlı olduğu bilgisayarda uygulama açılınca yazılır. Tıklayın: Hızlı ayar"),
-    onclick: () => go("quick") }, h("div", { class: "scr" }, h("b", {}, m.name), h("small", {}, T("seri no bekleniyor"))),
+  for (const m of pending) row.append(h("button", { class: "hmon ghost", title: T("Seri numarası henüz yok: monitörün bağlı olduğu bilgisayarda uygulama açılınca yazılır. Tıklayın: Masamı düzenle"),
+    onclick: () => { openTab("quickTab", "monitors"); go("quick"); } }, h("div", { class: "scr" }, h("b", {}, m.name), h("small", {}, T("seri no bekleniyor"))),
     h("div", { class: "hst" }), h("div", { class: "hbs" }), h("div", { class: "lb" }, m.name)));
   for (let i = mons.length + pending.length; i < 2; i++) row.append(h("button", { class: "hmon ghost add", title: T("Tıklayın: buraya monitör ekle"),
-    onclick: () => { addMonitor(); S.sel = null; go("quick"); toast(T("Monitör eklendi: girişlerini seçin ve kaydedin."), 5000); } },
+    onclick: () => { addMonitor(); S.sel = null; openTab("quickTab", "monitors"); go("quick"); toast(T("Monitör eklendi: girişlerini seçin ve kaydedin."), 5000); } },
     h("div", { class: "scr" }, h("b", {}, "+"), h("small", {}, T("Monitör yeri"))),
     h("div", { class: "hst" }), h("div", { class: "hbs" }), h("div", { class: "lb" }, T("Monitör ekle"))));
-  card.append(row);
+  if (levels.length) card.append(...levels.map((l) => l.el)); else card.append(row);
   // 2.1-rc46 (kullanıcı: "monıtor yerleri gibi bilgisayar yerleride olsa ... Tüm masaüstü tek bir ekranda görünür"): bilgisayarlar
   // masanın altında, rengi monitörlerle aynı; boş kanal (Hızlı Geçiş tuşu) yerine tıklayınca bilgisayar eklenir
   const pcrow = h("div", { class: "hpcs" });
@@ -2260,12 +2436,12 @@ function deskCard() {
     if (c && c.enabled) {
       const here = ch === S.thisCh;
       pcrow.append(h("button", { class: "hpc", style: { "--cc": ccolor(ch) }, title: T("Tıklayın: Bilgisayarlar ve monitörler"),
-        onclick: () => { go("overview"); S.sel = { t: "comp", ch }; render(); } },
+        onclick: () => { openTab("overTab", "desk"); go("overview"); S.sel = { t: "comp", ch }; render(); } },
         h("span", { class: "pcic" }, icon(c.form_factor === "laptop" ? "laptop" : "computer", 26)),
         h("span", { class: "pct" }, h("b", {}, c.name), h("small", {}, T("kanal {0}", ch) + (here ? " · " + T("bu bilgisayar") : "")))));
     } else if (!c) {
       pcrow.append(h("button", { class: "hpc ghost", title: T("Tıklayın: buraya bilgisayar ekle (Hızlı Geçiş {0} tuşu)", ch),
-        onclick: () => { addComputer(); S.sel = null; go("quick"); toast(T("Bilgisayar eklendi: adını ve monitör girişlerini seçin, sonra kaydedin."), 5000); } },
+        onclick: () => { addComputer(); S.sel = null; openTab("quickTab", "others"); go("quick"); toast(T("Bilgisayar eklendi: adını ve monitör girişlerini seçin, sonra kaydedin."), 5000); } },
         h("span", { class: "pcic" }, "+"), h("span", { class: "pct" }, h("b", {}, T("Bilgisayar yeri")), h("small", {}, T("kanal {0}", ch)))));
     }
   }
@@ -2275,22 +2451,22 @@ function deskCard() {
   const others = pcs.filter((x) => x.channel !== S.thisCh);
   const devs = h("div", { class: "hdevs" });
   // ikisi de buradaysa tek bağlantı: birlikte geçer (kullanıcı: "basit modda klave/fare ayri ayri olmasin.
-  // Gelistirici modunda o yetenek olsun"); ayrı bağlantılar yalnız Geliştirici'de
+  // Gelistirici modunda o yetenek olsun"); ayrı bağlantılar yalnız Gelişmiş'te
   const both = !!(hw.keyboard && hw.mouse && me);
-  if (both && !dev()) {
+  if (both && !adv()) {
     const tip = others.length === 1 ? T("Tıklayın: klavye ve fare {0} bilgisayarına geçer", others[0].name) : T("Tıklayın: hangi bilgisayara geçsin?");
     devs.append(h("button", { class: "hdev", title: `${tip} (${hw.keyboard} · ${hw.mouse})`, disabled: busy || !others.length ? "" : null,
       style: { "--cc": ccolor(me.channel) }, onclick: (e) => deskClick(e, "both", "both", others) },
       icon("hotkeys", 18), icon("mouse", 18), T("Klavye ve fare"), h("span", { "aria-hidden": "true" }, "→"), h("span", { class: "to" }, me.name),
       h("span", { class: "hint" }, T("kanal {0}", me.channel))));
   }
-  for (const [kind, label, ic] of (both && !dev()) ? [] : [["keyboard", T("Klavye"), "hotkeys"], ["mouse", T("Fare"), "mouse"]]) {
+  for (const [kind, label, ic] of (both && !adv()) ? [] : [["keyboard", T("Klavye"), "hotkeys"], ["mouse", T("Fare"), "mouse"]]) {
     const name = hw[kind], seen = (hw.seen || {})[kind];
     let c = null, to, tip, targets = [];
     if (name && me) { c = me; to = me.name; targets = others; tip = targets.length === 1 ? T("Tıklayın: {0} bilgisayarına geçir", targets[0].name) : T("Tıklayın: hangi bilgisayara geçsin?"); }
     else if (name) { to = T("bu bilgisayar"); tip = T("Önce bu bilgisayarı ve kanalını seçin"); }
     else if (seen || hw.offline) {
-      if (others.length === 1) { c = others[0]; to = c.name; } else to = T("diğer bilgisayarda");
+      if (others.length === 1) { c = others[0]; to = c.name; } else to = T("başka bir bilgisayarda");
       tip = T("{0} başka bilgisayara bağlı; buradan çağrılamaz. Bu bilgisayara bağlı monitörlerin hepsini bir bilgisayara geçirdiğinizde klavye ve fare de oraya geçer.", label);
     } else { to = T("bulunamadı"); tip = T("Bu bilgisayarda {0} bulunamadı.", label.toLocaleLowerCase(LANG === "tr" ? "tr" : "en")); }
     const dname = name || seen;
@@ -2312,8 +2488,8 @@ function deskCard() {
   }
   if (mons.length && shared().devices_follow_displays !== false) card.append(h("div", { class: "hint", style: { textAlign: "center", marginTop: "10px" } },
     T("Bu bilgisayarda monitör kalmayınca klavye ve fare de monitörlerin gittiği bilgisayara geçer."),
-    lvl("detailed") ? h("span", {}, " ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); go("settings"); } }, T("Davranış"))) : null));
-  if (lvl("detailed") && (hw.keyboard || hw.mouse)) card.append(h("div", { class: "hint", style: { textAlign: "center" } }, [hw.keyboard, hw.mouse].filter(Boolean).join(" · ")));
+    adv() ? h("span", {}, " ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); go("settings"); } }, T("Davranış"))) : null));
+  if (adv() && (hw.keyboard || hw.mouse)) card.append(h("div", { class: "hint", style: { textAlign: "center" } }, [hw.keyboard, hw.mouse].filter(Boolean).join(" · ")));
   // hedef listesi (üç ve daha çok bilgisayar)
   const pk = S.deskPick;
   if (pk) {
@@ -2351,65 +2527,131 @@ function pauseRow(i) {
   if (i.paused) return h("div", { class: "hint", style: { marginTop: "8px" } }, pauseText(i.paused));
   const b = (label, min) => h("button", { class: "btn small", disabled: jobBusy() ? "" : null,
     onclick: () => runCmd("pause", { minutes: min }, { title: T("Duraklat"), after: refreshInfo }) }, label);
-  return h("div", { style: { marginTop: "10px" } }, h("div", { class: "hint" }, T("Ayar denerken ya da bir sorun olursa otomatik geçişleri durdurun:")),
+  return h("div", { style: { marginTop: "10px" } }, h("div", { class: "hint" }, T("Oyun oynarken ya da ayar denerken geçişleri durdurun. Ekran kenarı ve kısayollar çalışmaz; klavyedeki 1/2/3 tuşları yalnız klavyeyi geçirir:")),
     h("div", { class: "row", style: { marginTop: "6px" } }, b(T("15 dk duraklat"), 15), b(T("1 saat"), 60), b(T("Devam ettirene kadar"), 0)));
 }
-function switchCard() {
-  const pcs = enabledComps(), others = pcs.filter((c) => c.channel !== S.thisCh);
-  const card = h("div", { class: "card" }, h("h2", {}, T("Hemen geçir")));
-  if (!others.length) { card.append(h("div", { class: "hint" }, T("Geçirilecek başka bilgisayar yok."))); return card; }
-  const after = deskAfter();
-  const sw = (c) => h("span", { class: "hdot", style: { background: ccolor(c.channel) } });
-  const hasMons = M().monitors.some((m) => m.match);
-  const row = h("div", { class: "row swrow" });
-  const allHere = (ch) => deskMons().filter((m) => (m.inputs || {})[ch]).every((m) => { const r = monitorNow(m); return r && r.ch === ch; });
-  for (const c of pcs) {
-    if (c.channel === S.thisCh) {
-      // bu bilgisayara: yalnız monitörler gelir (klavye/fare başka bilgisayardaysa buradan çağrılamaz)
-      if (!hasMons) continue;
-      const cur = S.hw && !S.hw.error && allHere(c.channel);
-      row.append(h("button", { class: "btn small" + (cur ? " cur" : ""), disabled: jobBusy() ? "" : null, title: T("Monitörleri bu bilgisayara geçirir; klavye ve fare zaten burada."),
-        onclick: () => runCmd("display", { sub: "switch", channel: c.channel }, { title: T("Geçiş: monitörler, klavye ve fare → {0}", c.name), after }) }, sw(c), (cur ? "✓ " : "") + T("Her şey → {0}", c.name)));
-      continue;
-    }
-    // 2.1-rc44 (kullanıcı öneri kartında "A: Düğme = tuş"yu seçti): bilgisayar başına tek düğme, o bilgisayarın
-    // Hızlı Geçiş tuşuna basmakla aynı işi yapar (`kovmate key N`); adı tuşun "Ne geçsin?" ayarından gelir.
-    // ▾ yalnız bu seferlik başka seçim (Detaylı'dan itibaren). "Hedefte monitör yoksa" Davranış'taki tek ayar.
-    const o = M().quick_switch[String(c.channel)] || {}, mode = whatMode(o, c.channel);
-    const label = mode === "all" ? T("Her şey → {0}", c.name) : mode === "devices" ? T("Klavye ve fare → {0}", c.name)
-      : mode === "monitors" ? T("Monitörler → {0}", c.name) : mode === "layout" ? T("{0} → {1}", o.layout, c.name) : T("{0} tuşu gibi → {1}", c.channel, c.name);
-    const needDev = mode !== "monitors" && mode !== "layout";
-    const keyRun = (what, title) => runCmd("key", { channel: c.channel, what: what || null }, { title, after });
-    const grp = h("span", { class: "swgrp" });
-    grp.append(h("button", { class: "btn small", disabled: jobBusy() || (needDev && !hwOk("any") && !hasMons) ? "" : null,
-      title: T("{0} tuşuna basmakla aynı: tuşun ayarı Klavye ve fare sayfasında.", c.channel),
-      onclick: () => keyRun(null, label) }, sw(c), label));
-    if (lvl("detailed")) {
-      const open = S.swMore === c.channel;
-      grp.append(h("button", { class: "btn small" + (open ? " cur" : ""), title: T("Bu seferlik başka seçimle"), "aria-expanded": open ? "true" : "false",
-        onclick: () => { S.swMore = open ? null : c.channel; renderPage(); } }, "▾"));
-      if (open) {
-        const one = (what, l) => h("button", { class: "btn small", disabled: jobBusy() ? "" : null, onclick: () => { S.swMore = null; keyRun(what, l); } }, l);
-        const more = h("div", { class: "row", style: { flexBasis: "100%", marginTop: "4px" } }, h("span", { class: "hint", style: { margin: 0 } }, T("Bu seferlik:")),
-          one("all", T("Her şey → {0}", c.name)), one("devices", T("Klavye ve fare → {0}", c.name)));
-        if (hasMons) more.append(one("monitors", T("Monitörler → {0}", c.name)));
-        if (dev()) for (const [k, l] of [["keyboard", T("Yalnız klavye")], ["mouse", T("Yalnız fare")]])
-          more.append(h("button", { class: "btn small", disabled: jobBusy() || !hwOk(k) ? "" : null,
-            onclick: () => { S.swMore = null; runCmd("switch", { channel: c.channel, only: k, display: "none" }, { title: l + " → " + c.name, after }); } }, l + " → " + c.name));
-        row.append(grp, more);
-        continue;
-      }
-    }
-    row.append(grp);
+// Sık kullanılanlar: Ana sayfadaki tek tıklık düğmeler. Hazır listeden eklenir, sıralanır, çıkarılır; sıra settings.json home_items'ta
+// (yalnız bu bilgisayar). Kayıt yoksa ilk düzen favDefault. "Kısayol" sözü yalnız klavye kısayolları içindir.
+// Kimlikler: key:N (N tuşuyla aynı iş), all:N, dev:N, mon:N, here (monitörler bu bilgisayara), lay:<hazır ayar>, pause:<dk>, restart
+const favOthers = () => enabledComps().filter((c) => c.channel !== S.thisCh);
+const favHasMons = () => M().monitors.some((m) => m.match);
+const favKeyMode = (ch) => whatMode(M().quick_switch[String(ch)] || {}, ch);
+function favDefault() {
+  const out = [];
+  for (const c of enabledComps()) {
+    if (c.channel === S.thisCh) { if (favHasMons()) out.push("here"); continue; }
+    out.push("key:" + c.channel);
+    // Basit görünümde her bilgisayar için "Her şey" düğmesi hazır gelir; Gelişmiş'te ▾ ve Ekle listesinde
+    if (!adv() && favHasMons() && monsFor(c.channel).length) out.push("all:" + c.channel);
   }
-  card.append(row, hwHint("any") || "");
-  card.append(h("div", { class: "hint", style: { marginTop: "6px" } }, T("Düğmeler klavyedeki Hızlı Geçiş tuşlarıyla aynı işi yapar."), " ",
-    h("a", { href: "#", onclick: (e) => { e.preventDefault(); go("keys"); } }, T("Tuş ayarları"))));
-  if (M().layouts.length) card.append(h("div", { class: "row", style: { marginTop: "12px" } }, h("span", { class: "hint", style: { margin: 0 } }, T("Hazır ayarlar:")),
-    ...M().layouts.map((l) => { const cur = S.hw && !S.hw.error && layoutNow(l);
-      return h("button", { class: "btn small" + (cur ? " cur" : ""), disabled: jobBusy() ? "" : null, title: layoutSummary(l),
-        onclick: () => runCmd("display", { sub: "layout", layout: l.name }, { title: T("Hazır monitör ayarı: {0}", l.name), after }) }, (cur ? "✓ " : "") + l.name); })));
-  if (dev()) card.append(h("div", { class: "cline" }, "kovmate key N [--what all|devices|monitors] · kovmate switch N [--only mouse|keyboard] · kovmate display switch N · kovmate display layout <ad>"));
+  return favOthers().length ? out.concat(M().layouts.map((l) => "lay:" + l.name)) : [];
+}
+const favSaved = () => (S.prefs || {}).home_items || null;
+// tuşun kendisi de her şeyi geçiriyorsa aynı işi yapan ikinci düğme gösterilmez; silinmiş bilgisayar ya da hazır ayar atlanır
+const favList = () => { const l = favSaved() || favDefault(); return l.filter((id) => favItem(id) && !(id.startsWith("all:") && l.includes("key:" + id.slice(4)) && favKeyMode(id.slice(4)) === "all")); };
+const favCatalog = () => [...enabledComps().flatMap((c) => c.channel === S.thisCh ? ["here"] : ["key:", "all:", "dev:", "mon:"].map((k) => k + c.channel)),
+  ...M().layouts.map((l) => "lay:" + l.name), "pause:15", "pause:60", "pause:0", "restart"];
+async function favSave(list) {
+  const old = favSaved();
+  S.prefs = Object.assign({}, S.prefs, { home_items: list }); renderPage();
+  try { await api("/api/prefs", { prefs: { home_items: list } }); } catch (e) { S.prefs.home_items = old; renderPage(); toast(e.message, 4000); }
+}
+function favItem(id) {
+  const i = id.indexOf(":"), kind = i < 0 ? id : id.slice(0, i), v = i < 0 ? "" : id.slice(i + 1), after = deskAfter();
+  if (kind === "here") {
+    const c = comp(S.thisCh); if (!c || !favHasMons()) return null;
+    // bu bilgisayara: yalnız monitörler gelir (klavye/fare başka bilgisayardaysa buradan çağrılamaz)
+    const cur = S.hw && !S.hw.error && deskMons().filter((m) => (m.inputs || {})[c.channel]).every((m) => { const r = monitorNow(m); return r && r.ch === c.channel; });
+    return { ch: c.channel, label: T("Her şey → {0}", c.name), cur, title: T("Monitörleri bu bilgisayara geçirir; klavye ve fare zaten burada."),
+      run: () => runCmd("display", { sub: "switch", channel: c.channel }, { title: T("Geçiş: monitörler, klavye ve fare → {0}", c.name), after }) };
+  }
+  if (["key", "all", "dev", "mon"].includes(kind)) {
+    const ch = Number(v), c = enabledComps().find((x) => x.channel === ch); if (!c || ch === S.thisCh) return null;
+    if ((kind === "mon" || kind === "all") && !favHasMons()) return null;
+    // 2.1-rc44 (kullanıcı öneri kartında "A: Düğme = tuş"yu seçti): key düğmesi o bilgisayarın Hızlı Geçiş tuşuna basmakla aynı
+    // işi yapar (`kovmate key N`); adı tuşun "Ne geçsin?" ayarından gelir.
+    const o = M().quick_switch[v] || {}, mode = kind === "key" ? whatMode(o, ch) : { all: "all", dev: "devices", mon: "monitors" }[kind];
+    const label = mode === "all" ? T("Her şey → {0}", c.name) : mode === "devices" ? T("Klavye ve fare → {0}", c.name)
+      : mode === "monitors" ? T("Monitörler → {0}", c.name) : mode === "layout" ? T("{0} → {1}", o.layout, c.name) : T("{0} → {1}", whatText(o), c.name);
+    const run = (what, title) => runCmd("key", { channel: ch, what: what || null }, { title, after });
+    return { ch, label, off: mode !== "monitors" && mode !== "layout" && !hwOk("any") && !favHasMons(),
+      title: kind === "key" ? T("{0} tuşuna basmakla aynı: tuşun ayarı Klavye ve fare sayfasında.", ch) : null,
+      run: () => run(kind === "key" ? null : mode, label), more: kind === "key" ? { c, run } : null };
+  }
+  if (kind === "lay") {
+    const l = M().layouts.find((x) => x.name === v); if (!l) return null;
+    return { label: "⊞ " + l.name, cur: S.hw && !S.hw.error && layoutNow(l), title: layoutSummary(l),
+      run: () => runCmd("display", { sub: "layout", layout: l.name }, { title: T("Hazır monitör ayarı: {0}", l.name), after }) };
+  }
+  if (kind === "pause") {
+    if (S.info && S.info.paused) return { label: "▶ " + T("Devam et"), run: () => runCmd("resume", {}, { title: T("Devam et"), after: refreshInfo }) };
+    return { label: "⏸ " + ({ 15: T("15 dk duraklat"), 60: T("1 saat duraklat"), 0: T("Devam ettirene kadar duraklat") })[v], title: T("Otomatik geçişler ve kısayollar durur."),
+      run: () => runCmd("pause", { minutes: Number(v) }, { title: T("Duraklat"), after: refreshInfo }) };
+  }
+  if (kind === "restart") return { label: "↻ " + T("Servisi yeniden başlat"), run: () => runCmd("restart", {}, { title: T("Servisi yeniden başlat"), after: refreshInfo }) };
+  return null;
+}
+function favAddMenu(btn) {
+  const pop = headPop(btn, "favmenu", (m) => fill(m)); if (!pop) return;
+  pop.setAttribute("aria-label", T("Ekle"));
+  function fill(m) {
+    m.innerHTML = "";
+    const have = favList(), rest = favCatalog().filter((id) => !have.includes(id) && favItem(id));
+    if (!rest.length) m.append(h("div", { class: "hint", style: { padding: "8px 10px" } }, T("Eklenecek başka düğme yok.")));
+    const grp = (title, ids) => { if (ids.length) m.append(h("div", { class: "grouphead" }, title), ...ids.map((id) => { const it = favItem(id);
+      return h("button", { type: "button", class: "mi", "data-fav": id, onclick: () => { favSave([...favList(), id]); fill(m); } },
+        it.ch ? h("span", { class: "hdot", style: { background: ccolor(it.ch) } }) : "", it.label, id.startsWith("key:") ? h("span", { class: "muted" }, " · " + T("{0} tuşu gibi", it.ch)) : ""); })); };
+    grp(T("Geçiş"), rest.filter((id) => /^(here|key|all|dev|mon)/.test(id)));
+    grp(T("Hazır monitör ayarları"), rest.filter((id) => id.startsWith("lay:")));
+    grp(T("Servis"), rest.filter((id) => /^(pause|restart)/.test(id)));
+  }
+}
+function favCard() {
+  const list = favList(), edit = !!S.favEdit;
+  const card = h("div", { class: "card", id: "favcard" }, h("div", { class: "row favhead" }, h("h2", { style: { margin: 0 } }, T("Sık kullanılanlar")), h("div", { class: "spacer" }),
+    h("button", { type: "button", class: "btn small", id: "favadd", "data-flt": "favadd", onclick: (e) => favAddMenu(e.currentTarget) }, "+ " + T("Ekle")),
+    list.length || edit ? h("button", { type: "button", class: "btn small" + (edit ? " primary" : ""), id: "favedit", onclick: () => { S.favEdit = !edit; renderPage(); } }, edit ? T("Bitti") : T("Düzenle")) : ""));
+  if (!list.length) card.append(h("div", { class: "hint" }, favOthers().length || favSaved() ? T("“+ Ekle” ile sık yaptığınız işleri buraya koyun.") : T("Geçirilecek başka bilgisayar yok.")));
+  const row = h("div", { class: "row swrow" }), move = (from, to) => { const l = [...list]; l.splice(to, 0, ...l.splice(from, 1)); favSave(l); };
+  const dot = (it) => it.ch ? h("span", { class: "hdot", style: { background: ccolor(it.ch) } }) : "";
+  list.forEach((id, n) => {
+    const it = favItem(id);
+    if (edit) {
+      const b = (t, tip, fn, off) => h("button", { type: "button", class: "btn small", title: tip, "aria-label": tip + ": " + it.label, disabled: off ? "" : null, onclick: fn }, t);
+      const r = h("div", { class: "favrow", draggable: "true", "data-fav": id }, h("span", { class: "grip", "aria-hidden": "true" }, "⠿"), h("span", { class: "grow" }, dot(it), it.label),
+        b("↑", T("Yukarı"), () => move(n, n - 1), !n), b("↓", T("Aşağı"), () => move(n, n + 1), n === list.length - 1), b("✕", T("Çıkar"), () => favSave(list.filter((x) => x !== id))));
+      r.addEventListener("dragstart", (e) => { S.favDrag = n; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", id); });
+      r.addEventListener("dragover", (e) => { if (S.favDrag == null) return; e.preventDefault(); r.classList.add("over"); });
+      r.addEventListener("dragleave", () => r.classList.remove("over"));
+      r.addEventListener("drop", (e) => { if (S.favDrag == null) return; e.preventDefault(); e.stopPropagation(); const f = S.favDrag; S.favDrag = null; if (f !== n) move(f, n); else r.classList.remove("over"); });
+      r.addEventListener("dragend", () => { S.favDrag = null; });
+      row.append(r); return;
+    }
+    const grp = h("span", { class: "swgrp", "data-fav": id }, h("button", { class: "btn small" + (it.cur ? " cur" : ""), disabled: jobBusy() || it.off ? "" : null, title: it.title || null, onclick: it.run }, dot(it), (it.cur ? "✓ " : "") + it.label));
+    row.append(grp);
+    if (!adv() || !it.more) return;
+    // ▾ yalnız bu seferlik başka seçim. "Hedefte monitör yoksa" Davranış'taki tek ayar.
+    const { c, run } = it.more, open = S.swMore === c.channel;
+    grp.append(h("button", { class: "btn small" + (open ? " cur" : ""), title: T("Bu seferlik başka seçimle"), "aria-expanded": open ? "true" : "false",
+      onclick: () => { S.swMore = open ? null : c.channel; renderPage(); } }, "▾"));
+    if (!open) return;
+    const one = (what, l) => h("button", { class: "btn small", disabled: jobBusy() ? "" : null, onclick: () => { S.swMore = null; run(what, l); } }, l);
+    const more = h("div", { class: "row", style: { flexBasis: "100%", marginTop: "4px" } }, h("span", { class: "hint", style: { margin: 0 } }, T("Bu seferlik:")),
+      one("all", T("Her şey → {0}", c.name)), one("devices", T("Klavye ve fare → {0}", c.name)));
+    if (favHasMons()) more.append(one("monitors", T("Monitörler → {0}", c.name)));
+    for (const [k, l] of [["keyboard", T("Yalnız klavye")], ["mouse", T("Yalnız fare")]])
+      more.append(h("button", { class: "btn small", disabled: jobBusy() || !hwOk(k) ? "" : null,
+        onclick: () => { S.swMore = null; runCmd("switch", { channel: c.channel, only: k, display: "none" }, { title: l + " → " + c.name, after: deskAfter() }); } }, l + " → " + c.name));
+    row.append(more);
+  });
+  card.append(row);
+  if (edit) {
+    card.append(h("div", { class: "row", style: { marginTop: "8px" } }, h("span", { class: "hint", style: { margin: 0 } }, T("Sürükleyerek ya da ↑ ↓ ile sıralayın.")), h("div", { class: "spacer" }),
+      h("button", { type: "button", class: "btn small", id: "favreset", disabled: favSaved() ? null : "", onclick: () => favSave(null) }, T("Varsayılan düzen"))));
+    return card;
+  }
+  card.append(hwHint("any") || "");
+  if (list.some((id) => id.startsWith("key:"))) card.append(h("div", { class: "hint", style: { marginTop: "6px" } }, h("a", { href: "#", onclick: (e) => { e.preventDefault(); go("quickkeys"); } }, T("Tuş ayarları"))));
   return card;
 }
 function pageHome() {
@@ -2418,13 +2660,19 @@ function pageHome() {
   wrap.append(backLink(), h("h1", { class: "wordmark" }, h("span", { class: "wk" }, "K"), "o", h("span", { class: "wv" }, "V"), h("span", { class: "wm" }, "M"), "aTe"));
   // 2.1-rc44 (kullanıcı: "Öncelkle wiazard veya hızlı ayar ile konfig oluşturması sağlanmalı daha sonra diğer uayarılar
   // aktive edilebilir"): config yokken servis / config hatası / kaydedilmedi uyarıları yerine tek yönlendirme kartı
-  if (fresh()) {
+  if (fresh() && S.thisCh && comps().length) {      // kurulum yarıda kaldı: yapılanlar duruyor
+    wrap.append(h("div", { class: "card", id: "freshcard", style: { borderColor: "var(--accent)" } },
+      h("h2", {}, T("Ayarlarınız hazır, henüz kaydedilmedi")),
+      h("p", { class: "hint" }, T("Kaydedince servis bu ayarları kullanır. Değiştirmek isterseniz kurulum kaldığı yerden açılır.")),
+      h("div", { class: "row" },
+        h("button", { class: "btn primary", disabled: S.saving ? "" : null, onclick: () => saveThis() }, T("Kaydet")),
+        h("button", { class: "btn", onclick: () => go("quick") }, T("Kuruluma dön")))));
+  } else if (fresh()) {
     wrap.append(h("div", { class: "card", id: "freshcard", style: { borderColor: "var(--accent)" } },
       h("h2", {}, T("Önce ayarlarınızı oluşturun")),
-      h("p", { class: "hint" }, T("Bu bilgisayarda henüz ayar yok. Sihirbaz adım adım sorar; Hızlı ayar aynı ayarları tek sayfada gösterir. Kaydettikten sonra servis ve diğer uyarılar burada görünür.")),
+      h("p", {}, T("Bu bilgisayarda henüz ayar yok. Bilgisayarlarınızı, monitörlerinizi ve nasıl geçileceğini adım adım seçin ya da diğer bilgisayardaki ayarları içe aktarın.")),
       h("div", { class: "row" },
-        h("button", { class: "btn primary", onclick: () => { S.wiz = null; go("wizard"); } }, T("Kurulum sihirbazı")),
-        h("button", { class: "btn", onclick: () => go("quick") }, T("Hızlı ayar")))));
+        h("button", { class: "btn primary", onclick: () => go("quick") }, T("Masamı kur")))));
   }
   const un = updateNote(i && i.update); if (un) wrap.append(un);
   const sc = fresh() ? null : startCard(); if (sc) wrap.append(sc);
@@ -2433,8 +2681,7 @@ function pageHome() {
     cbtn(T("Başlat"), "start", {}, { primary: true, after: refreshInfo })));
   if (i && i.config_ok === false && !fresh()) wrap.append(h("div", { class: "note err" }, T("Kayıtlı config'te hata var."), " ",
     h("button", { class: "btn small", onclick: () => go("save") }, T("Profil"))));
-  if (S.dirty && !fresh()) wrap.append(h("div", { class: "note warn" }, dirtyText(), " ",
-    h("button", { class: "btn small primary", onclick: () => go("save") }, T("Profil"))));
+  if (S.dirty && !fresh()) wrap.append(h("div", { class: "note warn" }, dirtyText(), " ", dirtyBtn("btn small primary"), " ", changesBtn()));
   if (i && i.paused) wrap.append(pauseNote(i.paused));
   const pf = !fresh() && profOn() && ["new", "conflict"].includes(S.prof.state) ? S.prof : null;
   if (pf) wrap.append(h("div", { class: "note info", id: "profnote" }, h("b", {}, T("Yeni profil var")), ": " + T("{0} ortak klasöre gönderdi.", profFrom(pf)), " ",
@@ -2447,23 +2694,23 @@ function pageHome() {
     h("button", { class: "btn small", onclick: () => go("save") }, T("Profil"))));
   // 2.1-rc26 (kullanıcı: "My Desk Now aşağıda dogru genışletı alt kalanları yana alalım. Bu menude de frameler
   // ayarlanbilir olsun. Switch triggers on this computer framei My desk frame'i icinde sol alt kosede"):
-  // solda Masam şu an (içinde tetikleyici özeti), sağda Hemen geçir + Servis; aradaki çizgi sürüklenir (grid2)
+  // solda Masam şu an (içinde tetikleyici özeti), sağda Sık kullanılanlar + Servis; aradaki çizgi sürüklenir (grid2)
   const c = S.thisCh && comp(S.thisCh);
   const esCtl = (shared().quick_switch_mode || "control") === "control";
   const trig = h("div", { class: "insetbox" }, h("div", { class: "subhead" }, T("Bu bilgisayarda geçiş tetikleyicileri")),
     h("div", { class: "row" },
-      h("button", { class: "btn small", onclick: () => go("zones") }, T("{0} kenar/köşe", c ? (c.zones || []).length : 0)),
-      h("button", { class: "btn small", onclick: () => go("keys") }, T("{0} kısayol", (M().hotkeys || []).length)),
-      h("button", { class: "btn small", onclick: () => go("keys") }, esCtl ? T("Hızlı Geçiş: servis yönetiyor") : T("Hızlı Geçiş: klavye kendisi")),
-      h("button", { class: "btn small", onclick: () => go("keys") }, shared().follow_mouse !== false ? T("Fare takibi açık") : T("Fare takibi kapalı"))));
+      h("button", { class: "btn small", onclick: () => goDetail("zones", "triggers") }, T("{0} kenar/köşe", c ? (c.zones || []).length : 0)),
+      h("button", { class: "btn small", onclick: () => goDetail("keys", "triggers") }, T("{0} kısayol", (M().hotkeys || []).length)),
+      h("button", { class: "btn small", onclick: () => goDetail("keys", "triggers") }, esCtl ? T("Hızlı Geçiş: servis yönetiyor") : T("Hızlı Geçiş: klavye kendisi")),
+      h("button", { class: "btn small", onclick: () => goDetail("keys", "triggers") }, shared().follow_mouse !== false ? T("Fare takibi açık") : T("Fare takibi kapalı"))));
   const desk = deskCard(); desk.append(trig);
-  const svc = h("div", { class: "card" }, h("h2", {}, T("Servis")), h("div", { class: "hstat" }, ...(lvl("detailed") ? svcStat(i) : svcStat(i).slice(0, 2))),
+  const svc = h("div", { class: "card" }, h("h2", {}, T("Servis")), h("div", { class: "hstat" }, ...(adv() ? svcStat(i) : svcStat(i).slice(0, 2))),
     pauseRow(i),
     h("button", { class: "btn small", style: { marginTop: "10px" }, onclick: () => go("service") }, T("Servis sayfası")));
   // 2.1-rc26 (kullanıcı: "basligi acik hale getirmek yerine o framein yapisini degistmeliyiz. o log penceresi mi?"):
   // Ana sayfada komut çıktısı penceresi açılmaz; sonuç düğmenin bulunduğu kartta tek satır, log "Ayrıntılar" ile
   const hj = S.job && S.job.page === "home" && !S.job.term ? S.job : null;
-  const sc2 = switchCard();
+  const sc2 = favCard();
   if (hj) (["start", "stop", "restart", "enable", "disable", "pause", "resume"].includes(hj.cmd) ? svc : sc2).append(homeResult(hj));
   wrap.append(h("div", { class: "grid2 homepair" }, desk, h("div", { class: "homeside" }, sc2, svc)));
   if (hj && S.homeLog) wrap.append(consoleCard());
@@ -2487,35 +2734,33 @@ function homeResult(j) {
 function pageService() {
   const i = S.info;
   const wrap = h("div");
-  wrap.append(...pageHeader("service", T("Servis her bilgisayarda arka planda çalışır: imleci, kısayolları ve Hızlı Geçiş tuşlarını izler. Ayar değişikliğinden sonra yeniden başlatın.")));
+  wrap.append(...pageHeader("service", T("Servis her bilgisayarda arka planda çalışır: imleci, kısayolları ve Hızlı Geçiş tuşlarını izler. Ayarları kaydedince kendiliğinden yeniden başlar.")));
   wrap.append(h("div", { class: "card" }, h("div", { class: "hstat", style: { fontSize: "15px" } }, ...svcStat(i)),
     h("div", { class: "row", style: { marginTop: "12px" } },
-      cbtn(T("Başlat"), "start", {}, { after: refreshInfo }), cbtn(T("Durdur"), "stop", {}, { after: refreshInfo }),
-      cbtn(T("Yeniden başlat"), "restart", {}, { primary: true, after: refreshInfo }),
+      cbtn(T("Başlat"), "start", {}, { after: refreshInfo, off: !!(i && i.running), primary: !!(i && i.running === false) }),
+      cbtn(T("Durdur"), "stop", {}, { after: refreshInfo, off: !!(i && i.running === false) }),
+      cbtn(T("Yeniden başlat"), "restart", {}, { after: refreshInfo, off: !!(i && i.running === false) }),
       cbtn(T("Durumu göster"), "status", {}, { after: refreshInfo }),
       // 26.12 (kullanıcı: "bu servisin canli log aldigimiz menu nereye gitmis?"): canlı günlük Kayıtlar'da
-      h("button", { class: "btn small", id: "svclivebtn", onclick: () => { S.logsTab = "svc"; go("logs"); } }, T("Canlı günlük")))));
-  const grid = h("div", { class: "cmdgrid" });
-  // Config denetimi 2.1-rc10'dan beri Tanılama'da
-  grid.append(
-    cmdCard(T("Açılışta başlatma"), T("Bilgisayar açılınca / oturum açılınca servis kendiliğinden başlasın mı? Kapatmak programı kaldırmaz."),
-      "kovmate enable | disable",
-      cbtn(T("Aç ve başlat"), "enable", {}, { after: refreshInfo }), cbtn(T("Kapat ve durdur"), "disable", {}, { after: refreshInfo })));
+      h("button", { class: "btn small", id: "svclivebtn", onclick: () => { openTab("logsTab", "svc"); go("logs"); } }, T("Canlı günlük"))),
+    // duraklatılmışken "Devam et" bir sekmenin arkasında kalmasın
+    i && i.paused ? h("div", { id: "svcpaused", style: { marginTop: "12px" } }, pauseNote(i.paused)) : null));
+  const boot = () => cmdCard(T("Açılışta başlatma"), T("Bilgisayar açılınca / oturum açılınca servis kendiliğinden başlasın mı? Kapatmak programı kaldırmaz."),
+      cbtn(T("Aç ve başlat"), "enable", {}, { after: refreshInfo }), cbtn(T("Kapat ve durdur"), "disable", {}, { after: refreshInfo }));
   // 2.1-rc30 (kullanıcı: "Servis menusune ana sayfadaki duraklatma menusunude ekle")
   const pb = (label, min) => h("button", { class: "btn small", disabled: jobBusy() || !(i && i.running) ? "" : null,
     onclick: () => runCmd("pause", { minutes: min }, { title: T("Duraklat"), after: refreshInfo }) }, label);
-  grid.append(i && i.paused
-    ? cmdCard(T("Duraklat"), pauseText(i.paused), "kovmate pause [dk] | resume",
-      h("button", { class: "btn small primary", disabled: jobBusy() ? "" : null, onclick: () => runCmd("resume", {}, { title: T("Devam et"), after: refreshInfo }) }, T("Devam et")))
-    : cmdCard(T("Duraklat"), T("Servis açık kalır ama kendiliğinden geçiş yapmaz; Hızlı Geçiş tuşları klavyenin kendi işine döner. Ayar denerken ya da bir sorun olursa kullanın.")
-      + (i && i.running ? "" : " " + T("Servis çalışmıyor.")), "kovmate pause [dk] | resume", pb(T("15 dk duraklat"), 15), pb(T("1 saat"), 60), pb(T("Devam ettirene kadar"), 0)));
-  wrap.append(dirtyNote() || "", grid, consoleCard());
+  const pause = () => cmdCard(T("Duraklat"), T("Servis açık kalır ama kendiliğinden geçiş yapmaz; Hızlı Geçiş tuşları klavyenin kendi işine döner. Ayar denerken ya da bir sorun olursa kullanın.")
+      + (i && i.running ? "" : " " + T("Servis çalışmıyor.")), pb(T("15 dk duraklat"), 15), pb(T("1 saat"), 60), pb(T("Devam ettirene kadar"), 0));
+  const tabs = sections("svcTab", [["boot", T("Açılışta başlatma"), boot], ["pause", T("Duraklat"), pause]], { stack: "cmdgrid" });
+  tabs.id = "svctabs";
+  wrap.append(dirtyNote() || "", tabs, consoleCard());
   return wrap;
 }
 
 // ---------- Tanılama (2.1-rc10) ----------
-// Tam tanı ve donanım (Detaylı); testler, listeler, elle giriş, DDC tanısı, config denetimi ve terminal
-// (Geliştirici). Eski "Klavye ve fare" / "Monitörler" sayfalarının araçları burada.
+// Tam tanı, donanım ve testler (herkes); listeler, elle giriş, DDC tanısı, config denetimi ve terminal
+// (Gelişmiş). Eski "Klavye ve fare" / "Monitörler" sayfalarının araçları burada.
 function pageDiag() {
   const i = S.info || {};
   const wrap = h("div");
@@ -2523,41 +2768,41 @@ function pageDiag() {
   // 2.1-rc24 (kullanıcı: "Tanilama menusunu de gruplandirip daha gguzel bir ssablonda gosterelim ... Ana menudeki
   // gruplandirma mantigimizi alt menulere yaymamiz iyi olur"): menüdeki gibi küçük soluk grup başlıkları
   const grid = h("div", { class: "cmdgrid" });
-  const tests = h("div", { class: "cmdgrid" });
-  grid.append(cmdCard(T("Tam tanı"), T("Sürümü, sistemi, config'i, devreye almayı, alıcı/Bluetooth/klavye/fare/monitörleri, ekran düzenini, servisi, son günlük satırlarını ve işlem günlüğünü tek raporda toplar. Rapor günlük klasörüne yazılır. Bir sorunu bildirirken tanı paketini (zip) gönderin; zip gönderemiyorsanız aynı bilgiler tek bir Markdown (.md) dosyasında da alınabilir."),
-    "kovmate diagnose [--zip] [--md]",
+  const tests = [];
+  const fullCard = () => cmdCard(T("Tam tanı"), T("Sürümü, sistemi, config'i, devreye almayı, alıcı/Bluetooth/klavye/fare/monitörleri, ekran düzenini, servisi, son günlük satırlarını ve işlem günlüğünü tek raporda toplar. Rapor günlük klasörüne yazılır. Bir sorunu bildirirken tanı paketini (zip) gönderin; zip gönderemiyorsanız aynı bilgiler tek bir Markdown (.md) dosyasında da alınabilir."),
     h("div", { class: "btngrid" },
     cbtn(T("Tanıyı çalıştır"), "diagnose", {}, { primary: true, title: T("Tam tanı"), after: () => { refreshInfo(); } }),
     h("button", { class: "btn small", disabled: S.diagBusy ? "" : null, onclick: downloadDiag }, S.diagBusy === "zip" ? T("Hazırlanıyor…") : profOn() ? T("Tanıyı ortak klasöre aktar (zip)") : T("Tanı paketini indir (zip)")),
     h("button", { class: "btn small", disabled: S.diagBusy ? "" : null, title: T("Zip gönderemiyorsanız: rapor, günlükler ve config tek metin dosyasında. Uzun günlüklerin son kısmı alınır."), onclick: () => diagMarkdown(false) }, S.diagBusy === "md" ? T("Hazırlanıyor…") : profOn() ? T("Tek dosya olarak ortak klasöre (.md)") : T("Tek dosya olarak indir (.md)")),
     h("button", { class: "btn small", disabled: S.diagBusy ? "" : null, title: T("Aynı Markdown metnini panoya kopyalar; e-postaya ya da sohbete yapıştırabilirsiniz."), onclick: () => diagMarkdown(true) }, S.diagBusy === "copy" ? T("Hazırlanıyor…") : T("Panoya kopyala (.md)"))),
-    i.logs_dir && dev() ? h("div", { class: "hint", style: { width: "100%" } }, T("Günlük klasörü: "), fileLink(i.logs_dir, "logs", "mono")) : null));
+    i.logs_dir && adv() ? h("div", { class: "hint", style: { width: "100%" } }, T("Günlük klasörü: "), fileLink(i.logs_dir, "logs", "mono")) : null);
   const briefSel = h("select", { id: "briefmin", "aria-label": T("Süre") }, [[10, T("Son 10 dakika")], [30, T("Son 30 dakika")], [60, T("Son 1 saat")]]
     .map(([v, l]) => h("option", { value: v, selected: v === (S.briefMin || 30) ? "" : null }, l)));
   briefSel.addEventListener("change", (e) => { S.briefMin = Number(e.target.value); });
-  grid.append(cmdCard(T("Kısa tanı"), T("Dosya gönderemediğinizde: bulgular, durum ve son dakikaların günlüğü kısa bir metinde. Önce ekranda görür, sonra kopyalarsınız. Sorunu yaşadıktan hemen sonra alın."),
-    "kovmate diagnose --brief [dk]",
-    briefSel, h("button", { class: "btn small", id: "briefbtn", disabled: S.diagBusy ? "" : null, onclick: briefDiag }, S.diagBusy === "brief" ? T("Hazırlanıyor…") : T("Kısa tanıyı göster"))));
-  grid.append(hwCard());
+  const briefCard = () => cmdCard(T("Kısa tanı"), T("Dosya gönderemediğinizde: bulgular, durum ve son dakikaların günlüğü kısa bir metinde. Önce ekranda görür, sonra kopyalarsınız. Sorunu yaşadıktan hemen sonra alın."),
+    briefSel, h("button", { class: "btn small primary", id: "briefbtn", disabled: S.diagBusy ? "" : null, onclick: briefDiag }, S.diagBusy === "brief" ? T("Hazırlanıyor…") : T("Kısa tanıyı göster")));
+  // 26.12 (kullanıcı: "2 tablı br frame olsa daha iyi olmaz mı? aynı amaca hizmet eden ve birrinine yerine geçebilecek olan menüler"):
+  // iki tanı tek çerçevede sekme, donanımın sağında
+  const report = sections("diagKind", [["brief", T("Kısa tanı"), briefCard], ["full", T("Tam tanı"), fullCard]]);
+  report.id = "diagreport";
+  grid.append(hwCard(), report);
   const stopBox = h("input", { type: "checkbox", checked: S.stopSvc !== false });
   stopBox.addEventListener("change", (e) => { S.stopSvc = e.target.checked; });
-  tests.append(cmdCard(T("Hızlı Geçiş testi"), T("Klavyenin 1/2/3 tuşları yakalanabiliyor mu? 20 saniyelik canlı test: önce bu bilgisayarın kendi tuşuna basın; test sırasında klavye geçmemeli."),
-    "kovmate check-quick-switch",
+  tests.push(cmdCard(T("Hızlı Geçiş testi"), T("Klavyenin 1/2/3 tuşları yakalanabiliyor mu? 20 saniyelik canlı test: önce bu bilgisayarın kendi tuşuna basın; test sırasında klavye geçmemeli."),
     hwHint("keyboard"),
     h("button", { class: "btn small", disabled: jobBusy() || !hwOk("keyboard") ? "" : null, onclick: () => runCmd("check-quick-switch", { stop_service: S.stopSvc !== false }, { title: T("Hızlı Geçiş testi"), summary: true }) }, T("Testi başlat"))));
-  tests.append(cmdCard(T("Klavye takibi testi"), T("Fare, klavye takibindeki yönlendirmeyi (not yazma) destekliyor mu?"), "kovmate check-follow",
+  tests.push(cmdCard(T("Klavye takibi testi"), T("Fare, klavye takibindeki yönlendirmeyi (not yazma) destekliyor mu?"),
     hwHint("mouse"),
     h("button", { class: "btn small", disabled: jobBusy() || !hwOk("mouse") ? "" : null, onclick: () => runCmd("check-follow", { stop_service: S.stopSvc !== false }, { title: T("Klavye takibi testi"), summary: true }) }, T("Testi başlat"))));
   // 2.1-rc23 (kullanıcı: "acip kapattim ayarlar gidecek mi?"): çerezler yalnız okunur
-  tests.append(cmdCard(T("Cihaz hafızasını oku"), T("Klavye ve farenin her kanal için tuttuğu “kovmate burada” işaretlerini gösterir; hiçbir şey yazmaz. Cihazı kapatıp açtıktan sonra yeniden okuyun: işaretler duruyorsa hafıza kalıcıdır."), "kovmate cookies",
+  tests.push(cmdCard(T("Cihaz hafızasını oku"), T("Klavye ve farenin her kanal için tuttuğu “kovmate burada” işaretlerini gösterir; hiçbir şey yazmaz. Cihazı kapatıp açtıktan sonra yeniden okuyun: işaretler duruyorsa hafıza kalıcıdır."),
     hwHint("any"),
     h("button", { class: "btn small", disabled: jobBusy() || !hwOk("any") ? "" : null, onclick: () => runCmd("cookies", {}, { title: T("Cihaz hafızası") }) }, T("Oku"))));
   // Geliştirici araçları
   const devCards = [];
   devCards.push(cmdCard(T("Config denetimi"), T("Kayıtlı config'i doğrular; hangi bölge, kısayol ve monitör ayarlarının kullanılacağını listeler."),
-    "kovmate check", cbtn(T("Denetle"), "check", {})));
+    cbtn(T("Denetle"), "check", {})));
   devCards.push(cmdCard(T("Cihazlar ve monitörler"), T("Alıcıyı, eşli cihazları ve bu bilgisayarın kanalını; monitörleri, seri numaralarını, şu anki ve desteklenen girişleri listeler."),
-    "kovmate list · kovmate display list",
     cbtn(T("Cihazları listele"), "list", {}), cbtn(T("Monitörleri listele"), "display", { sub: "list" }, { title: T("Monitörleri listele") })));
   const mons = M().monitors.filter((m) => m.match);
   if (!S.dmon || !mons.find((m) => m.match === S.dmon)) S.dmon = mons.length ? mons[0].match : "";
@@ -2571,31 +2816,25 @@ function pageDiag() {
   const force = h("input", { type: "checkbox", checked: !!S.dforce });
   force.addEventListener("change", (e) => { S.dforce = e.target.checked; });
   devCards.push(cmdCard(T("Giriş değiştir"), T("Bir monitörü elle başka girişe geçirir. Zaten o girişteyse komut gönderilmez (“her durumda gönder” işaretli değilse)."),
-    T("kovmate display set <monitör> <giriş>"),
     ...(mons.length ? [monSel, inSel, h("label", { class: "chk" }, force, T("her durumda gönder")),
       hwHint("monitors"),
       h("button", { class: "btn small", disabled: jobBusy() || !hwOk("monitors") ? "" : null, onclick: () => runCmd("display", { sub: "set", monitor: S.dmon, input: S.dinput || "hdmi1", force: !!S.dforce }, { title: T("Giriş değiştir") }) }, T("Uygula"))]
       : [h("span", { class: "hint" }, T("Ayarlarda seri numarası tanımlı monitör yok."))])));
-  if (S.os === "linux") devCards.push(cmdCard(T("Monitör tanısı (DDC/CI)"), T("Monitör bulunamıyorsa ekran kartı, bağlantılar ve I²C hatları hakkında bilgi verir."), "kovmate display diag",
+  if (S.os === "linux") devCards.push(cmdCard(T("Monitör tanısı (DDC/CI)"), T("Monitör bulunamıyorsa ekran kartı, bağlantılar ve I²C hatları hakkında bilgi verir."),
     cbtn(T("Tanıyı çalıştır"), "display", { sub: "diag" }, { title: T("Monitör tanısı") })));
   devCards.push(cmdCard(T("İmleç konumu (canlı)"), T("Monitör koordinatlarını, bölgeleri ve imlecin anlık konumunu gösterir. Bölge koordinatı bulmak için imleci istediğiniz yere götürün."),
-    "kovmate where", cbtn(T("Başlat"), "where", {}, { title: T("İmleç konumu (canlı)") })));
+    cbtn(T("Başlat"), "where", {}, { title: T("İmleç konumu (canlı)") })));
   devCards.push(cmdCard(T("Tuşları serbest bırak"), T("Servis beklenmedik şekilde kapandıysa yakalı kalan Hızlı Geçiş tuşlarını normale döndürür."),
-    "kovmate release-keys", cbtn(T("Serbest bırak"), "release-keys", {})));
+    cbtn(T("Serbest bırak"), "release-keys", {})));
   // 2.1-rc29 (kullanıcı: "rapor ve donanimin altinda Gelistirici araclarina kadar bosluk var ... Istersen burayi da tab
   // seklinde yapalim. Boylece daha derli toplu ve butuncul gorunebilir"): gruplar sekme; her sekme kendi çerçevesinde
-  const DT = [["report", T("Rapor ve donanım")], ["tests", T("Klavye ve fare testleri")]];
-  if (dev()) DT.push(["dev", T("Geliştirici araçları")]);
-  if (!DT.some((t) => t[0] === S.diagTab)) S.diagTab = "report";
+  // 26.12 (kullanıcı: "tanılama->geliştirici ayarlarında 5 frame var ve bunları trab frame de toparlayabiliriz"): kartlar da sekme
   grid.className = "gb2";
-  grid.prepend(grid.lastChild);            // donanım solda, tam tanı sağda
-  const body = h("section", { class: "groupbox tabbox" });
-  if (S.diagTab === "report") body.append(grid);
-  else if (S.diagTab === "tests") body.append(h("label", { class: "chk gbnote" }, stopBox, T("Test süresince servisi durdur (sonra yeniden başlatılır)")), tests);
-  else body.append(h("div", { class: "cmdgrid" }, ...devCards));
-  wrap.append(dirtyNote() || "", h("div", { class: "tabs dtabs" }, DT.map(([id, l]) => h("button", { class: S.diagTab === id ? "on" : "", onclick: () => { S.diagTab = id; renderPage(); } }, l))), body);
-  wrap.append(moreNote("developer", devCards.length + 1, 0) || "", S.job && S.job.term ? "" : consoleCard());
-  if (dev()) wrap.append(termCard());
+  const DT = [["report", T("Rapor ve donanım"), () => grid],
+    ["tests", T("Klavye ve fare testleri"), () => h("div", {}, h("label", { class: "chk gbnote" }, stopBox, T("Test süresince servisi durdur (sonra yeniden başlatılır)")), sections("testTab", cardSections(tests), { stack: "cmdgrid" }))]];
+  if (adv()) DT.push(["dev", T("Geliştirici araçları"), () => h("div", {}, sections("devTab", cardSections(devCards), { stack: "cmdgrid" }), termCard(), cmdLinesCard())]);
+  wrap.append(dirtyNote() || "", sections("diagTab", DT, { frame: "box" }));
+  wrap.append(moreNote(devCards.length + 2, 0) || "", S.job && S.job.term ? "" : consoleCard());
   return wrap;
 }
 
@@ -2758,6 +2997,17 @@ function updateTerm() {
   const st = document.getElementById("termstate");
   if (st) { st.innerHTML = ""; if (jobBusy() && S.job.term) st.append(h("span", { class: "spin" }), T("Çalışıyor…"), " ", h("button", { class: "btn small danger", onclick: stopJob }, T("■ Durdur"))); }
 }
+// uygulamadaki işlerin komut satırı karşılıkları: sayfalara dağıtılmaz, yalnız burada
+function cmdLinesCard() {
+  const L = [[T("Geçiş"), "kovmate key N [--what all|devices|monitors] · switch N [--only mouse|keyboard]"],
+    [T("Monitörler"), "kovmate display list · set <monitor> <input> · switch N · layout <name>" + (S.os === "linux" ? " · diag" : "")],
+    [T("Servis"), "kovmate start · stop · restart · status · enable · disable · pause [min] · resume"],
+    [T("Günlük"), "kovmate log [-n N] [-f]"], [T("Tanı"), "kovmate diagnose [--zip] [--md] [--brief [min]]"],
+    [T("Klavye ve fare testleri"), "kovmate check-quick-switch · check-follow · cookies · release-keys"],
+    [T("Config denetimi"), "kovmate check · list · where"]];
+  return h("div", { class: "card", id: "cmdlines" }, h("h2", {}, T("Komut satırı karşılıkları")),
+    h("div", { class: "facts" }, L.map(([k, v]) => h("div", {}, h("div", { class: "lbl" }, k), h("div", { class: "mono" }, v)))));
+}
 function termCard() {
   const card = h("div", { class: "card" });
   const pre = h("pre", { class: "console term", id: "termout" });
@@ -2903,7 +3153,7 @@ function svcLogCard() {
   const pre = h("pre", { class: "console", id: "svcout" });
   card.append(head, h("p", { class: "hint", style: { marginTop: 0 } }, T("Servisin yaptıkları: bölgeler, kısayollar, Hızlı Geçiş, monitörler ve hatalar. Yeni satırlar kendiliğinden gelir."),
     S.info && !S.info.log_file ? " " + T("Bu bilgisayarda günlüğü sistem günlüğü (journald) tutar ve eskileri kendisi siler; buradan silinemez.") : ""),
-    dev() ? h("div", { class: "cline" }, "kovmate log [-n N] [-f]") : "", pre);
+    pre);
   vResize(pre, "svclog");
   winify(card, head, "svclog", () => { S.win.svclog = "min"; renderPage(); });
   card.classList.remove("escable");
@@ -2912,7 +3162,9 @@ function svcLogCard() {
 }
 setInterval(() => {
   if (S.page !== "logs" || document.hidden) return;
-  if ((S.logsTab || "svc") === "act") { if (S.win.act !== "min") pollActivity(); } else if (S.win.svclog !== "min") loadSvcLog();
+  const act = S.logsTab === "act";
+  if ((act || onePage()) && S.win.act !== "min") pollActivity();
+  if ((!act || onePage()) && S.win.svclog !== "min") loadSvcLog();
 }, LOG_POLL_MS);
 function activityCard() {
   // 2.1-rc35 (kullanıcı: "İşlem kaydı framei hide edilip gorunur yapilabilsin. Tanilama menusundeki Terminal framei gibi
@@ -3164,7 +3416,7 @@ function updateResult(u) {
   if (S.updChecking) return h("p", { class: "hint" }, T("Kaynağa bakılıyor…"));
   if (u.internet && u.offline) return h("div", { class: "note info", id: "updoffline", style: { marginTop: "12px" } },
     T("kovmate sitesine ulaşılamadı. Bu bilgisayar internete çıkmıyorsa güncellemeleri kendi ağınızdaki bir yerden alabilirsiniz."), " ",
-    h("button", { class: "btn small", id: "updgoown", onclick: () => setUpdateFrom("own") }, T("Kendi kaynağımı kullan")),
+    h("button", { class: "btn small", id: "updgoown", onclick: () => setUpdateFrom("own") }, T("Özel kaynak kullan")),
     moreBox(h("p", { class: "hint" }, u.error)));
   if (u.source && u.error) return h("div", { class: "note warn", id: "upderr", style: { marginTop: "12px" } }, u.error);
   if (u.source && u.newer) return h("div", { class: "note info", style: { marginTop: "12px" } }, updReady(u), " ", h("span", { class: "hint" }, T("(kurulu: {0})", verText(u.current, u.current_built))),
@@ -3232,7 +3484,7 @@ function arrivedAfterUpdate() {
   const m = /^#updated=([a-z]+)(&relogin)?$/.exec(location.hash); if (!m) return;
   try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) { /* yok */ }
   S.relogin = !!m[2];
-  if (S.cfgExists && PAGES.some((p) => p[0] === m[1] && !["top", "sub", "head"].includes(m[1]))) go(m[1]);
+  if (S.cfgExists && PAGES.some((p) => p[0] === m[1] && m[1] !== "head")) go(m[1]);
   toast(T("kovmate v{0} açıldı.", S.version), 5000);
 }
 // uygulama açıkken program güncellendi (elle ya da servis kendiliğinden): bu sayfa hâlâ eski sürüm
@@ -3253,11 +3505,11 @@ function updateNote(u) {
     h("button", { class: "btn small primary", disabled: jobBusy() ? "" : null, onclick: runUpdate }, T("Güncelle")));
 }
 // 2.1-rc51 (kullanıcı: "online güncelleme için bu adres girili olsun. Eğer bilgisayarlar kapalı bir ağda ise ... elle adres girme
-// secenegimiz olsun"): İnternet hazır seçili, altında tam adresi yazar; "Kendi kaynağım" adres alanını açar, adres saklanır
+// secenegimiz olsun"): İnternet hazır seçili, altında tam adresi yazar; "Özel kaynak" adres alanını açar, adres saklanır
 // 26.12 (kullanıcı: "ortak ayar gibi bir radio buton ihtiyaci var mi? iki secenek daha sade degil miydi? Internetten oldugunda bu
 // ortak ayar olmuyor mu?"): kaynak ve aralık varsayılan olarak ortak [update]'e yazılır; kutu işaretlenirse config_<Ad>.toml'a
 function ownOnlyRow(u) {
-  if (!(lvl("detailed") || u.own_only) || u.own_only === undefined || fresh()) return null;
+  if (!(adv() || u.own_only) || u.own_only === undefined || fresh()) return null;
   const cb = h("input", { type: "checkbox", id: "updown", checked: !!u.own_only, onchange: async (e) => {
     S.updEvery = null; S.updOwn = false; if (await saveUpdatePrefs({ update_own: e.target.checked })) renderPage(); } });
   return h("div", { style: { marginTop: "14px" } }, h("label", { class: "chk" }, cb, T("Yalnız bu bilgisayarda")),
@@ -3294,14 +3546,14 @@ function updateCard() {
   const now = S.updOwn || !u.internet ? "own" : "internet", from = opts("updfrom", now, setUpdateFrom);
   card.append(h("div", { class: "lbl", style: { marginBottom: "4px" } }, T("Güncellemeler nereden alınsın?")), h("div", { class: "opts", id: "updfrom" },
     from("internet", T("İnternet"), h("a", { href: u.site, target: "_blank", rel: "noopener" }, u.site)),
-    from("own", T("Kendi kaynağım"), T("İnternete çıkmayan bilgisayarlar için: kendi sunucunuz ya da ağdaki bir paylaşılan klasör."))));
+    from("own", T("Özel kaynak"), T("İnternete çıkmayan bilgisayarlar için: kendi sunucunuz ya da ağdaki bir paylaşılan klasör."))));
   if (now === "own") card.append(h("div", { style: { margin: "8px 0 0 26px" } }, h("label", { class: "lbl", for: "updsrc" }, T("Adres ya da klasör")), inp,
     h("p", { class: "hint", style: { margin: "6px 0 0" } }, T("update.json dosyasının bulunduğu yer. kovmate buradan gelen programı çalıştırır; yalnız güvendiğiniz, başkalarının yazamadığı bir yer kullanın."))));
   const opt = opts("updmode", u.mode, (v) => saveUpdatePrefs({ update_mode: v }).then(renderPage));
   card.append(h("div", { class: "row", style: { margin: "14px 0 4px" } }, h("span", { class: "lbl" }, T("Ne zaman güncellensin?")), h("span", { class: "hint" }, T("her bilgisayarda ayrı"))), h("div", { class: "opts", id: "updmodes" },
     opt("manual", T("Elle"), T("Sayfa açılınca yeni sürüm varsa haber verilir; yalnız siz isteyince kurulur.")),
     opt("auto", T("Otomatik ({0})", updEvery(u.period)), T("Servis bu aralıkla yeni sürüme bakar, varsa kendiliğinden kurar. Kurulurken geçişler kısa süre durur."))));
-  if (u.mode === "auto" && dev()) card.append(periodRow(u));
+  if (u.mode === "auto" && adv()) card.append(periodRow(u));
   const sr = ownOnlyRow(u); if (sr) card.append(sr);
   const busy = S.updChecking || jobBusy();
   card.append(h("div", { class: "row", style: { marginTop: "12px" } },
@@ -3320,29 +3572,23 @@ function updateCard() {
   return card;
 }
 function pagePrefs() {
-  const wrap = h("div");
-  wrap.append(...pageHeader("prefs", T("Uygulamanın görünümü ve dili, ortak klasör ve ayarların dışa aktarılması.")));
-  const rn = relaunchNote((S.info || {}).update); if (rn) wrap.append(rn);
-  wrap.append(h("div", { class: "card" }, h("h2", {}, T("Görünüm")), h("p", { class: "hint" }, T("Dil dışındakiler yalnız bu bilgisayar içindir.")),
-    h("div", { class: "subframes" }, ...prefsControls(), paletteCard(), sizesCard())), sharedFolderCard(), exportCard());
-  return wrap;
+  const look = () => h("div", { class: "card" }, h("h2", {}, T("Görünüm")), h("p", { class: "hint" }, T("Dil dışındakiler yalnız bu bilgisayar içindir.")),
+    h("div", { class: "subframes" }, ...prefsControls(), paletteCard(), sizesCard()));
+  return menuPage({ id: "prefs", lead: T("Uygulamanın görünümü ve dili, ortak klasör, ayarların içe ve dışa aktarılması."), before: relaunchNote((S.info || {}).update),
+    key: "prefsTab", sections: [["look", T("Görünüm"), look], ["shared", T("Ortak klasör"), sharedFolderCard], ["export", T("İçe/dışa aktar"), exportCard]] });
 }
 function pageLogs() {
   const i = S.info || {};
   if (!S.act) setTimeout(loadActivity, 0);
   const wrap = h("div");
   wrap.append(...pageHeader("logs", T("Servisin günlüğü, uygulamadan yapılan işlemler ve ne kadar saklanacakları.")));
-  const tab = S.logsTab || "svc";
   // 26.12 (kullanıcı: "Günlük kaydı ayar frami çok büyük görünüyor ... kayıtların sağ tarafına alabiliriz"): ayar sağda dar panelde
-  wrap.append(h("div", { class: "tabs" },
-    h("button", { class: "tab" + (tab === "svc" ? " on" : ""), onclick: () => { S.logsTab = "svc"; renderPage(); } }, T("Servis günlüğü")),
-    h("button", { class: "tab" + (tab === "act" ? " on" : ""), onclick: () => { S.logsTab = "act"; renderPage(); } }, T("İşlem günlüğü"))),
-    h("div", { class: "grid2 logsplit" }, h("div", {}, tab === "act" ? activityCard() : svcLogCard()), logCard(i)));
+  wrap.append(h("div", { class: "grid2 logsplit" }, h("div", {}, sections("logsTab", [["svc", T("Servis günlüğü"), svcLogCard], ["act", T("İşlem günlüğü"), activityCard]], { frame: "plain" })), logCard(i)));
   return wrap;
 }
 // 2.1-rc40 (kullanıcı: "Hakkinda menusunde \"Kurulum\" demeye gerek yok. Gelistirici ismi ve mail adresi de olsun",
 // "B daha iyi duruyor. Hatta sadece gelıstırıcı modunda yandaki frame gorunsun"): solda ürün kartı (herkes),
-// dosya ağacı yalnız Geliştirici görünümünde. 2.1-rc50: paket herkese açıldığı için geliştirici kartı (ad, e-posta) kalktı;
+// dosya ağacı yalnız Gelişmiş görünümde. 2.1-rc50: paket herkese açıldığı için geliştirici kartı (ad, e-posta) kalktı;
 // 2.1-rc53: GitHub adresi herkese açık depoyla geri geldi (kullanıcı: "sadece isim-soyisim ve mail adresi olmayacaktı")
 const GITHUB_REPO = "kemalover/kovmate-releases";
 function aboutLogo() {
@@ -3357,6 +3603,18 @@ function toggleUpdate(on) {
   const el = document.getElementById(on ? "updclose" : "aboutcfg"); if (el) el.focus({ preventScroll: true });
   if (on) document.getElementById("updatecard").scrollIntoView({ block: "nearest" });
 }
+// Kurulum ayrıntıları (Gelişmiş): güncelleme ayarları gibi düğmeyle yanda açılır; ikisi aynı yeri kullanır
+function toggleFiles(on) {
+  S.filesOpen = on; if (on) S.updOpen = false; renderPage();
+  const el = document.getElementById(on ? "filesclose" : "aboutfiles"); if (el) el.focus({ preventScroll: true });
+  if (on) document.getElementById("filescard").scrollIntoView({ block: "nearest" });
+}
+function filesCard(i) {
+  const card = h("div", { class: "card", id: "filescard" }, h("div", { class: "row", style: { justifyContent: "space-between", alignItems: "flex-start" } },
+    h("h2", {}, T("Kurulum ayrıntıları")), h("button", { class: "icon", id: "filesclose", title: T("Kapat (Esc)"), "aria-label": T("Kapat (Esc)"), onclick: () => toggleFiles(false) }, "✕")), filesTree(i));
+  escable(card, () => toggleFiles(false));
+  return card;
+}
 function pageAbout() {
   const i = S.info || {};
   const wrap = h("div");
@@ -3364,10 +3622,11 @@ function pageAbout() {
   const facts = h("div", { class: "facts" }), rb = i.update && i.update.running_built;
   const fact = (k, v) => facts.append(h("div", {}, h("div", { class: "lbl" }, k), h("div", {}, v instanceof Node ? v : v == null || v === "" ? "–" : String(v))));
   if (rb) fact(T("Sürüm tarihi"), buildText(rb));
-  fact(T("İşletim sistemi"), [i.os_name, i.os_build && (S.os === "windows" ? T("derleme {0}", i.os_build) : T("çekirdek {0}", i.os_build))].filter(Boolean).join(" · ")); fact("Python", i.python); fact(T("Lisans"), T("Henüz belirlenmedi"));
+  fact(T("İşletim sistemi"), [i.os_name, i.os_build && (S.os === "windows" ? T("derleme {0}", i.os_build) : T("çekirdek {0}", i.os_build))].filter(Boolean).join(" · ")); if (adv()) { fact("Python", i.python); fact(T("Lisans"), T("Henüz belirlenmedi")); }
   const site = (i.update && i.update.site) || "https://kemalover.github.io/kovmate-releases/";
   fact(T("Sürüm sayfası"), h("a", { href: site, target: "_blank", rel: "noopener" }, site.replace(/^https:\/\/|\/$/g, "")));
   fact("GitHub", h("a", { href: "https://github.com/" + GITHUB_REPO, target: "_blank", rel: "noopener" }, "github.com/" + GITHUB_REPO));
+  const updOn = S.updOpen && i.update, filesOn = adv() && S.filesOpen && !updOn;
   const u = i.update, rn = relaunchNote(u), updBtnOff = S.updChecking || jobBusy() || !u ? "" : null;
   const updBtn = u && u.newer && u.installed && !S.updChecking
     ? h("button", { class: "btn small primary", id: "aboutupd", disabled: updBtnOff, onclick: runUpdate }, updLabel(u))
@@ -3380,13 +3639,12 @@ function pageAbout() {
     facts,
     h("div", { class: "row", style: { marginTop: "12px" } }, updBtn,
       u ? h("button", { class: "btn small", id: "aboutcfg", title: T("Güncelleme ayarları"), "aria-label": T("Güncelleme ayarları"), "aria-expanded": S.updOpen ? "true" : "false", onclick: () => toggleUpdate(!S.updOpen) }, "⚙") : null,
+      adv() ? h("button", { class: "btn small", id: "aboutfiles", "aria-expanded": filesOn ? "true" : "false", onclick: () => toggleFiles(!filesOn) }, T("Kurulum ayrıntıları")) : null,
       h("button", { class: "btn small", onclick: () => go("diag") }, T("Sorun mu var? Tanılama"))),
     rn ? h("div", { style: { marginTop: "12px" } }, rn) : u && !S.updOpen ? updateResult(u) : null,
     h("p", { class: "hint", style: { marginTop: "10px" } }, S.os === "windows"
       ? T("Kaldırmak için: Başlat menüsü → kovmate → Uninstall kovmate.") : T("Kaldırmak için: uygulama menüsünde “Uninstall kovmate”.")));
-  wrap.append(S.updOpen && u ? h("div", { class: "aboutpair" }, prod, updateCard()) : prod);
-  if (!dev()) return wrap;
-  wrap.append(h("div", { class: "card" }, h("h2", {}, T("Kurulum ayrıntıları")), filesTree(i)));
+  wrap.append(updOn || filesOn ? h("div", { class: "aboutpair" + (filesOn ? " files" : "") }, prod, updOn ? updateCard() : filesCard(i)) : prod);
   return wrap;
 }
 // Başlat menüsündeki "Uninstall kovmate" (kovmate setup --uninstall, adres #uninstall): yalnız kaldırma penceresi
@@ -3509,7 +3767,7 @@ function filesTree(i) {
   };
   for (const r of roots) row(r, 0);
   if (!i.log_file && i.log) box.append(h("div", { class: "trow", style: { paddingLeft: "22px", cursor: "default" } }, h("span", { class: "tcaret" }), h("span", { class: "tlabel" }, T("Servis günlüğü")), h("span", { class: "tname" }, i.log)));
-  return h("div", {}, h("div", { class: "divider" }), h("div", { class: "subhead" }, T("Dosyalar")), box);
+  return box;
 }
 function base(p) { return String(p || "").split(/[\\/]/).pop(); }
 // 2.1-rc33 (kullanıcı: "dosya ismi olan her yerde o isme tıklandığında dosya gezgini ile dosyanın olduğu yer açılsın"):
@@ -3741,15 +3999,10 @@ function pageOverview() {
   const grid = h("div", { class: "grid2" });
   const left = h("div", { class: "card" }, tb, deskSvg());
   grid.append(left, h("div", {}, overviewPanel()));
-  wrap.append(grid);
-  if (S.detect) wrap.append(detectCard());
-  // 2.1-rc22: eski "Yerleşimler" sayfası (kullanıcı: "Ne yapilacak ise o sayfada yapilsin"); Detaylı'dan itibaren, kapalı
-  if (lvl("detailed") && m.monitors.length) {
-    const open = !!S.layoutsOpen;
-    wrap.append(h("a", { class: "sectlink", id: "layoutsec", "aria-expanded": open ? "true" : "false", onclick: () => { S.layoutsOpen = !open; renderPage(); } },
-      h("span", { class: "caret" }, open ? "▾" : "▸"), h("span", {}, T("Hazır monitör ayarları")), h("span", { class: "cnt" }, m.layouts.length)));
-    if (open) wrap.append(pageLayouts());
-  }
+  const desk = () => h("div", {}, grid, S.detect ? detectCard() : null);
+  // 2.1-rc22: eski "Yerleşimler" sayfası (kullanıcı: "Ne yapilacak ise o sayfada yapilsin"); Gelişmiş'te
+  if (adv() && m.monitors.length) wrap.append(sections("overTab", [["desk", T("Masam"), desk], ["layouts", T("Hazır monitör ayarları") + (m.layouts.length ? ` (${m.layouts.length})` : ""), pageLayouts]], { frame: "plain" }));
+  else wrap.append(desk());
   return wrap;
 }
 function deskSvg() {
@@ -3767,7 +4020,7 @@ function fillDesk(svgEl, view) {
   if (mons.length) {
     const x0 = Math.min(...mons.map((d) => d.desk.x)), y0 = Math.min(...mons.map((d) => d.desk.y));
     const x1 = Math.max(...mons.map((d) => d.desk.x + d.desk.w)), y1 = Math.max(...mons.map((d) => d.desk.y + d.desk.h));
-    scale = Math.min((W - 120) / (x1 - x0), 190 / (y1 - y0), 0.15);
+    scale = Math.min((W - 120) / (x1 - x0), 250 / (y1 - y0), 190 / Math.max(...mons.map((d) => d.desk.h)), 0.15);
     ox = (W - (x1 - x0) * scale) / 2 - x0 * scale; oy = 24 - y0 * scale;
     if (view) ({ scale, ox, oy } = view);
   } else {
@@ -3786,22 +4039,24 @@ function fillDesk(svgEl, view) {
   mons.forEach((mon) => {
     const mx = ox + mon.desk.x * scale, my = oy + mon.desk.y * scale, mw = mon.desk.w * scale, mh = mon.desk.h * scale;
     const ins = Object.entries(mon.inputs).sort((a, b) => Number(a[0]) - Number(b[0]));
+    const under = mons.some((o) => o !== mon && o.desk.y >= mon.desk.y + mon.desk.h / 2 && o.desk.x < mon.desk.x + mon.desk.w && o.desk.x + o.desk.w > mon.desk.x);
     ins.forEach(([ch, inp], k) => {
       const c = comp(ch); if (!c) return;
-      const px = mx + mw * (k + 1) / (ins.length + 1), py = my + mh + 46;
+      // altında başka monitör varsa etiketler onun üstüne düşmesin: kendi ekranının altında
+      const px = mx + mw * (k + 1) / (ins.length + 1), py = my + mh + (under ? -20 : 46);
       portCount[ch] = (portCount[ch] || 0) + 1;
       const cp = compPos[ch]; const tx = cp.x + cardW / 2 + (portCount[ch] - 1.5) * 16, ty = cp.y;
       lines.append(s("path", { d: `M${px} ${py + 11} C${px} ${py + 90}, ${tx} ${ty - 90}, ${tx} ${ty}`, fill: "none",
         stroke: ccolor(ch), "stroke-width": 2.5, opacity: c.enabled ? 0.9 : 0.35, "stroke-linecap": "round" }));
       lines.append(s("circle", { cx: tx, cy: ty, r: 3.5, fill: ccolor(ch) }));
       const label = inputLabel(inp);
-      const tw = label.length * 6.6 + 18;
+      const short = label.replace("DisplayPort", "DP"), tw = short.length * 6.2 + 12;
       const chip = s("g", { class: "zoneshape", onclick: () => { S.sel = { t: "mon", name: mon.name }; render(); } },
         s("rect", { x: px - tw / 2, y: py - 11, width: tw, height: 22, rx: 11, fill: ccolor(ch) }),
-        s("text", { x: px, y: py + 4, "text-anchor": "middle", fill: "#fff", "font-size": 11.5, "font-weight": 600 }, label),
+        s("text", { x: px, y: py + 4, "text-anchor": "middle", fill: "#fff", "font-size": 11, "font-weight": 600 }, short),
         s("title", {}, T(`{0}: {1} girişi → {2}`, mon.name, label, c.name)));
       front.append(chip);
-      front.append(s("line", { x1: px, y1: my + mh + 14, x2: px, y2: py - 11, stroke: ccolor(ch), "stroke-width": 2, "stroke-dasharray": "2 3" }));
+      if (!under) front.append(s("line", { x1: px, y1: my + mh + 14, x2: px, y2: py - 11, stroke: ccolor(ch), "stroke-width": 2, "stroke-dasharray": "2 3" }));
     });
   });
   svgEl.append(lines);
@@ -3997,7 +4252,7 @@ function monitorPanel(mon) {
     h("input", { type: "text", value: mon.name, onchange: (e) => {
       const n = e.target.value.trim(); if (!n || n === mon.name) return;
       if (monitorNames().includes(n)) { toast(T("Bu ad zaten kullanılıyor")); render(); return; }
-      renameMonitor(mon.name, n); mon.name = n; S.sel = { t: "mon", name: n }; changed(); } })));
+      renameMonitor(mon.name, n); S.sel = { t: "mon", name: n }; changed(); } })));
   box.append(h("div", { class: "field", "data-ef": `mon:${mon.name}:match` }, h("label", {}, T("Seri numarası (eşleşme)")),
     h("input", { type: "text", class: "mono", value: mon.match, placeholder: T("ör. SERIAL-LEFT"), onchange: (e) => { mon.match = e.target.value.trim(); changed(); } }),
     h("div", { class: "hint" }, T("Aynı model monitörleri ayırmak için seri numarası kullanın. “Algıla” ile otomatik doldurulur."))));
@@ -4129,12 +4384,13 @@ function applyDetectedScreens() {
   });
   c.screens = screens;
   c.screens_guess = false;
-  S.page = "zones"; S.zoneCh = c.channel; S.sel = null; S.zoneSel = null; changed();
+  if (S.page !== "wizard") S.page = "zones";      // kurulumda sayfa değişmez
+  S.zoneCh = c.channel; S.sel = null; S.zoneSel = null; changed();
   if (lost.length) modal(T("Ekran düzeni uygulandı"), h("div", {},
     h("p", {}, T(`Bu bilgisayar şu an {0} ekran bildiriyor. Şu bölgelerin ekranı artık yok; eski koordinatlarıyla serbest alan olarak bırakıldı:`, screens.length)),
     h("ul", {}, lost.map((n) => h("li", {}, n))),
     h("p", { class: "hint" }, T("Windows'ta “Çoğalt” modunda iki monitör tek ekran sayılır. Bu bölgeler yalnız “Genişlet” modunda çalışır; gerekmiyorsa silebilirsiniz."))));
-  else toast(T("Ekran düzeni uygulandı; bölgeleri kontrol edin"));
+  else if (S.page !== "wizard") toast(T("Ekran düzeni uygulandı; bölgeleri kontrol edin"));
 }
 
 // ---------- 2. Yerleşimler ----------
@@ -4142,7 +4398,7 @@ function pageLayouts() {
   const m = M(); const wrap = h("div", { class: "layoutsec" });
   wrap.append(h("p", { class: "hint" }, T("Hazır monitör ayarı, monitörlerin hangi bilgisayarı göstereceğini tek seferde belirler (ör. “sol Ubuntu, sağ Windows”). Bir kısayola, kenar ya da köşeye veya Hızlı Geçiş tuşuna bağlanınca monitörler tek hareketle farklı bilgisayarlara dağıtılır. Bir monitöre tıklayarak hangi bilgisayarı göstereceğini değiştirin.")));
   wrap.append(h("div", { class: "toolbar" }, h("button", { class: "btn", onclick: () => {
-    const name = uniqueName(T("düzen"), m.layouts.map((l) => l.name)); m.layouts.push({ name, displays: {} }); changed(); } }, T("+ Yeni hazır monitör ayarı"))));
+    const name = uniqueName(T("düzen"), m.layouts.map((l) => l.name)); m.layouts.push({ name, displays: Object.fromEntries(monsFor(S.thisCh).map((x) => [x, S.thisCh])) }); changed(); } }, T("+ Yeni hazır monitör ayarı"))));
   const grid = h("div", { class: "layouts" });
   for (const lay of m.layouts) grid.append(layoutCard(lay));
   if (!m.layouts.length) grid.append(h("div", { class: "empty" }, T("Henüz hazır monitör ayarı yok.")));
@@ -4196,7 +4452,7 @@ function layoutCard(lay) {
     const cb = h("input", { type: "checkbox", checked: lay.move_devices !== false });
     cb.addEventListener("change", (e) => { lay.move_devices = e.target.checked; changed(); });
     card.append(h("label", { class: "chk", style: { marginTop: "8px" } }, cb,
-      T("Tüm monitörler {0} bilgisayarına geçiyor: klavye ve fare de geçsin", cname(chans[0]))));
+      (Object.keys(lay.displays).length === M().monitors.length ? T("Tüm monitörler {0} bilgisayarına geçiyor: klavye ve fare de geçsin", cname(chans[0])) : T("Seçili monitörler {0} bilgisayarına geçiyor: klavye ve fare de geçsin", cname(chans[0])))));
   }
   return card;
 }
@@ -4569,7 +4825,7 @@ function keyCapture(hk) {
 }
 function pageHotkeys() {
   const m = M(); const wrap = h("div", { id: "hotkeysec" });
-  wrap.append(h("p", { class: "hint", style: { marginTop: 0 } }, T("Kısayollar normalde tüm bilgisayarlarda aynıdır (common_config.toml): örneğin ctrl+alt+shift+1 her bilgisayarda kanal 1'e geçirir. Yalnız bir bilgisayarda geçerli olması gereken kısayolu “Nerede geçerli” sütunundan o bilgisayara verin. Geçiş, tuşlar bırakılınca olur.")),
+  wrap.append(h("p", { class: "hint", style: { marginTop: 0 } }, T("Kısayollar normalde tüm bilgisayarlarda aynıdır (common_config.toml): örneğin ctrl+alt+shift+1 her bilgisayarda kanal 1'e geçirir. Yalnız bir bilgisayarda geçerli olması gereken kısayolu “Nerede geçerli” düğmelerinden o bilgisayara verin. Geçiş, tuşlar bırakılınca olur.")),
     // 2.1-rc24: ipuçları açıklamanın altında, küçük kutuda (kullanıcı: "ipuclari framei uste olsun ve daha kucuk")
     h("div", { class: "tips" }, h("div", { class: "subhead" }, T("İpuçları")),
       h("div", {}, "• " + T("En az iki değiştirici (ctrl, alt, shift, super) içeren kombinasyonlar en güvenlisidir: uygulamaların kısayollarıyla çakışmaz. GNOME'un kendi kısayollarıyla çakışan bir kombinasyon kaydedilemez; günlükte uyarı çıkar.")),
@@ -4660,6 +4916,11 @@ function layoutSelect(o, key) {
     lo ? h("div", { class: "hint" }, T("“{0}” hazır monitör ayarı: {1}. Her monitör kendi bilgisayarına geçer.", lo.name, layoutSummary(lo))) : null);
 }
 // "ne geçsin": tuşa basınca hedefe giden klavye, fare ve monitörler
+function whatText(o) {
+  const devs = o.devices || BOTH, k = devs.includes("keyboard"), f = devs.includes("mouse");
+  const mons = o.layout ? ["⊞ " + o.layout] : o.displays || [];
+  return [k && f ? T("Klavye ve fare") : k ? T("Klavye") : f ? T("Fare") : "", ...mons].filter(Boolean).join(", ");
+}
 function whatMode(o, ch) {
   if (o.layout) return "layout";
   const devs = o.devices || BOTH, mons = o.displays || [], all = monsFor(ch);
@@ -4670,7 +4931,7 @@ function whatMode(o, ch) {
   return "custom";
 }
 // Monitör seçimi düğmesi + açılan küçük pencere (2.1-rc50, kartta "A · Açılan küçük pencere"): düğmede seçim yazar
-// ("Monitör: sol, sag ▾"); pencerede üstte monitörler (çoklu), altta "ya da" hazır monitör ayarları (tekli, Detaylı'dan
+// ("Monitör: sol, sag ▾"); pencerede üstte monitörler (çoklu), altta "ya da" hazır monitör ayarları (tekli, Gelişmiş'te
 // itibaren); uzun liste pencerenin içinde kayar. apply(monitörler, hazırAyar) false dönerse seçim geri alınır.
 // Değişiklik anında uygulanır, pencere kapanınca (dışarı tıklama, Esc, Tamam) sayfa yenilenir.
 function monPick(ch, cur, apply) {
@@ -4705,7 +4966,7 @@ function openMonPop(anchor, ch, st, apply) {
           onchange: () => set(sel ? st.mons.filter((x) => x !== mon.name) : [...(st.lay ? [] : st.mons), mon.name], null) }),
         h("span", {}, mon.name), h("span", { class: "hint" }, inp ? inputLabel(inp) : T("{0} bilgisayarına bağlı değil", cname(ch)))));
     }
-    if (layouts.length && (lvl("detailed") || st.lay)) {
+    if (layouts.length && (adv() || st.lay)) {
       body.append(h("div", { class: "mp-sep" }, T("ya da hazır monitör ayarı"), h("span", { class: "hint" }, " · " + T("her monitör kendi bilgisayarına geçer"))));
       for (const l of layouts) {
         const sel = st.lay === l.name;
@@ -4732,7 +4993,7 @@ function openMonPop(anchor, ch, st, apply) {
 }
 // İlk basış: Klavye / Fare / Monitör düğmeleri (2.1-rc49, kullanıcı: "liste yerine ... butonlar olsa ve ustune tiklayarak
 // secilse ... Monitorlerden hangisinin secilecegi "Monitor" tiklandiginda sagda genisleyen bir alt buton grubu"). Monitör açıkken
-// sağında monitörler ve (Detaylı'dan itibaren) hazır monitör ayarları: hazır ayar her monitörü kendi bilgisayarına gönderir.
+// sağında monitörler ve (Gelişmiş'te) hazır monitör ayarları: hazır ayar her monitörü kendi bilgisayarına gönderir.
 function whatPicker(o, ch, opts) {
   opts = opts || {};
   const all = monsFor(ch); const layouts = M().layouts || [];
@@ -4744,8 +5005,8 @@ function whatPicker(o, ch, opts) {
     disabled: ok ? null : "", "aria-pressed": on ? "true" : "false", title: tip || null, style: on ? { "--wc": ccolor(ch) } : null,
     onclick: () => { if (click() !== false) changed(); } }, label);
   const row = h("div", { class: "wbtns" });
-  // Basit'te klavye ve fare tek düğme (kullanıcı kartta "Basit'te tek düğme"yi seçti, 2026-12-22); ayrı düğmeler Detaylı'dan itibaren
-  if (!lvl("detailed")) row.append(btn(devs.length > 0, T("Klavye ve fare"), true, () => {
+  // Basit'te klavye ve fare tek düğme (kullanıcı kartta "Basit'te tek düğme"yi seçti, 2026-12-22); ayrı düğmeler Gelişmiş'te
+  if (!adv()) row.append(btn(devs.length > 0, T("Klavye ve fare"), true, () => {
     const d = devs.length ? [] : [...BOTH];
     if (!keep(d, mons, lay)) return false; setDevs(d);
   }));
@@ -4770,7 +5031,7 @@ function whatPicker(o, ch, opts) {
   return out;
 }
 // 2.1-rc49 (kullanıcı: "bir alttaki menuyu de kaldiralim ve orada da yukaridaki gibi secim yapilabilsin"): düğmeler.
-// Bir şey yapma | Monitör ▸ (sağında monitörler, Detaylı'dan itibaren "ya da" hazır ayarlar). Boş liste = bağlı tüm monitörler.
+// Bir şey yapma | Monitör ▸ (sağında monitörler, Gelişmiş'te "ya da" hazır ayarlar). Boş liste = bağlı tüm monitörler.
 function repeatPicker(o, ch) {
   const all = monsFor(ch); const layouts = M().layouts || [];
   const skip = !!o.repeat_skip, lay = o.repeat_layout || null;
@@ -4810,7 +5071,7 @@ function keyGrid(unit, rows) {
 // 2.1-rc31 (kullanıcı: "rc 30 oncesi daha aciklayici oluyordu ... "Başka bir bilgisayardayken 1 tuşuna basılınca" ve
 // "<Ad> bilgisayarındayken 1 tuşuna tekrar basılınca" ifadesi daha aciklayici ve yonlendirici idi", "bunu 2 farkli menu
 // duzeni gibi hazirla ve sadece gelistirici seceneginde secilebilir olsun"): varsayılan her tuş kendi çerçevesinde;
-// tablo düzeni yalnız Geliştirici'de seçilir (settings.json keys_layout).
+// tablo düzeni yalnız Gelişmiş'te seçilir (settings.json keys_layout).
 function keyFrames(mouse) {
   const box = h("div", { class: "keycols" });
   for (const c of comps()) {
@@ -4829,14 +5090,14 @@ function keyFrames(mouse) {
   }
   return box;
 }
-function keysLayout() { return dev() && (S.prefs || {}).keys_layout === "table" ? "table" : "frames"; }
+function keysLayout() { return adv() && (S.prefs || {}).keys_layout === "table" ? "table" : "frames"; }
 async function setKeysLayout(v) {
   if (!S.prefs) S.prefs = {};
   S.prefs.keys_layout = v; renderPage();
   try { await api("/api/prefs", { prefs: { keys_layout: v } }); } catch (e) { toast(e.message, 4000); }
 }
 function keysLayoutPicker() {
-  if (!dev()) return null;
+  if (!adv()) return null;
   const cur = keysLayout();
   return h("div", { class: "row klayout" }, h("span", { class: "hint" }, T("Düzen:")),
     h("div", { class: "seg small" }, [["frames", T("Her tuş ayrı çerçevede")], ["table", T("Tablo")]].map(([v, l]) =>
@@ -4853,15 +5114,8 @@ function quickKeyRows() {
 }
 
 function pageKeys() {
-  const wrap = h("div");
-  wrap.append(backLink(), h("h1", {}, T("Klavye ve fare")),
-    h("p", { class: "lead" }, T("Tuşlarla geçiş: klavyedeki Hızlı Geçiş tuşları (1/2/3), kendi tanımladığınız kısayollar ve farenin düğmeleri.")));
-  const TABS = [["quickkeys", T("Hızlı Geçiş tuşları")], ["hotkeys", T("Kısayollar")], ["mouse", T("Fare")]];
-  if (!TABS.some((t) => t[0] === S.keysTab)) S.keysTab = "quickkeys";
-  const body = h("section", { class: "groupbox tabbox" });
-  body.append(S.keysTab === "quickkeys" ? pageQuickKeys() : S.keysTab === "hotkeys" ? pageHotkeys() : mouseSection());
-  wrap.append(h("div", { class: "tabs dtabs keytabs" }, TABS.map(([id, l]) => h("button", { class: S.keysTab === id ? "on" : "", onclick: () => { S.keysTab = id; renderPage(); } }, l))), body);
-  return wrap;
+  return menuPage({ id: "keys", lead: T("Tuşlarla geçiş: klavyedeki Hızlı Geçiş tuşları (1/2/3), kendi tanımladığınız kısayollar ve farenin düğmeleri."), key: "keysTab", frame: "box",
+    sections: [["quickkeys", T("Hızlı Geçiş tuşları"), pageQuickKeys], ["hotkeys", T("Kısayollar"), pageHotkeys], ["mouse", T("Fare"), mouseSection]] });
 }
 
 // ---------- Hızlı Geçiş tuşları (Klavye ve fare › ilk sekme) ----------
@@ -4885,13 +5139,13 @@ function pageQuickKeys() {
           h("td", {}, h("select", { onchange: (ev) => { c.general.follow_keyboard_target = ev.target.value ? Number(ev.target.value) : null; changed(); } },
             h("option", { value: "" }, "otomatik"),
             comps().filter((o) => o.channel !== c.channel).map((o) => h("option", { value: o.channel, selected: g.follow_keyboard_target === o.channel ? "" : null }, o.name))))); })) : "");
-  wrap.append(modeCard);
   const keys = h("div", { class: "card", style: { padding: 0 } });
   const lp = keysLayoutPicker(); if (lp) keys.append(h("div", { class: "kbar" }, lp));
   if (!comps().length) keys.append(h("div", { class: "empty" }, T("Önce bir bilgisayar ekleyin.")));
   else keys.append(keyBlock(false));
   if (!allControl) keys.append(h("p", { class: "hint", style: { margin: "0 14px 12px" } }, T("“Klavye kendisi” modunda bu ayarlar kullanılmaz: tuş yalnız klavyeyi geçirir.")));
-  wrap.append(keys);
+  // asıl ayar (tuşlar) üstte; yönetim ve yedek takip altında. Servis yönetmiyorsa tuş ayarları işlemez, önce yönetim görünür
+  if (allControl) wrap.append(keys, modeCard); else wrap.append(modeCard, keys);
   return wrap;
 }
 
@@ -4964,8 +5218,8 @@ function ownValueNote(key) {
 }
 
 // ---------- 6. Davranış ----------
-// 2.1-rc10: "Diğer ayarlar" → "Davranış", üç grup: Geçiş davranışı (Basit), Zamanlama (Detaylı),
-// Donanım (Geliştirici). Gizli gruplardaki ayarlar yine geçerlidir; varsayılandan farklı olanlar sayılıp söylenir.
+// 2.1-rc10: "Diğer ayarlar" → "Davranış", üç grup: Geçiş davranışı (Basit), Zamanlama ve
+// Donanım (Gelişmiş). Gizli gruplardaki ayarlar yine geçerlidir; varsayılandan farklı olanlar sayılıp söylenir.
 function pageSettings() {
   const wrap = h("div");
   wrap.append(backLink(), h("h1", {}, T("Davranış")), h("p", { class: "lead" }, T("Geçişlerin nasıl davranacağı. Çoğu kullanıcı için varsayılanlar uygundur.")));
@@ -4984,15 +5238,15 @@ function pageSettings() {
     hint: T("Klavye ve fare elle geçirilirken hedef bilgisayarda hiç monitör yoksa bu monitör de o bilgisayara geçer.") });
   BEH.push({ key: "safe_targets", def: true, type: "bool",
     label: T("Klavye ve fare yalnız kovmate'in çalıştığı görülmüş bilgisayarlara kendiliğinden geçsin"),
-    hint: T("Kenar ve köşeler ya da “monitör kalmayınca” kuralı, kovmate'in hiç görülmediği (kapalı, kurulu olmayan ya da hiç olmayan) bilgisayara klavye ve fareyi götürmez; böylece geri dönüşsüz kalmazsınız. Hızlı Geçiş tuşu, kısayol ve “Hemen geçir” yine geçirir. Yeni bir bilgisayar, kovmate orada çalışırken cihazlar bir kez oraya gidince tanınır.") });
+    hint: T("Kenar ve köşeler ya da “monitör kalmayınca” kuralı, kovmate'in hiç görülmediği (kapalı, kurulu olmayan ya da hiç olmayan) bilgisayara klavye ve fareyi götürmez; böylece geri dönüşsüz kalmazsınız. Hızlı Geçiş tuşu, kısayol ve Ana sayfadaki düğmeler yine geçirir. Yeni bir bilgisayar, kovmate orada çalışırken cihazlar bir kez oraya gidince tanınır.") });
   // 26.12 (kullanıcı: "ortak alandaki tum parametreleri customize edebilecek mi?"): düzeni bozmayan ortak ayarların hepsi
-  if (lvl("detailed")) {
+  if (adv()) {
     BEH.push({ key: "mouse_switch_button", def: "none", type: "list", opts: (v) => mouseButtonOpts(v),
       label: T("Farenin sıradaki bilgisayara geçiren düğmesi"), hint: T("Düğmeye basınca klavye, fare ve monitör sıradaki bilgisayara geçer (Hızlı Geçiş tuşu gibi).") });
     BEH.push({ key: "language", def: "tr", type: "list", opts: () => [["tr", "Türkçe"], ["en", "English"]],
       label: T("Dil"), hint: T("Uygulamanın, servis iletilerinin ve config açıklamalarının dili.") });
   }
-  if (dev() && mons.length) BEH.push({ key: "display_force", def: false, type: "bool",
+  if (adv() && mons.length) BEH.push({ key: "display_force", def: false, type: "bool",
     label: T("Monitör komutunu girişi okumadan her seferinde gönder"),
     hint: T("Kapalı olması önerilir: önce monitörün girişi okunur, zaten doğruysa komut gönderilmez. Girişini yanlış bildiren monitörler için açılır; monitör ayarlarından tek tek de değiştirilebilir.") });
   // display_force modelde [general] dışında durur
@@ -5038,7 +5292,6 @@ function pageSettings() {
   }
   g.append(h("div", { class: "tblwrap" }, bt),
     h("p", { class: "hint" }, T("Bilgisayar sütunundaki “ortak” yazısına tıklayınca o ayar yalnız o bilgisayar için değiştirilebilir (config_<Ad>.toml'a yazılır); ↺ yeniden ortak değere bağlar.")));
-  wrap.append(g);
   const timing = [
     ["dwell_ms", T("Bekleme süresi (ms)"), "number", T("İmleç bölgede bu kadar kalınca geçiş olur.")],
     ["cooldown_ms", T("İki geçiş arası (ms)"), "number", T("Geçişten sonra bu süre yeni geçiş yapılmaz.")],
@@ -5059,7 +5312,7 @@ function pageSettings() {
     let el;
     if (type === "bool") el = h("input", { type: "checkbox", checked: !!v, onchange: (e) => { obj[key] = e.target.checked; changed(); } });
     else if (Array.isArray(type)) el = h("select", { onchange: (e) => { obj[key] = e.target.value; changed(); } }, type.map((o) => h("option", { value: o, selected: v === o ? "" : null }, o)));
-    else if (type === "number") el = h("input", { type: "number", value: v, onchange: (e) => { obj[key] = Number(e.target.value); changed(); } });
+    else if (type === "number") el = h("input", { type: "number", min: 0, value: v, onchange: (e) => { const n = Number(e.target.value); if (e.target.value === "" || !(n >= 0)) delete obj[key]; else obj[key] = n; changed(); } });
     else el = h("input", { type: "text", value: v, style: { width: "150px" }, onchange: (e) => { const x = e.target.value.trim(); obj[key] = /^\d+$/.test(x) ? Number(x) : x; changed(); } });
     return [el, mark];
   };
@@ -5086,13 +5339,11 @@ function pageSettings() {
     + (comps().some((c) => c.devices && c.devices.devices && c.devices.devices.length !== 2) ? 1 : 0);
   const chHw = hwGen.filter(([k]) => comps().some((c) => differs(c.general, k, DEFAULTS_GENERAL[k]))).length
     + hwDev.filter(([k]) => comps().some((c) => differs(c.devices, k, "auto"))).length + (M().display_force ? 1 : 0);
-  if (lvl("detailed")) wrap.append(h("div", { class: "card" }, h("h2", {}, T("Zamanlama")), table([...genRows(timing), zoneDevRow])));
-  if (dev()) {
-    wrap.append(h("div", { class: "card" }, h("h2", {}, T("Donanım")),
-      table([...genRows(hwGen), ...devRows(hwDev)])));
-  }
-  if (!lvl("detailed")) wrap.append(moreNote("detailed", nTiming + nHw, chTiming + chHw) || "");
-  else wrap.append(moreNote("developer", nHw, chHw) || "");
+  const tabs = [["beh", T("Geçiş davranışı"), () => g]];
+  if (adv()) tabs.push(["timing", T("Zamanlama"), () => h("div", { class: "card" }, h("h2", {}, T("Zamanlama")), table([...genRows(timing), zoneDevRow]))]);
+  if (adv()) tabs.push(["hw", T("Donanım"), () => h("div", { class: "card" }, h("h2", {}, T("Donanım")), table([...genRows(hwGen), ...devRows(hwDev)]))]);
+  wrap.append(sections("behTab", tabs));
+  wrap.append(moreNote(nTiming + nHw, chTiming + chHw) || "");
   return wrap;
 }
 
@@ -5120,7 +5371,7 @@ async function sharedRefresh(check) {
   renderNav();
   if (["home", "prefs", "clipboard", "save"].includes(S.page)) renderPage();
 }
-function openSharedFolder() { S.focusShared = true; go("prefs"); }
+function openSharedFolder() { openTab("prefsTab", "shared"); go("prefs"); }
 function sharedFolderCard() {
   const card = h("div", { class: "card", id: "sharedcard", "data-ef": "set:shared_folder" }, h("h2", {}, T("Ortak klasör")),
     h("p", { class: "hint" }, T("Bilgisayarların hepsinin erişebildiği bir klasör: ağ paylaşımı (\\\\sunucu\\pay\\klasör ya da smb://sunucu/pay/klasör) ya da eşitlenen bir klasör. Her bilgisayara klasörün o bilgisayardaki yolu yazılır. En az iki bilgisayar klasörü görünce uçan pano gibi klasörle çalışan özellikler menüde açılır.")));
@@ -5152,7 +5403,6 @@ function sharedFolderCard() {
     else if (!sh.error) card.append(h("div", { class: "ghostrow hint" }, T("Klasöre yazılabiliyor. Diğer bilgisayar bekleniyor: orada da kovmate'te klasörü yazıp “Klasörü dene”ye basın.")));
   }
   if (S.dirty && sharedFolderVal()) card.append(h("p", { class: "hint" }, T("Klasör yolu kaydedilince servis de kullanır.")));
-  if (S.focusShared) { S.focusShared = false; setTimeout(() => card.scrollIntoView({ block: "center", behavior: "smooth" }), 50); }
   return card;
 }
 function clipCfg(c) {
@@ -5208,7 +5458,7 @@ function clipSettingsTab() {
   const box = h("div");
   const c = comp(S.thisCh), sg = shared();
   const card = h("div", { class: "card" }, h("h2", {}, T("Bilgisayarlar")));
-  const modes = [["off", T("Kapalı")], ["both", T("Açık")]].concat(lvl("detailed") ? [["send", T("Yalnız gönder")], ["receive", T("Yalnız al")]] : []);
+  const modes = [["off", T("Kapalı")], ["both", T("Açık")]].concat(adv() ? [["send", T("Yalnız gönder")], ["receive", T("Yalnız al")]] : []);
   const t = h("table", { class: "t" }, h("tr", {}, h("th", {}, T("Bilgisayar")), h("th", {}, T("Uçan pano")), h("th", {}, T("Ortak klasör"))));
   for (const pc of comps()) {
     pc.general = pc.general || {};
@@ -5225,7 +5475,7 @@ function clipSettingsTab() {
   const send = clipVal("clipboard_send") || CLIP_DEF.send;
   const own = clipOwn();
   const sc = h("div", { class: "card" }, h("h2", {}, T("Nasıl gönderilsin?")));
-  if (lvl("detailed") && c && comps().length > 1) sc.append(h("div", { class: "row" }, h("span", { class: "hint" }, T("Bu ayarlar:")),
+  if (adv() && c && comps().length > 1) sc.append(h("div", { class: "row" }, h("span", { class: "hint" }, T("Bu ayarlar:")),
     pickBtns([["shared", T("Bütün bilgisayarlarda aynı")], ["own", T("Yalnız bu bilgisayarda")]], own ? "own" : "shared", (v) => {
       c.general = c.general || {};
       if (v === "own") { const e = clipCfg(); for (const k of CLIP_OWN) c.general[k] = e[k] != null ? e[k] : CLIP_DEF[k.replace("clipboard_", "")]; }
@@ -5241,7 +5491,7 @@ function clipSettingsTab() {
     h("p", { class: "hint" }, T("Yönetici olarak çalışan pencerelerde ve uzak masaüstünde kısayollar çalışmaz; o zaman metni Ctrl+C ile kopyalayıp 30 saniye içinde kısayola basın.")));
   box.append(sc);
 
-  if (lvl("detailed")) {
+  if (adv()) {
     const num = (key, label, hint, def) => h("tr", { "data-ef": "set:" + key }, h("td", {}, h("div", {}, label), h("div", { class: "hint" }, hint)),
       h("td", {}, h("input", { type: "number", min: 1, value: (CLIP_OWN.includes(key) ? clipVal(key) : sg[key]) ?? def, style: { width: "100px" },
         onchange: (e) => { const v = Math.round(Number(e.target.value)) || null;
@@ -5270,7 +5520,7 @@ function clipSettingsTab() {
     }
     box.append(ec);
   }
-  return box;
+  return sections("clipSetTab", cardSections([...box.children]));
 }
 function clipWhen(t) { return t ? updTime(t) : "–"; }
 function clipHistoryTab() {
@@ -5309,21 +5559,18 @@ function pageClipboard() {
   wrap.append(...pageHeader("clipboard", T("Kopyaladığınız metni, iki bilgisayarın da erişebildiği bir klasör üzerinden diğer bilgisayara taşır.")));
   if (!S.clipSt) setTimeout(() => clipRefresh(), 0);
   const c = comp(S.thisCh);
-  if (!c) { wrap.append(h("p", { class: "hint" }, T("Önce bu bilgisayarı seçin (Hızlı ayar)."))); return wrap; }
+  if (!c) { wrap.append(h("p", { class: "hint" }, T("Önce bu bilgisayarı seçin (Masamı düzenle)."))); return wrap; }
   if (!sharedActive()) wrap.append(h("div", { class: "ghostrow" }, h("span", { class: "hint" }, T("Uçan pano, en az iki bilgisayarın gördüğü bir ortak klasörle çalışır.")), " ",
     h("button", { class: "btn small", onclick: openSharedFolder }, T("Ortak klasörü ayarla"))));
   const on = (c.general || {}).clipboard && c.general.clipboard !== "off";
-  const tab = S.clipTab || (on && sharedFolderVal(c) ? "hist" : "set");
-  wrap.append(h("div", { class: "tabs" },
-    h("button", { class: "tab" + (tab === "hist" ? " on" : ""), onclick: () => { S.clipTab = "hist"; renderPage(); } }, T("Geçmiş")),
-    h("button", { class: "tab" + (tab === "set" ? " on" : ""), onclick: () => { S.clipTab = "set"; renderPage(); } }, T("Ayarlar"))));
+  const def = on && sharedFolderVal(c) ? "hist" : "set";
   const st = S.clipSt || {};
   if (on && st.error) wrap.append(h("div", { class: "note warn" }, T("Servis: {0}", st.error)));
   else if (on && (st.sent_time || st.received_time)) wrap.append(h("p", { class: "hint" },
     [st.sent_time ? T("Son gönderilen: {0} ({1} karakter)", clipWhen(st.sent_time), st.sent_len) : null,
      st.received_time ? T("Son alınan: {0}, {1} bilgisayarından", clipWhen(st.received_time), st.received_from) : null].filter(Boolean).join(" · ")));
   if (on && S.dirty) wrap.append(h("p", { class: "hint" }, T("Ayar değişiklikleri kaydedince servise geçer.")));
-  wrap.append(tab === "hist" ? clipHistoryTab() : clipSettingsTab());
+  wrap.append(sections("clipTab", [["hist", T("Geçmiş"), clipHistoryTab], ["set", T("Ayarlar"), clipSettingsTab]], { frame: "plain", def }));
   return wrap;
 }
 
@@ -5423,6 +5670,9 @@ function editorCard() {
   ta.addEventListener("input", sync);     // küçült/büyüt sonrası yazılan kaybolmasın
   head.querySelector("#edundo").append(...undoStack(E, ta, sync));
   card.append(ta); sync();
+  const ln = E.check && /\bline (\d+)|(\d+)\. satır/.exec(E.check);      // TOML hatası satır numarası verir: o satır seçili açılır
+  if (ln) setTimeout(() => { const n = Number(ln[1] || ln[2]), L = ta.value.split("\n"), at = L.slice(0, n - 1).join("\n").length + (n > 1 ? 1 : 0);
+    ta.focus(); ta.setSelectionRange(at, at + (L[n - 1] || "").length); ta.scrollTop = Math.max(0, (n - 4) * ta.scrollHeight / L.length); }, 0);
   vResize(ta, "edit", 160);
   winify(card, head, "edit", () => { S.edit = null; renderPage(); });
   return card;
@@ -5430,11 +5680,27 @@ function editorCard() {
 function saveViewTabs() {
   const v = S.saveView === "history" ? "history" : "files";
   const n = S.hist && S.hist.entries ? S.hist.entries.length : null;
-  if (!lvl("detailed") && v === "files") return null;      // Basit: geçmiş sekmesi yok (Gelişmiş'ten değil, görünüm seçiciyle açılır)
+  if (!adv() && v === "files") return null;      // Basit: geçmiş sekmesi yok (Gelişmiş'ten değil, görünüm seçiciyle açılır)
   return h("div", { class: "seg", style: { marginBottom: "14px" } },
     h("button", { class: v === "files" ? "on" : "", onclick: () => { S.saveView = "files"; renderPage(); } }, T("Dosyalar")),
     h("button", { class: v === "history" ? "on" : "", onclick: () => { S.saveView = "history"; renderPage(); loadHistory(); } },
       T("Profil geçmişi") + (n != null ? ` (${n})` : "")));
+}
+// İçe/dışa aktar: Profil'de en üstte, Ayarlar'da sekme (Basit'te Profil menüde yok)
+function ioCard() {
+  // 26.12: dosyayla ya da ortak klasörle; klasör ayarlıysa o sekme önde (yeni profil haberi arkada kalmasın)
+  const ioFile = () => [
+    h("div", { class: "row", style: { flexWrap: "wrap" } },
+      h("label", { class: "btn small" }, T("İçe aktar: dosya seç…"), h("input", { type: "file", accept: ".zip,.json,.toml,.txt", multiple: true, style: { display: "none" }, onchange: importFile })),
+      h("button", { class: "btn small", disabled: S.cfgExists ? null : "", title: T("Yeni bilgisayarda Masamı kur ekranında içe aktarılır"), onclick: exportAll }, T("Ayarları yedekle (tek dosya)")),
+      adv() ? h("button", { class: "btn small", onclick: () => exportOut("kovmate-layout.json", JSON.stringify(M(), null, 1), "application/json") }, T("Düzeni dışa aktar (.json)")) : null,
+      !adv() ? null : h("button", { class: "btn small", disabled: S.dirty ? "" : null, title: S.dirty ? T("Önce kaydedin: dosyalar kaydedilmiş hâli yansıtır.") : T("common_config.toml ve tüm config_<Ad>.toml dosyaları tek zip'te; diğer bilgisayarda İçe aktar ile seçilir"), onclick: exportZip }, T("Tüm config dosyalarını dışa aktar (zip)"))),
+    h("details", { style: { marginTop: "8px" } }, h("summary", { class: "hint", style: { cursor: "pointer" } }, T("Ne alınır, ne verilir?")),
+      h("p", { class: "hint" }, T("Başka bilgisayardan dosya alın: o bilgisayarın config_<Ad>.toml'u (bölgeleri ve ince ayarları), common_config.toml (ortak ayarlar dosyadakiyle değiştirilir) düzen dosyası (.json) ya da “Tüm config dosyalarını dışa aktar” ile alınan zip (içindeki tüm config'ler birlikte alınır). Bir bilgisayarın config'i “Bilgisayarlar ve monitörler” sayfasında bilgisayarın üzerine sürüklenerek de alınır.")),
+      h("p", { class: "hint" }, T("Uygulamanın tüm düzeni (bilgisayarlar, monitörler, bölgeler, çizim bilgileri) tek dosyada; başka bilgisayardaki uygulamaya içe aktarılabilir.")))];
+  const share = profCard();
+  return h("div", { class: "card", id: "iocard", style: { marginBottom: "14px" } }, h("h2", { style: { marginTop: 0 } }, T("İçe/dışa aktar")),
+    share ? sections("ioTab", [["file", T("Dosyayla"), () => h("div", {}, ioFile())], ["shared", T("Ortak klasörle"), () => share]], { frame: "inner", def: profOn() ? "shared" : "file" }) : ioFile());
 }
 function pageSave() {
   const wrap = h("div");
@@ -5443,9 +5709,9 @@ function pageSave() {
     return wrap;
   }
   wrap.append(backLink(), h("h1", {}, T("Profil")), saveViewTabs() || "",
-    !lvl("detailed") ? h("p", { class: "lead" }, T("Ayarlarınızı kaydedin. Diğer bilgisayar için “Tüm ayarları dışa aktar” ile tek dosya alın; orada kurulum sihirbazında içe aktarın."))
+    !adv() ? h("p", { class: "lead" }, T("Ayarlarınızı kaydedin. Diğer bilgisayar için “Ayarları yedekle” ile tek dosya alın; orada Masamı kur ekranında içe aktarın."))
     : h("p", { class: "lead" }, T("Ayarlar config klasöründe: common_config.toml tüm bilgisayarlarda aynıdır; her bilgisayarın kendi config_<Ad>.toml dosyası vardır ve hepsi her klasörde durabilir. “Kaydet” bu klasöre yazar; dağıtmak için klasördeki dosyaları diğer bilgisayarların config klasörüne kopyalayın. Her bilgisayar kendi config'ini settings.json'dan bilir.")));
-  if (!lvl("detailed")) S.edit = null;
+  if (!adv()) S.edit = null;
   if (S.preview._err) wrap.append(h("div", { class: "note err" }, S.preview._err));
   const cs = comps();
   if (S.saveTab == null || (S.saveTab !== "common" && !comp(S.saveTab))) S.saveTab = "common";
@@ -5474,7 +5740,7 @@ function pageSave() {
         fileCard.append(h("div", { class: "note err" }, T("Hata:"), " ", sh.error,
           lastOkButton() ? h("div", { class: "row", style: { marginTop: "6px" } }, lastOkButton()) : null));
         if (sh.from_disk) {
-          if (dev()) tools.append(h("button", { class: "btn small", onclick: () => startEdit("common_config.toml") }, T("✎ Elle düzenle")));
+          if (adv()) tools.append(h("button", { class: "btn small", onclick: () => startEdit("common_config.toml") }, T("✎ Elle düzenle")));
           const pv = codeView(sh.text, []);
           pv.classList.add("full"); fileCard.append(diskInfo(), pvBox(tools, pv));
         } else fileCard.append(h("div", { class: "hint diskinfo" }, T("Bu dosya henüz kaydedilmedi; hata düzelince içeriği burada görünür.")));
@@ -5483,7 +5749,7 @@ function pageSave() {
         if (cr.length) fileCard.append(h("div", { class: "note err" }, T("Kırmızı bölümde hata var:"),
           h("ul", { class: "errlist" }, previewErrors().flatMap((c) => previewErrorList(c).filter((e) => e.file === "common")).map((e) => e.msg)
             .filter((m, i, a) => a.indexOf(m) === i).map((m) => h("li", {}, m)))));
-        if (dev()) tools.append(h("button", { class: "btn small", onclick: () => startEdit("common_config.toml") }, T("✎ Elle düzenle")));
+        if (adv()) tools.append(h("button", { class: "btn small", onclick: () => startEdit("common_config.toml") }, T("✎ Elle düzenle")));
         const pv = codeView(sh.text, cr); pv.classList.add("full"); fileCard.append(pvBox(tools, pv)); focusErrLine(pv);
       }
     } else {
@@ -5494,7 +5760,7 @@ function pageSave() {
         if (p.known === false) fileCard.append(h("div", { class: "note info" }, T("{0} bilgisayarının config'i henüz okunmadı. Oradaki bölgeler ve ince ayarlar bilinmediği için dosyası yazılmaz ve indirilmez (yerine geçip onları silerdi). O bilgisayarın {1} dosyasını “İçe/dışa aktar” bölümünden ya da bilgisayarın üzerine sürükleyerek alın.", c.name, p.file)));
         if (!p.ok) fileCard.append(errorNote(c.channel));
         for (const w of p.warnings || []) fileCard.append(h("div", { class: "note warn" }, (w.zone != null ? `“${w.zone}”: ` : "") + w.message, fixBtn(w)));
-        if (p.known !== false && dev() && p.file) tools.append(h("button", { class: "btn small", onclick: () => startEdit(p.file) }, T("✎ Elle düzenle")));
+        if (p.known !== false && adv() && p.file) tools.append(h("button", { class: "btn small", onclick: () => startEdit(p.file) }, T("✎ Elle düzenle")));
         if (p.from_disk) fileCard.append(diskInfo());
         else if (p.failed) fileCard.append(h("div", { class: "hint diskinfo" }, T("Bu dosya henüz kaydedilmedi; hata düzelince içeriği burada görünür.")));
         const pv = codeView(p.text || "", p.from_disk ? [] : errRanges("local", c.channel));
@@ -5507,11 +5773,9 @@ function pageSave() {
   // sağ: sekmeler
   const others = cs.filter((x) => x.channel !== S.thisCh && x.enabled);
   const RT = [["this", T("Bu bilgisayar")], ["others", T("Diğer bilgisayarlar") + (others.length ? ` (${others.length})` : "")]];
-  if (!RT.some((t) => t[0] === S.rtab)) S.rtab = "this";
-  const rc = h("div", { class: "card" });
-  rc.append(h("div", { class: "tabs" }, RT.map(([id, label]) => h("button", { class: S.rtab === id ? "on" : "", onclick: () => { S.rtab = id; renderPage(); } }, label))));
   const me = S.thisCh && comp(S.thisCh);
-  if (S.rtab === "this") {
+  const thisPart = () => {
+    const rc = h("div");
     if (!me) rc.append(h("div", { class: "note warn" }, T("Bu bilgisayarın hangisi olduğu seçilmedi. “Bilgisayarlar ve monitörler” sayfasında bir bilgisayara tıklayıp “Bu bilgisayar bu”yu seçin.")));
     else {
       if (!S.split) rc.append(h("div", { class: "note info" }, T("Şu an tek dosya düzeni kullanılıyor. Kaydedince ayarlar common_config.toml ve config_<Ad>.toml olarak ikiye ayrılır; eski dosya geçmişte saklanır.")));
@@ -5519,17 +5783,20 @@ function pageSave() {
       const toWrite = [["common_config.toml", fileState(S.shared, true)], ...cs.filter((c) => c.enabled || c.channel === me.channel)
         .map((c) => { const p = S.preview[String(c.channel)] || {}; return [p.file || c.name, fileState(p, false)]; })];
       rc.append(h("p", { class: "hint" }, T("{0} (kanal {1}). Klasör: ", me.name, me.channel), fileLink(S.cfgDir || "", "configdir", "mono")),
-        lvl("detailed") ? "" : legend(),
-        h("div", { class: "steps" }, toWrite.map(([f, st]) => lvl("detailed")
+        adv() ? "" : legend(),
+        h("div", { class: "steps" }, toWrite.map(([f, st]) => adv()
           ? h("div", {}, stBadge(st), fileLink(f, "cfg/" + f, "mono"), f === mine ? h("span", { class: "chip" }, T("bu bilgisayar")) : null)
           : peekRow(f, st, f === mine))),
         h("label", { class: "chk", style: { margin: "10px 0" } }, h("input", { type: "checkbox", checked: S.restart, onchange: (e) => { S.restart = e.target.checked; } }), T("Kaydettikten sonra servisi yeniden başlat")),
         S.saving ? h("button", { class: "btn primary", disabled: "" }, h("span", { class: "spin" }), " ", T("Kaydediliyor…"))
-          : S.dirty || S.pending ? h("button", { class: "btn primary", onclick: saveThis }, T("Kaydet"))
+          : S.dirty || S.pending ? h("div", { class: "row" }, h("button", { class: "btn primary", onclick: saveThis }, T("Kaydet")), changesBtn("btn"))
           : h("div", { class: "note ok" }, T("Kaydedilecek değişiklik yok: dosyalar kayıtlı hâlleriyle aynı.")),
         h("p", { class: "hint", style: { marginTop: "10px" } }, T("Yalnız değişen dosyalar yazılır; üzerine yazılan hâller config_backup'ta saklanır (Profil geçmişi).")));
     }
-  } else if (S.rtab === "others") {
+    return rc;
+  };
+  const othersPart = () => {
+    const rc = h("div");
     if (!others.length) rc.append(h("div", { class: "empty" }, T("Başka bilgisayar yok.")));
     rc.append(h("p", { class: "hint" }, T("En kolayı: kaydettikten sonra bu bilgisayarın config klasöründeki dosyaları (common_config.toml ve config_*.toml) diğer bilgisayarın config klasörüne kopyalayın, orada uygulamadan Servis → Yeniden başlat. Tek tek indirmek için:")));
     if (S.dirty) rc.append(h("div", { class: "note warn" }, T("Önce kaydedin: indirilen dosyalar kaydedilmiş hâli yansıtır.")));
@@ -5544,27 +5811,19 @@ function pageSave() {
           h("button", { class: "btn small", disabled: ok ? null : "", onclick: () => exportFor(o, "common") }, T("common_config.toml indir")),
           h("button", { class: "btn small", disabled: ok && known ? null : "", onclick: () => exportFor(o, "config") }, T("{0} indir", (pp && pp.file) || "config")))));
     }
-  }
-  // İçe/dışa aktar: sekmelerden ayrı, en üstte
-  const io = h("div", { class: "card", style: { marginBottom: "14px" } },
-    h("h2", { style: { marginTop: 0 } }, T("İçe/dışa aktar")),
-    h("div", { class: "row", style: { flexWrap: "wrap" } },
-      h("label", { class: "btn small" }, T("İçe aktar: dosya seç…"), h("input", { type: "file", accept: ".zip,.json,.toml,.txt", multiple: true, style: { display: "none" }, onchange: importFile })),
-      h("button", { class: "btn small", disabled: S.cfgExists ? null : "", title: T("Yeni bilgisayarda kurulum sihirbazıyla içe aktarılır"), onclick: exportAll }, T("Tüm ayarları dışa aktar (yeni bilgisayar için)")),
-      lvl("detailed") ? h("button", { class: "btn small", onclick: () => exportOut("kovmate-layout.json", JSON.stringify(M(), null, 1), "application/json") }, T("Düzeni dışa aktar (.json)")) : null,
-      !lvl("detailed") ? null : h("button", { class: "btn small", disabled: S.dirty ? "" : null, title: S.dirty ? T("Önce kaydedin: dosyalar kaydedilmiş hâli yansıtır.") : T("common_config.toml ve tüm config_<Ad>.toml dosyaları tek zip'te; diğer bilgisayarda İçe aktar ile seçilir"), onclick: exportZip }, T("Tüm config dosyalarını dışa aktar (zip)"))),
-    h("details", { style: { marginTop: "8px" } }, h("summary", { class: "hint", style: { cursor: "pointer" } }, T("Ne alınır, ne verilir?")),
-      h("p", { class: "hint" }, T("Başka bilgisayardan dosya alın: o bilgisayarın config_<Ad>.toml'u (bölgeleri ve ince ayarları), common_config.toml (ortak ayarlar dosyadakiyle değiştirilir) düzen dosyası (.json) ya da “Tüm config dosyalarını dışa aktar” ile alınan zip (içindeki tüm config'ler birlikte alınır). Bir bilgisayarın config'i “Bilgisayarlar ve monitörler” sayfasında bilgisayarın üzerine sürüklenerek de alınır.")),
-      h("p", { class: "hint" }, T("Uygulamanın tüm düzeni (bilgisayarlar, monitörler, bölgeler, çizim bilgileri) tek dosyada; başka bilgisayardaki uygulamaya içe aktarılabilir."))), profCard());
+    return rc;
+  };
+  const rc = h("div", { class: "card" }, sections("rtab", [[...RT[0], thisPart], [...RT[1], othersPart]], { frame: "inner" }));
+  const io = ioCard();
   // Basit: dosya önizlemesi (TOML) yok; hatalar yine gösterilir
-  if (!lvl("detailed")) {
+  if (!adv()) {
     const errsBox = h("div", {}, ...[...left.querySelectorAll(".note.err")]);
     // 2.1-rc32 (kullanıcı: "Profil menusundeki frameler basit modda da resizable olsun"): sütun sağ kenardan genişler
-    wrap.append(errsBox, widthResize(h("div", {}, io, rc), "simplesave", 760), moreNote("detailed", 3, 0) || "");
+    wrap.append(errsBox, widthResize(h("div", {}, io, rc), "simplesave", 760), moreNote(3, 0) || "");
     return wrap;
   }
   grid.append(left, h("div", {}, io, rc));
-  wrap.append(grid, moreNote("developer", 1, 0) || "");
+  wrap.append(grid);
   return wrap;
 }
 // 2.1-rc24 (kullanıcı: "Basit menude Profil menusunde gosterilen config dosyalarina tiklandiginda dosya acilabilir
@@ -5666,7 +5925,7 @@ function sendOver() {
     h("div", { class: "subhead" }, T("Klasördeki profilin farkları (geçersiz kalacak)")), profChanges(p)), T("Buradakini gönder"), () => { sendProfile(p.hash); });
 }
 function profCard() {
-  const p = S.prof, box = h("div", { id: "profshare", style: { marginTop: "14px", borderTop: "1px solid var(--line)", paddingTop: "12px" } }, h("div", { class: "subhead" }, T("Ortak klasör")));
+  const p = S.prof, box = h("div", { id: "profshare" });
   // bu bilgisayarda "Kullan" kapatılmışsa bölüm görünmez
   if (!S.cfgExists || ((comp(S.thisCh) || {}).general || {}).shared_folder_enabled === false) return null;
   const tick = (attrs) => h("label", { class: "chk" }, h("input", Object.assign({ type: "checkbox", id: "profauto" }, attrs)), T("Ortak klasöre de kaydet"));
@@ -5752,7 +6011,7 @@ async function importFile(e) {
   for (const f of files) {
     const zip = await zipData(f);
     if (zip) {
-      if (!S.cfgExists) {                  // yeni bilgisayar: sihirbazda bilgisayar seçilir
+      if (!S.cfgExists) {                  // yeni bilgisayar: hangi bilgisayar olduğu seçilir
         e.target.value = ""; S.wiz = null; S.page = "wizard"; render(); wizImport(f); return;
       }
       try {
@@ -5764,7 +6023,7 @@ async function importFile(e) {
     }
     const text = await f.text();
     let js = null; try { js = JSON.parse(text); } catch (_) { js = null; }
-    if (js && js.kovmate_settings) {       // tüm ayarlar dosyası: sihirbazda bilgisayar seçilir
+    if (js && js.kovmate_settings) {       // tüm ayarlar dosyası: hangi bilgisayar olduğu seçilir
       e.target.value = ""; S.wiz = null; S.page = "wizard"; render(); wizImport(f); return;
     }
     try {
@@ -5799,6 +6058,8 @@ async function saveThis() {
     }
     S.saving = false;
     S.model = r.model; S.snap = snapshot(); S.savedSnap = S.snap; S.dirty = false; S.forceDirty = false; S.everSaved = true; S.split = true; S.warnings = [];
+    if (S.info) S.info.config_ok = true;
+    loadHistory();
     S.cfgPath = r.path; S.cfgExists = true;
     // ortak klasör ayarı bu kayıtla değişmiş olabilir; klasörün kendisine burada bakılmaz (yanıt gecikebilir)
     const folder = sharedFolderVal() || "", moved = !S.prof || S.prof.folder !== folder;
@@ -5821,7 +6082,7 @@ async function saveThis() {
       h("button", { class: "btn small primary", onclick: () => { document.getElementById("modal").innerHTML = ""; runCmd("enable", {}, { goto: "home", title: T("Açılışta başlat") }); } }, T("Servisi başlat"))));
     if (r.restart) {
       const out = r.restart.output ? outLines(r.restart.output) : null;
-      if (!simple) body.append(h("div", { class: "note " + (restartOk ? "ok" : "err") }, restartOk ? T("Servis yeniden başlatıldı.") : T("Servis yeniden başlatılamadı:")), out);
+      if (!simple) body.append(h("div", { class: "note " + (restartOk ? "ok" : "err") }, restartOk ? T("Servis yeniden başlatıldı.") : T("Servis yeniden başlatılamadı:")), restartOk ? (out ? moreBox(out) : "") : out);
       else {
         if (!restartOk) body.append(h("div", { class: "note err" }, T("Servis yeniden başlatılamadı; yeni ayarlar henüz kullanılmıyor."), " ",
           h("button", { class: "btn small", onclick: () => { document.getElementById("modal").innerHTML = ""; go("service"); } }, T("Servis"))));
@@ -5834,8 +6095,8 @@ async function saveThis() {
     const names = others.map((c) => c.name).join(", ");
     if (profOn() && (r.written.length || S.prof.auto)) body.append(profAfterSave());
     else if (others.length && r.written.length) body.append(simple
-      ? h("div", { class: "note warn" }, T("{0} bu değişikliği henüz almadı. Ayarları dışa aktarın; o bilgisayarda kovmate → Profil → İçe aktar ile dosyayı seçip kaydedin.", names), " ",
-          h("button", { class: "btn small", onclick: exportAll }, T("Dışa aktar")))
+      ? h("div", { class: "note warn" }, T("{0} bu değişikliği henüz almadı. “Ayarları yedekle” ile dosya alın; o bilgisayarda kovmate → Ayarlar → İçe/dışa aktar ile dosyayı seçip kaydedin.", names), " ",
+          h("button", { class: "btn small", onclick: exportAll }, T("Ayarları yedekle")))
       : h("div", { class: "note warn" }, T("Diğer bilgisayarlara dağıtın: bu klasördeki dosyaları ({0}) {1} bilgisayar(lar)ının config klasörüne kopyalayın, orada Servis → Yeniden başlat.", S.cfgDir || "", names)));
     if (more.length) body.append(moreBox(...more));
     modal(T("Kaydedildi"), body, { key: "save" });
@@ -5843,14 +6104,15 @@ async function saveThis() {
   } catch (e) { toast(T("Kaydedilemedi: ") + e.message, 6000); }
   finally { if (S.saving) { S.saving = false; render(); } }
 }
+document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; const b = document.querySelector("#modal .modal-bg"); if (b && b._close) { e.stopImmediatePropagation(); b._close(); } }, true);
 function modal(title, body, opt) {
   const m = document.getElementById("modal"); m.innerHTML = "";
   const close = () => { m.innerHTML = ""; };
   const key = opt && opt.key;
-  const box = h("div", { class: "modal" + (opt && opt.wide ? " wide" : "") + (key ? " rsz" : "") }, h("h2", {}, title), body, h("div", { class: "row", style: { justifyContent: "flex-end", marginTop: "14px" } }, h("button", { class: "btn", onclick: close }, T("Tamam"))));
+  const box = h("div", { class: "modal" + (opt && opt.wide ? " wide" : "") + (key ? " rsz" : "") }, h("h2", {}, title), body, h("div", { class: "row", style: { justifyContent: "flex-end", marginTop: "14px" } }, ...((opt && opt.actions) || []), h("button", { class: "btn", onclick: close }, opt && opt.actions ? T("Kapat") : T("Tamam"))));
   const wrap = h("div", { class: "mwrap" }, box);
   const bg = h("div", { class: "modal-bg", onclick: (e) => { if (e.target === e.currentTarget) close(); } }, wrap);
-  m.append(bg);
+  m.append(bg); bg._close = close;
   if (!key) return;
   // sağ kenar en, alt kenar boy, köşe ikisi; boyut settings.json ui_sizes'ta kalır (2.1-rc9 kuralı), çift tık varsayılana döner
   const kw = "mw-" + key, kh = "mh-" + key;
@@ -5894,7 +6156,7 @@ function askConfirm(msg, okLabel, safe) {
   });
 }
 
-// ---------- devreye alma ve kurulum sihirbazı (2.1-rc5) ----------
+// ---------- devreye alma ve "Masamı kur" başlangıcı (2.1-rc5) ----------
 // Config'teki donanım (monitör seri numaraları, alıcı, işletim sistemi) bu bilgisayarda yoksa config
 // devreye alınmaz: servis geçiş yapmaz, burada nedeni gösterilir.
 function activationNote() {
@@ -5908,7 +6170,7 @@ function activationNote() {
     h("ul", { style: { margin: "6px 0" } }, (a.problems || []).map((p) => h("li", {}, p))),
     h("div", { class: "hint", style: { marginBottom: "8px" } }, T("Config başka bir bilgisayardan gelmiş olabilir. Bu bilgisayar için yeni ayar oluşturun, kendi ayar dosyanızı içe aktarın ya da donanımı takıp yeniden denetleyin.")),
     h("div", { class: "row" },
-      h("button", { class: "btn small primary", onclick: () => { S.page = "wizard"; render(); } }, T("Kurulum sihirbazı")),
+      h("button", { class: "btn small primary", onclick: () => go("wizard") }, pageTitle("wizard")),
       h("button", { class: "btn small", onclick: () => activation("check") }, T("Yeniden denetle")),
       h("button", { class: "btn small", onclick: () => {
         if (confirm(T("Config bu bilgisayarın donanımına uymuyor. Yine de devreye alınsın mı? Servis bu ayarlarla geçiş yapar."))) activation("force"); } }, T("Yine de devreye al"))));
@@ -5973,10 +6235,9 @@ async function exportAll() {
   catch (e) { toast(e.message, 5000); }
 }
 function exportCard() {
-  return h("div", { class: "card" }, h("h2", {}, T("Tüm ayarları dışa aktar")),
-    h("p", { class: "hint" }, T("common_config.toml ve tüm config_<Ad>.toml dosyaları tek bir .json dosyasına yazılır. Yeni bir bilgisayara kurunca kurulum sihirbazında “Kendi ayarlarımı içe aktar” ile bu dosyayı seçin.")),
-    h("div", { class: "row" }, h("button", { class: "btn", onclick: exportAll }, T("Dışa aktar (.json)")),
-      h("button", { class: "btn", onclick: () => { S.page = "wizard"; render(); } }, T("Kurulum sihirbazı"))));
+  const card = ioCard();
+  card.append(h("div", { class: "row", style: { marginTop: "12px" } }, h("button", { class: "btn small", onclick: () => go("wizard") }, pageTitle("wizard"))));
+  return card;
 }
 function wizChecks(c) {
   const k = c.check || { problems: [], warnings: [] };
@@ -5997,8 +6258,8 @@ async function wizApply(c, force) {
   try { r = await api("/api/bundle_apply", { text: S.wiz.text, file: c.file, force: !!force }); }
   catch (e) { toast(e.message, 6000); return; }
   applyState(await api("/api/state", {})); S.snap = snapshot(); S.savedSnap = S.snap;
-  // 2.1-rc41: içe aktarınca 2–4. adımlar atlanır, "Dene ve kaydet"e gelinir
-  S.wiz = { made: true, step: 5, max: 5 }; S.page = "wizard"; render(); runPreview(); refreshInfo(); loadHistory();
+  // 2.1-rc41: içe aktarınca aradaki bölümler atlanır, "Dene ve kaydet"e gelinir
+  S.wiz = null; openTab("quickTab", "try"); S.page = "quick"; render(); runPreview(); refreshInfo(); loadHistory();
   if (r.activation.state === "blocked") toast(T("İçe aktarıldı, ama config devreye alınmadı"), 5000);
   else offerStart();
 }
@@ -6034,29 +6295,28 @@ function wizCreate() {
   });
   S.thisCh = ch; S.detect = d;
   if (d.screens && d.screens.length) applyDetectedScreens();
-  // 2.1-rc41: sihirbaz 2. adımla sürer (diğer bilgisayarlar, monitörler, nasıl geçilsin, dene ve kaydet)
+  // 2.1-rc41: ikinci bölümle sürer (diğer bilgisayarlar, monitörler, nasıl geçilsin, dene ve kaydet)
   const c = comp(ch), scr = c ? c.screens || [] : [];
   if (c && scr.length && others.length) {          // en kolay deneme yolu: en sağdaki ekranın sağ kenarı → ilk diğer bilgisayar
     const i = scr.reduce((b, q, k) => (q.x + q.w > scr[b].x + scr[b].w ? k : b), 0);
     c.zones = []; addZone(c, i, { kind: "edge", edge: "right" }); c.zones[0].target = others[0];
   }
-  S.detect = null; S.wiz = { made: true, step: 2, max: 2 }; S.page = "wizard"; S.sel = null; S.zoneSel = null; changed();
+  S.detect = null; S.wiz = null; openTab("quickTab", "others"); S.page = "quick"; S.sel = null; S.zoneSel = null; changed();
 }
 function pageWizard() {
   if (!S.wiz) S.wiz = { ch: (S.prefs && S.prefs.channel) || null, name: S.hostname || "", laptop: false };
   const w = S.wiz;
-  if (w.made && comps().length) return wizSteps();
   if (!w.others && w.ch) w.others = [Number(w.ch) === 1 ? 2 : 1];
   if (!w.det && !w.busy && !w.started) { w.started = true; setTimeout(wizDetect, 0); }
   const wrap = h("div");
-  wrap.append(h("h1", {}, T("Kurulum sihirbazı")),
+  wrap.append(backLink(), h("h1", {}, pageTitle("wizard")),
     h("p", { class: "lead" }, S.cfgExists ? T("Bu bilgisayar için ayarları yeniden oluşturun ya da kendi ayar dosyanızı içe aktarın. Kaydedene kadar mevcut config değişmez.")
       : T("Bu bilgisayar için henüz ayar yok. Paket hazır ayar getirmez; ya bu bilgisayarda algılananlarla yeni ayar oluşturun ya da diğer bilgisayarınızdan dışa aktardığınız ayar dosyasını içe aktarın.")));
   const grid = h("div", { class: "grid2" });
   // --- içe aktar ---
-  const imp = h("div", { class: "card" }, h("h2", {}, T("Kendi ayarlarımı içe aktar")),
-    h("p", { class: "hint" }, T("Diğer bilgisayarda: Profil → Tüm ayarları dışa aktar. Oluşan .json dosyasını (ya da tüm config dosyalarının zip'ini) burada seçin. Config yalnız bu bilgisayarın donanımına uyuyorsa kendiliğinden devreye alınır.")));
-  // 2.1-rc42 (kullanıcı: "Kendi ayarlarımı içe aktar altında ingilize choose file cıkıyor"): tarayıcının kendi düğmesi
+  const imp = h("div", { class: "card" }, h("h2", {}, T("Ayarları içe aktar")),
+    h("p", { class: "hint" }, T("Diğer bilgisayarda: Ayarlar → İçe/dışa aktar → Ayarları yedekle. Oluşan .json dosyasını (ya da tüm config dosyalarının zip'ini) burada seçin. Config yalnız bu bilgisayarın donanımına uyuyorsa kendiliğinden devreye alınır.")));
+  // 2.1-rc42 (kullanıcı: "... içe aktar altında ingilize choose file cıkıyor"): tarayıcının kendi düğmesi
   // tarayıcı dilinde yazar; gizli input + uygulamanın düğmesi
   const fi = h("input", { type: "file", accept: ".json,.zip,application/json,application/zip", style: { display: "none" } });
   fi.addEventListener("change", () => { if (fi.files[0]) wizImport(fi.files[0]); fi.value = ""; });
@@ -6081,11 +6341,13 @@ function pageWizard() {
   else {
     const d = w.det;
     const recv = (d.receivers || []).map((r) => r.kind).concat((d.bluetooth || []).map((n) => "Bluetooth: " + n));
-    nw.append(h("table", { class: "t" },
+    const nm = (d.monitors || []).filter((x) => !x.internal).length;
+    nw.append(h("div", { class: "note " + (recv.length && nm ? "ok" : "info") }, T("Bulunanlar: {0} monitör; klavye/fare bağlantısı: {1}", nm, recv.length ? recv.join(", ") : T("bulunamadı"))));
+    nw.append(moreBox(h("table", { class: "t" },
       h("tr", {}, h("th", {}, T("İşletim sistemi")), h("td", {}, d.os + " · " + (d.hostname || ""))),
       h("tr", {}, h("th", {}, T("Alıcı / cihaz")), h("td", {}, recv.length ? recv.join(", ") : h("span", { style: { color: "var(--err)" } }, T("bulunamadı")))),
       h("tr", {}, h("th", {}, T("Monitörler")), h("td", {}, (d.monitors || []).length ? d.monitors.map((x) => x.internal ? T("{0} (dahili ekran)", x.model || x.mfg || "?") : `${x.model || "?"} (${x.serial || "—"}) · ${x.current_name || T("giriş okunamadı")}`).join("; ") : T("bulunamadı"))),
-      h("tr", {}, h("th", {}, T("Ekranlar")), h("td", {}, (d.screens || []).map((q) => `${q[2]}×${q[3]} @ ${q[0]},${q[1]}`).join("; ") || "—"))));
+      h("tr", {}, h("th", {}, T("Ekranlar")), h("td", {}, (d.screens || []).map((q) => `${q[2]}×${q[3]} @ ${q[0]},${q[1]}`).join("; ") || "—")))));
     for (const e of d.errors || []) nw.append(h("div", { class: "note warn" }, e));
     nw.append(ddcHelp(d));
     if (!recv.length) nw.append(h("div", { class: "note warn" }, T("USB alıcısı ya da Bluetooth klavye/fare bulunamadı. Alıcıyı takıp yeniden tarayın; yoksa ayarlar kaydedilir ama config bu bilgisayarda devreye alınmaz.")));
@@ -6114,6 +6376,7 @@ function pageWizard() {
     const lap = h("input", { type: "checkbox", checked: !!w.laptop });
     lap.addEventListener("change", () => { w.laptop = lap.checked; w.lapTouched = true; });
     nw.append(h("div", { style: { display: "grid", gap: "8px", margin: "10px 0" } },
+      h("div", { class: "hint", style: { margin: 0 } }, T("Hızlı Geçiş tuşları: klavyede bilgisayar seçen, 1, 2 ve 3 yazan üç tuş. Farenin altında da aynı numaralar olabilir.")),
       chSel("ch", T("Bu bilgisayar hangi Hızlı Geçiş tuşunda?")),
       othSel(),
       h("div", { class: "row" }, h("span", { style: { minWidth: "220px" } }, T("Bu bilgisayarın adı")), name),
@@ -6129,10 +6392,11 @@ function pageWizard() {
   return wrap;
 }
 
-// ---------- Hızlı ayar ve sihirbaz adımları (2.1-rc41) ----------
+// ---------- Masamı kur / Masamı düzenle (2.1-rc41; 26.12'de tek sayfa) ----------
 // Kullanıcı: "Basit modda ilk defa kullanack kişilerin hızlıca ayar yapıp denemesini sağlayabilmek için tek pencere de tüm
-// ayarların yapılmasını sağlayabilir miyiz? Ya da wizard ile?" (kartta "İkisi birden"), "bilgisayar ve/veya monitor eklemesi de
-// yapabilecek mi?". Sihirbazın 2–5. adımları ve Masam › Hızlı ayar aynı parçaları kullanır; ayrıntılar kendi sayfalarında kalır.
+// ayarların yapılmasını sağlayabilir miyiz? Ya da wizard ile?" "bilgisayar ve/veya monitor eklemesi de yapabilecek mi?",
+// "sihirbaz ile hızlı ayar kısmını birleştirip onlarıda sekmel - tek sayfa ile mi belirlesek". İlk kurulumda aynı bölümler
+// adım adım (İleri / Geri), sonra Sekmeli ya da Tek sayfa; ayrıntılar kendi sayfalarında kalır.
 const QS_STEPS = () => [T("Bu bilgisayar"), T("Diğer bilgisayarlar"), T("Monitörler"), T("Nasıl geçilsin?"), T("Dene ve kaydet")];
 const qsKey = (n) => h("span", { class: "keycap qskey", style: { background: ccolor(n) } }, n);
 function qsThis() {
@@ -6148,16 +6412,18 @@ function qsThis() {
 function qsOthers() {
   const box = h("div", { class: "qsbody" });
   const others = comps().filter((c) => c.channel !== S.thisCh);
-  const tb = h("table", { class: "t" }, h("tr", {}, h("th", {}, T("Tuş")), h("th", {}, T("Ad")), h("th", {}, T("İşletim sistemi")), h("th", {}, "")));
+  const tb = h("table", { class: "t" }, h("tr", {}, h("th", {}, T("Tuş")), h("th", {}, T("Ad")), h("th", {}, T("İşletim sistemi")), h("th", {}, T("Dizüstü")), h("th", {}, "")));
   for (const c of others) {
     tb.append(h("tr", {}, h("td", {}, qsKey(c.channel)),
       h("td", {}, h("input", { type: "text", value: c.name, style: { width: "220px" }, onchange: (e) => { const v = e.target.value.trim(); if (v) { c.name = v; changed(); } } })),
       h("td", {}, h("select", { onchange: (e) => { c.os = e.target.value; changed(); } },
         ["windows", "linux", "unknown"].map((o) => h("option", { value: o, selected: c.os === o ? "" : null }, ({ windows: "Windows", linux: "Linux", unknown: T("Bilinmiyor") })[o])))),
+      h("td", {}, h("input", { type: "checkbox", "aria-label": T("Dizüstü") + ": " + c.name, checked: c.form_factor === "laptop",
+        onchange: (e) => { c.form_factor = e.target.checked ? "laptop" : "desktop"; changed(); } })),
       h("td", {}, h("button", { class: "btn small", title: T("Sil"), onclick: async () => {
         if (await askConfirm(T(`{0} silinecektir. Ona giden bölgeler, kısayollar ve monitör bağlantıları da silinir.`, c.name))) { deleteComputer(c.channel); S.sel = null; changed(); } } }, "🗑"))));
   }
-  if (!others.length) tb.append(h("tr", {}, h("td", { colspan: 4, class: "hint" }, T("Henüz diğer bilgisayar yok."))));
+  if (!others.length) tb.append(h("tr", {}, h("td", { colspan: 5, class: "hint" }, T("Henüz diğer bilgisayar yok."))));
   box.append(tb);
   const free = [1, 2, 3].filter((n) => !comp(n));
   box.append(h("div", { class: "row", style: { marginTop: "8px" } }, free.length
@@ -6267,7 +6533,7 @@ function qsTriggers() {
     const rows = zs.map((z) => h("div", { class: "row" },
       h("select", { onchange: (e) => { qsSetEdge(c, z, e.target.value); changed(); } }, QS_EDGES().map(([v, l]) => h("option", { value: v, selected: v === posOf(z) ? "" : null }, l))),
       "→", h("select", { onchange: (e) => { z.target = Number(e.target.value); changed(); } }, others.map((o) => h("option", { value: o.channel, selected: z.target === o.channel ? "" : null }, o.name))),
-      qsKey(z.target),
+      qsKey(z.target), h("span", { class: "hint", style: { margin: 0 } }, T("Geçer: {0}", whatText(z) + (!(z.displays || []).length && !z.layout ? " " + T("(orada ekran yoksa varsayılan monitör de)") : ""))),
       h("button", { class: "btn small", title: T("Sil"), onclick: async () => {
         if (await askConfirm(T(`“{0}” bölgesi silinecektir.`, z.name))) { c.zones.splice(c.zones.indexOf(z), 1); S.zoneSel = null; changed(); } } }, "🗑")));
     const used = zs.map(posOf);
@@ -6307,60 +6573,38 @@ function qsTriggers() {
   if (cur === "mixed" || cur === "custom" || cur === "layout") choices.push([cur, T("Tuşlara göre farklı")]);
   box.append(h("div", { class: "qsopt" }, h("span"), h("div", {}, h("b", {}, T("Klavyedeki Hızlı Geçiş tuşlarıyla")),
     h("div", { class: "row" }, T("Ne geçsin?"), h("select", { onchange: (e) => setAll(e.target.value) }, choices.map(([v, l]) => h("option", { value: v, selected: v === cur ? "" : null }, l))),
-      h("button", { class: "btn small", onclick: () => { S.keysTab = "quickkeys"; go("keys"); } }, T("Ayrıntılar"))))));
+      h("button", { class: "btn small", onclick: () => go("quickkeys") }, T("Ayrıntılar"))))));
   box.append(opt(shared().follow_mouse !== false, T("Fare diğer bilgisayara geçince takip et"), null,
     T("Farenin altındaki düğmeyle geçerseniz monitörler ve klavye peşinden gelir."),
     (on) => { if (on) delete shared().follow_mouse; else shared().follow_mouse = false; changed(); }));
   box.append(h("div", { class: "qsopt" }, h("span"), h("div", {}, h("b", {}, T("Kısayol tuşuyla")),
     h("div", { class: "hint" }, T("{0} kısayol tanımlı.", (M().hotkeys || []).length), " ",
-      h("button", { class: "btn small", onclick: () => { S.keysTab = "hotkeys"; go("keys"); } }, T("Kısayollar"))))));
+      h("button", { class: "btn small", onclick: () => go("hotkeys") }, T("Kısayollar"))))));
   return box;
 }
 function qsTry() {
   const box = h("div", { class: "qsbody" });
   const others = comps().filter((x) => x.channel !== S.thisCh);
   const dirty = S.dirty || !S.cfgExists;
-  box.append(h("div", { class: "row" }, h("button", { class: "btn" + (dirty ? " primary" : ""), disabled: S.saving || !dirty ? "" : null, onclick: () => saveThis() },
+  box.append(h("div", { class: "row" }, h("button", { class: "btn" + (dirty && !fresh() ? " primary" : ""), disabled: S.saving || !dirty ? "" : null, onclick: () => saveThis() },
     dirty ? T("Kaydet") : "✓ " + T("Kaydedildi"))));
   box.append(h("p", { class: "hint" }, dirty ? T("Denemeden önce kaydedin; servis kayıtlı ayarlarla çalışır.")
     : T("Bir kez deneyin. Geri dönmek için diğer bilgisayarda klavyedeki {0} tuşuna basın.", S.thisCh || "?")));
   box.append(h("div", { class: "row" }, others.map((o) => h("button", { class: "btn", disabled: dirty || jobBusy() ? "" : null,
     onclick: () => runCmd("display", { sub: "switch", channel: o.channel }, { title: T("Geçiş: monitörler, klavye ve fare → {0}", o.name) }) },
     qsKey(o.channel), " ", T("Şimdi {0} bilgisayarına geç", o.name)))));
-  if (others.length) box.append(h("div", { class: "note info" }, T("Diğer bilgisayarlara da kovmate kurulmalı. Kaydettikten sonra “Tüm ayarları dışa aktar” ile tek dosya alın, oradaki sihirbazda içe aktarın."), " ",
-    h("button", { class: "btn small", disabled: S.cfgExists ? null : "", onclick: exportAll }, T("Tüm ayarları dışa aktar"))));
+  if (others.length) box.append(h("div", { class: "note info" }, T("Diğer bilgisayarlara da kovmate kurulmalı. Kaydettikten sonra “Ayarları yedekle” ile tek dosya alın, orada Masamı kur ekranında içe aktarın."), " ",
+    h("button", { class: "btn small", disabled: S.cfgExists ? null : "", onclick: exportAll }, T("Ayarları yedekle"))));
   return box;
 }
-const QS_PARTS = [qsThis, qsOthers, qsMonitors, qsTriggers, qsTry];
-function wizSteps() {
-  const w = S.wiz; const names = QS_STEPS();
-  w.step = Math.min(5, Math.max(1, w.step || 1)); w.max = Math.max(w.max || 1, w.step);
-  const wrap = h("div");
-  wrap.append(h("h1", {}, T("Kurulum sihirbazı")),
-    h("p", { class: "lead" }, T("{0} adımda hazır. Sihirbazı istediğiniz an kapatabilirsiniz; Hızlı ayar sayfasından devam edilir.", names.length)));
-  const card = h("div", { class: "card" });
-  card.append(h("div", { class: "wsteps" }, names.map((n, k) => h("button", {
-    class: "wstep" + (k + 1 < w.step ? " done" : "") + (k + 1 === w.step ? " cur" : ""), disabled: k + 1 > w.max ? "" : null,
-    onclick: () => { w.step = k + 1; renderPage(); } }, (k + 1 < w.step ? "✓ " : "") + (k + 1) + ". " + n))));
-  card.append(h("h2", {}, w.step + ". " + names[w.step - 1]), QS_PARTS[w.step - 1]());
-  card.append(h("div", { class: "wfoot" },
-    h("button", { class: "btn", disabled: w.step === 1 ? "" : null, onclick: () => { w.step--; renderPage(); } }, "← " + T("Geri")),
-    h("button", { class: "btn", onclick: () => { S.wiz = null; go("quick"); } }, T("Sihirbazı kapat")),
-    w.step < 5 ? h("button", { class: "btn primary", onclick: () => { w.step++; renderPage(); } }, T("İleri") + " →")
-      : h("button", { class: "btn primary", onclick: () => { S.wiz = null; go("home"); } }, T("Bitir"))));
-  wrap.append(card);
-  return wrap;
-}
 function pageQuick() {
-  const wrap = h("div");
-  wrap.append(...pageHeader("quick", T("Sihirbazdaki ayarların hepsi tek sayfada. Ayrıntılı ayarlar kendi sayfalarında kalır.")));
-  wrap.append(h("div", { class: "row", style: { marginBottom: "12px" } },
-    h("button", { class: "btn small", onclick: () => { S.wiz = { made: true, step: 1, max: 5 }; go("wizard"); } }, T("Sihirbazla adım adım"))));
-  const names = QS_STEPS();
-  const sec = (k) => h("div", { class: "card" }, h("div", { class: "sectiontitle" }, h("h2", {}, (k + 1) + ". " + names[k]),
-    h("button", { class: "btn small", onclick: () => { S.wiz = { made: true, step: k + 1, max: 5 }; go("wizard"); } }, T("Sihirbazda aç"))), QS_PARTS[k]());
-  wrap.append(h("div", { class: "qsgrid" }, sec(0), sec(1)), sec(2), sec(3), sec(4));
-  return wrap;
+  const names = QS_STEPS(), parts = [qsThis, qsOthers, qsMonitors, qsTriggers, qsTry];
+  return menuPage({ id: "quick", key: "quickTab",
+    lead: fresh() ? T("{0} adımda hazır; son adımda kaydedilir. Seçtiklerinizi sonra da değiştirebilirsiniz.", names.length)
+      : T("Masanızın temel ayarları burada. Ayrıntılı ayarlar kendi sayfalarında."),
+    sections: ["this", "others", "monitors", "triggers", "try"].map((id, k) => [id, names[k], () => h("div", { class: "card" }, h("h2", {}, names[k]), parts[k]())]),
+    finish: !fresh() ? null : () => h("button", { class: "btn primary", id: "wizdone", disabled: S.saving ? "" : null, onclick: async () => {
+      await saveThis(); if (!S.dirty && S.cfgExists) go("home"); } }, T("Kaydet ve bitir")) });
 }
 // ---------- başlangıç ----------
 function askThisComputer() {
@@ -6418,10 +6662,12 @@ async function init() {
   S.snap = snapshot(); S.savedSnap = S.snap;
   if (location.hash === "#uninstall") { S.uninstallMode = true; showUninstall(); return; }
   migrateSplitPrefs(); initNavSplit();
+  const was = history.state && history.state.page;                 // yenilenince aynı sayfada kal
+  if (S.cfgExists && S.thisCh && was && PAGES.some((x) => x[0] === was) ) S.page = was;
   try { history.replaceState({ page: S.page, prev: null }, ""); } catch (e) { /* yok */ }
   setTimeout(() => { S.booted = true; }, 0);
   render(); runPreview(); refreshInfo(); loadHistory(); loadHw(); checkOnOpen(); if (S.cfgExists) profApi("status");
-  if (!S.cfgExists && !comps().length) {          // yeni bilgisayar: kurulum sihirbazı (2.1-rc5)
+  if (!S.cfgExists && !comps().length) {          // yeni bilgisayar: "Masamı kur" (2.1-rc5)
     if (S.prefs.language && I18N && S.prefs.language !== LANG) { shared().language = S.prefs.language; syncLang(); S.snap = snapshot(); }
     if (!S.prefs.ui_level) setLevel("simple");     // yeni bilgisayar Basit görünümle açılır (2.1-rc10)
     S.page = "wizard"; render();
@@ -6429,7 +6675,7 @@ async function init() {
   else autoFillSerials();
   arrivedAfterUpdate();
   setInterval(heartbeat, 20000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) heartbeat(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { heartbeat(); refreshDesk(3000); } });
 }
 // Uygulama kapandıysa (bilgisayar yeniden başladı, başka sekmeden Kapat) kullanıcı yenilemeden önce bilsin
 async function heartbeat() {

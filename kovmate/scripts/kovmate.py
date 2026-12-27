@@ -2221,7 +2221,7 @@ def cmd_init_config(args):
             for w in a.get("warnings") or []:
                 print("   ! " + w)
     else:
-        print(T("==> Bu bilgisayar için config yok: kovmate uygulaması ilk açılışta kurulum sihirbazını "
+        print(T("==> Bu bilgisayar için config yok: kovmate uygulaması ilk açılışta Masamı kur ekranını "
                 "gösterir (yeni ayar ya da kendi ayarlarınızı içe aktarma)."))
         try:     # sihirbaz kurulumda seçilen kanal ve dille açılsın
             set_local_settings(d, channel=int(ch) if ch else None,
@@ -3611,7 +3611,7 @@ class App:
 
     def quick_first_stage(self, ch, es_devices=("keyboard", "mouse"), ecfg=None):
         """Hızlı Geçiş N tuşu (başka bilgisayardayken): [quick_switch.N] ayarındaki cihazlar ve monitörler.
-        Servis tuşa basılınca, `kovmate key N` (Ana sayfa › Hemen geçir, 2.1-rc44) aynı işi yapar."""
+        Servis tuşa basılınca, `kovmate key N` (Ana sayfa › Sık kullanılanlar, 2.1-rc44) aynı işi yapar."""
         ecfg = self.quick_cfg.get(ch, {}) if ecfg is None else ecfg
         # 2.1-rc30: tuşa özel cihazlar ([quick_switch.N] devices; [] = yalnız monitörler)
         k_devs = tuple(ecfg["devices"]) if ecfg.get("devices") is not None else tuple(es_devices)
@@ -6015,7 +6015,7 @@ def manage(cmd, args, cfg_path):
     if cmd in ("start", "enable") and not os.path.exists(cfg_path):
         # 2.1-rc12: kurulumda config henüz yokken hata değil; servis sihirbazdan sonra başlatılır
         print(T("==> Bu bilgisayar için henüz config yok; servis şimdi başlatılmadı. kovmate uygulamasını "
-                "açın: kurulum sihirbazının sonunda servis başlatılır ve açılışta başlatma açılır."))
+                "açın: Masamı kur adımlarının sonunda servis başlatılır ve açılışta başlatma açılır."))
         return 0
     if cmd == "start":
         print(T("==> Servis başlatılıyor"))
@@ -6325,6 +6325,7 @@ def hardware_summary(cfg, monitors=True):
                         cur = m.get_input()
                         e["ddc"] = True
                         e["input"] = kovmate_monitor.input_name(cur)
+                        e["input_code"] = cur & 0xFF
                     except Exception as ex:
                         e["error"] = str(ex)
                 out["monitors"].append(e)
@@ -6773,6 +6774,12 @@ def print_mouse_controls(app):
     print("  " + " ".join(f"0x{c:04X}:{f:02X}" + ("*" if f & 0x20 else "") for c, f in ctrls))
 
 
+def key_mark(*a):
+    """Uygulamadaki Hızlı Geçiş testi kutuları için "##key …" satırı (setup_ui.html keyTest); komut satırında yazılmaz."""
+    if os.environ.get("KOVMATE_PROGRESS"):
+        print("##key", *a, flush=True)
+
+
 def cmd_check_quick_switch(app, args):
     """Klavyenin Hızlı Geçiş tuşlarının yakalanıp yakalanamadığını dener."""
     if not app.open_receiver():
@@ -6808,6 +6815,8 @@ def cmd_check_quick_switch(app, args):
         state = T("yok") if f is None else (T("yönlendirilebilir") if f & 0x20 else T("yönlendirilemez"))
         ok_all &= f is not None and bool(f & 0x20)
         print(T('  Hızlı Geçiş {0} (0x{1:04X}): {2}').format(ch, cid, state))
+        if f is None or not f & 0x20:
+            key_mark(ch, "no")
     if not ok_all:
         print(T("\nHızlı Geçiş tuşlarının hepsi yakalanamıyor; quick_switch_mode = \"control\" "
               "bu klavyede çalışmaz.\n(Kodlar farklıysa yukarıdaki listeden bulup "
@@ -6819,6 +6828,7 @@ def cmd_check_quick_switch(app, args):
     here = kb.cur_host + 1
     ek = {1: "'e", 2: "'ye", 3: "'e"}.get(here, "")
     print(T('\nCANLI TEST (20 sn). Önce bu bilgisayarın kendi tuşuna, Hızlı Geçiş {0}{1} basın.\nAlgılanırsa diğer tuşları da deneyin: test sırasında klavye GEÇMEMELİ.\nBir tuş algılanmadan klavye geçerse yakalama çalışmıyor demektir.').format(here, ek))
+    key_mark("wait", 20, here)
     seen = set()
     end = time.monotonic() + 20
     try:
@@ -6829,8 +6839,10 @@ def cmd_check_quick_switch(app, args):
                 continue
             if ev[0] == "quick":
                 seen.add(ev[1])
-                print(T('  Hızlı Geçiş {0} algılandı (klavye yerinde kaldı)').format(ev[1]))
+                print(T('  Hızlı Geçiş {0} algılandı (klavye yerinde kaldı)').format(ev[1]), flush=True)
+                key_mark(ev[1], "ok")
     finally:
+        key_mark("end")
         app.quick_switch_release()
     if seen:
         print(T('\nBAŞARILI: {0} tuşları yakalandı. Config\'de quick_switch_mode = "control" kullanabilirsiniz.').format(sorted(seen)))
@@ -6970,7 +6982,7 @@ def cmd_switch(app, args):
 
 def cmd_key(app, args):
     """`kovmate key N [--what all|devices|monitors]`: Hızlı Geçiş N tuşuna (başka bilgisayardayken) basılmış gibi;
-    Ana sayfa › Hemen geçir düğmesi (2.1-rc44, kullanıcı A'yı seçti: düğme = tuş). --what yalnız bu seferlik."""
+    Ana sayfa › Sık kullanılanlar düğmesi (2.1-rc44, kullanıcı A'yı seçti: düğme = tuş). --what yalnız bu seferlik."""
     ch = args.channel
     if ch not in app.active:
         print(T("Kanal {0} kapalı (config'de channels = {1}).").format(ch, app.active))

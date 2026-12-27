@@ -168,7 +168,7 @@ for f in kovmate.py kovmate_monitor.py kovmate_setup.py kovmate_history.py kovma
   install -m 0644 "$f" "$APP_DIR/scripts/$f"
 done
 chmod 0755 "$APP_DIR/scripts/kovmate.py"
-for f in VERSION setup_ui.html lang.tr_en.json; do
+for f in VERSION setup_ui.html ui_layout.js lang.tr_en.json; do
   install -m 0644 "$DATA/$f" "$APP_DIR/data/$f"
 done
 # paketin çıkış zamanı (2.2); pakette yoksa eskisi de kalmasın

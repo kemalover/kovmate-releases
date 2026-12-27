@@ -28,11 +28,11 @@ inputs** at the same time. The computers do not need to see each other.
 2. **Install:** get the latest version from the [download page](https://kemalover.github.io/kovmate-releases/), extract the
    zip into a folder on each computer; on Windows double-click `Install-Windows.cmd`, on Linux
    right-click `Install-Linux.sh` and choose **Run as a Program**. The installation page opens in the browser; press **Install**.
-3. **Set up:** when installation finishes the **kovmate** app opens and the setup wizard starts: this computer, the other
-   computers, monitors, how to switch (screen edge, Quick Switch keys, mouse). Try it in the last step and press **Save**.
-   The same settings are later on one page under **Quick setup** in the menu.
-4. **Bring them to the other computers:** **System → Settings → Export all settings** gives one `.json` file; on the other
-   computer choose it in the setup wizard with **Import my settings**.
+3. **Set up:** when installation finishes the **kovmate** app opens with the **Set up my desk** steps: this computer, the other
+   computers, monitors, how to switch (screen edge, Quick Switch keys, mouse). In the last step press **Save and finish**.
+   The same settings are later under **Arrange my desk** in the menu.
+4. **Bring them to the other computers:** **System → Settings → Import/export → Back up settings** gives one `.json` file; on the other
+   computer choose it on the **Set up my desk** screen with **Import settings**.
 5. **Use it:** move the pointer to the edge you defined or press a Quick Switch key; keyboard, mouse and monitors switch together.
    Home shows your desk as it is now; you can also click a monitor to switch it.
 
@@ -223,10 +223,10 @@ The installation:
   setting needed.
 - Registers the application in **Settings → Apps** as "kovmate".
 
-On first installation no config is created: the app opens with the setup wizard (see [New
+On first installation no config is created: the app opens with the **Set up my desk** screen (see [New
 computer](#yeni-bilgisayar)). If the keyboard and mouse are connected to this computer at that
 moment, the channel is detected from the devices (or choose the channel on the page / with
-`-Channel N`); the wizard opens with this channel. Logs:
+`-Channel N`); the screen opens with this channel. Logs:
 `%LOCALAPPDATA%\kovmate\logs\` (see [Logs folder and full diagnostics](#tani)).
 
 <a id="guncelleme"></a>
@@ -267,23 +267,23 @@ Change the version number in the zip name (`v26.12`) to match the file you downl
 the update settings. There are two places updates can come from:
 
 - **Internet:** already selected, no address needed. Updates come from `https://kemalover.github.io/kovmate-releases/`.
-- **My own source:** for computers without internet access. Enter the address of your own server or of a shared folder on the
+- **Custom source:** for computers without internet access. Enter the address of your own server or of a shared folder on the
   network (see [Updating on a closed network](#closed-network) below).
 
 This source is checked every time the app page opens (or is refreshed); if there is a new version, the Home page shows an
 **Update** button.
-Point at (or click) the version in the note to see what is new. Nothing is checked if My own source is selected without an address.
+Point at (or click) the version in the note to see what is new. Nothing is checked if Custom source is selected without an address.
 
 You choose when it is installed:
 
 - **Manual** (default): only when you press **Update**.
 - **Automatic (once a day):** the running service checks once a day, even with the page closed, and installs a new version by
-  itself. If the source can't be reached it tries again within an hour. In the **Developer** view you can change **Check
+  itself. If the source can't be reached it tries again within an hour. In the **Advanced** view you can change **Check
   every**: a number and days, hours or minutes (for example 7 days, 2 hours, 30 minutes).
 
 The source and the check interval are for all computers: they are written to the `[update]` section of `common_config.toml`, so
 you don't have to type the address again after taking the file to the other computers. If one computer needs a different place,
-tick **Only on this computer** there (Detailed and Developer views); untick it to go back to the shared one. The address of a network
+tick **Only on this computer** there (Advanced view); untick it to go back to the shared one. The address of a network
 folder (`\\SERVER\share\kovmate` or `smb://server/share/kovmate`) works on both Windows and Linux.
 
 **Manual / Automatic** is chosen separately on each computer. The same settings in the files: [Update settings](#update).
@@ -303,7 +303,7 @@ automatic updates are switched to **Manual**, otherwise the latest version would
 1. On a computer with internet access open the [kovmate-releases](https://github.com/kemalover/kovmate-releases) page and choose **Code → Download ZIP**.
 2. Unpack the zip and copy its contents to a server or a shared folder on the network. For a new version do the same over the
    previous one, and copy `update.json` last, because versions are always read from this file.
-3. On each computer select **My own source** and enter the address of that place.
+3. On each computer select **Custom source** and enter the address of that place.
 
 | Source | Example |
 |---|---|
@@ -393,33 +393,31 @@ The page can only be opened from this computer (`127.0.0.1`, a new access key on
 is not exposed to the network and needs no internet. No extra packages needed. The app closes by
 itself when the page is closed.
 
-The **menu** has four parts: **Home**, **Quick setup**, **Advanced** and **System**. Advanced is a single
-heading like Home; it opens and closes with ▸/▾ (it starts closed in the Simple view) and holds two
-subheadings: **My desk** and **Switch triggers**. System is a separate group, so it can be found
-without searching when something goes wrong. Group headings open and close with ▸/▾ too; the « button
-below the menu hides it.
+The **menu** depends on the view. The **Simple** view has six items for everyday use: Home, Arrange my desk (Set up my desk on first setup), Flying clipboard (shown once a shared folder is set),
+Service and diagnostics, Settings, About. The **Advanced** view adds two groups: **My desk** and **Switch triggers**. The
+**Switch to advanced view** / **Back to the Simple view** link below the menu changes the view. Group headings open and close
+with ▸/▾; the « button below the menu hides it.
 
 | Menu | Page | What you do there |
 |---|---|---|
-| | Home | **Getting started** (in the Simple view, step by step on first use: choose this computer, detect the monitors, add the first edge, save), warnings (service not running, config error, unsaved changes), **My desk now** with **Switch now** next to it (stacked in a narrow window) (a desk drawing: each monitor in the colour of the computer it shows, with its name and channel number; click a monitor to switch it to the other computer, with three or more computers you pick the target; the keyboard and mouse show, like links, the computer they are connected to and switch together when clicked if they are on this computer; separately only in the Developer view), **Switch now** (“Everything → X”, “Monitors → this computer”, layouts, the current state marked ✓; in the Detailed view also “Keyboard and mouse → X” and the monitor to switch; mouse/keyboard only in Developer), at the bottom side by side a summary of the triggers on this computer and the service |
-| | Quick setup | The setup wizard's settings on one page: computers (add/remove), monitors (scan, add by hand, serial number), which computer is connected to which monitor input, the default monitor, how to switch (edge/corner, Quick Switch keys, mouse follow); see [New computer](#yeni-bilgisayar) |
-| Advanced › My desk | Computers and monitors, Behavior, Profile | The settings pages below |
-| Advanced › Switch triggers | Edges and corners, Keyboard and mouse | The settings pages below |
-| System | Service | Status; start, stop, restart; enable/disable autostart; the **Live log** button opens System → Logs → Service log |
-| System | Diagnostics | Groups: **Report and hardware**, **Keyboard and mouse tests**, in the Developer view **Developer tools**. **Full diagnostics** (checks everything and writes the report to the logs folder) and **Download diagnostics package (zip)** / **Download as a single file (.md)** / **Copy to clipboard (.md)**, **Short diagnostics** if a file can't be sent, see [Logs folder and full diagnostics](#tani); this computer's hardware; Quick Switch test and keyboard follow test (optionally the service is stopped during the test and started again). In the Developer view also: config check, list devices and monitors, switch a monitor's input, monitor diagnostics (Linux), live pointer position, release keys, **Terminal** (type kovmate commands one after another, ↑/↓ previous commands, Ctrl+C / Stop) |
-| System | Settings | **Appearance** (language, light/dark/system, level of detail Simple/Detailed/Developer, colour theme, window and panel sizes: widths and heights changed by dragging are kept for the next start; “Reset to default sizes”), **Shared folder** (see [Flying clipboard](#ucan-pano)), **Export all settings** |
-| System | Logs | **Service log** (last N lines, live; **Clear** only empties the window, on Windows **Delete** deletes the history; on Linux journald keeps the log) and **Activity log** (every action done in the app: commands, saving, import, download, editing by hand, history actions; click a line for details) tabs; **Logging** is on the right. Drag the line in the header of the action table to resize its columns. Both refresh on their own while open; **Refresh** reloads at once; in the **Options ▾** menu **↓ Newest first / ↑ Newest last** changes the order and is remembered. Enlarging the window shows all actions |
-| System | About | Version, operating system (with version and build number), **Update** (looks for a new version and installs it), the ⚙ next to it opens the update settings (source, manual / automatic; see [Updating](#guncelleme)), the release page and GitHub address, how to uninstall; in the Developer view also **Installation details** (folders and files as a tree; clicking a file name opens the file manager) |
+| | Home | **Getting started** (in the Simple view, step by step on first use: choose this computer, detect the monitors, add the first edge, save), warnings (service not running, config error, unsaved changes), **My desk now** with **Favorites** next to it (stacked in a narrow window) (a desk drawing: each monitor in the colour of the computer it shows, with its name and channel number; click a monitor to switch it to the other computer, with three or more computers you pick the target; the keyboard and mouse show, like links, the computer they are connected to and switch together when clicked if they are on this computer; separately only in the Advanced view), **Favorites** (one-click buttons: “Everything → X”, “Keyboard and mouse → X”, monitors, monitor presets, pausing, restarting the service; add from the list with **+ Add**, reorder and remove with **Edit**, **Default layout** brings back the original; the current state is marked ✓; in the Advanced view ▾ switches only the keyboard or only the mouse this time), at the bottom side by side a summary of the triggers on this computer and the service |
+| | Arrange my desk | The basic settings of your desk; on first setup it is called **Set up my desk** and goes step by step, later it is shown in tabs or on a single page: computers (add/remove), monitors (scan, add by hand, serial number), which computer is connected to which monitor input, the default monitor, how to switch (edge/corner, Quick Switch keys, mouse follow); see [New computer](#yeni-bilgisayar) |
+| My desk (Advanced) | Computers and monitors, Behavior, Profile | The settings pages below |
+| Switch triggers (Advanced) | Edges and corners, Keyboard and mouse | The settings pages below |
+| System | Service and diagnostics › Service | Status; start, stop, restart; enable/disable autostart; the **Live log** button opens Logs → Service log |
+| System | Service and diagnostics › Diagnostics | Groups: **Report and hardware**, **Keyboard and mouse tests**, in the Advanced view **Developer tools**. **Full diagnostics** (checks everything and writes the report to the logs folder) and **Download diagnostics package (zip)** / **Download as a single file (.md)** / **Copy to clipboard (.md)**, **Short diagnostics** if a file can't be sent, see [Logs folder and full diagnostics](#tani); this computer's hardware; Quick Switch test and keyboard follow test (optionally the service is stopped during the test and started again). In the Advanced view also: config check, list devices and monitors, switch a monitor's input, monitor diagnostics (Linux), live pointer position, release keys, **Terminal** (type kovmate commands one after another, ↑/↓ previous commands, Ctrl+C / Stop) |
+| System | Settings | **Appearance** (language, light/dark/system, view Simple/Advanced, colour theme, window and panel sizes: widths and heights changed by dragging are kept for the next start; “Reset to default sizes”), **Shared folder** (see [Flying clipboard](#ucan-pano)), **Import/export** (all settings in one file, config zip, shared folder) |
+| System | Service and diagnostics › Logs | **Service log** (last N lines, live; **Clear** only empties the window, on Windows **Delete** deletes the history; on Linux journald keeps the log) and **Activity log** (every action done in the app: commands, saving, import, download, editing by hand, history actions; click a line for details) tabs; **Logging** is on the right. Drag the line in the header of the action table to resize its columns. Both refresh on their own while open; **Refresh** reloads at once; in the **Options ▾** menu **↓ Newest first / ↑ Newest last** changes the order and is remembered. Enlarging the window shows all actions |
+| System | About | Version, operating system (with version and build number), **Update** (looks for a new version and installs it), the ⚙ next to it opens the update settings (source, manual / automatic; see [Updating](#guncelleme)), the release page and GitHub address, how to uninstall; in the Advanced view also an **Installation details** button (opens beside it: folders and files as a tree; clicking a file name opens the file manager) |
 
-**View** (System → Settings): **Simple / Detailed / Developer**. It only changes how much is
+**View** (System → Settings, or the link below the menu): **Simple / Advanced**. It only changes how much is
 shown; the settings and files are the same. In the Simple view the descriptions are behind the ⓘ mark
-next to the heading (shown on hover). Monitor presets are at the bottom of the Computers and monitors page from the
-Detailed view on. If a page has settings that are not shown, a line
-“N more items in the … view” appears at the bottom of the page; the ones that differ from the
+next to the heading (shown on hover). If a page has settings that are not shown, a line
+“N more items in the Advanced view” appears at the bottom of the page; the ones that differ from the
 default are counted, and **Show** opens them on that page only. Command-line equivalents
-(`kovmate …`), file paths, hardware settings and **✎ Edit by hand** are only in the Developer view.
+(`kovmate …`), file paths, hardware settings, monitor presets and **✎ Edit by hand** are only in the Advanced view.
 The view is per computer (`settings.json` → `ui_level`); an installation without a record opens in
-Detailed, one newly created with the setup wizard in Simple.
+Advanced, one newly created with **Set up my desk** in Simple.
 
 Commands run with buttons; the output streams live in a console on the page. Commands that do not
 end by themselves (live log, pointer position) are interrupted with **Stop**.
@@ -432,24 +430,26 @@ window, **Copy**, **Refresh**, **Clear** (only empties the window; the log is no
 history of the log, asks first). The Options menu holds the filter (a text box and the **Info / Warning / Error / Debug**
 buttons, which also explain the colors; All / Successful / Failed in the activity log), the number of lines and the order;
 it stays open while you choose. While a filter is on, the button is colored and shows it; **Clear filter** brings
-everything back. System → Logs → Logging also applies to the
+everything back. System → Service and diagnostics → Logs → Logging also applies to the
 activity log: “Do not keep a log” records no actions, “Last N days” deletes older ones; the activity log keeps at most about the last 1000 actions. The terminal only runs kovmate commands (it is not a shell).
 
 System → Settings selects the **language** (TR / EN; written to `common_config.toml`, all computers; choose
 a different one for a single computer on the Behavior page),
 the **theme** (Light / Dark / System; this computer only, `settings.json`), the **colour theme** and the
-**view** (Simple / Detailed / Developer; this computer only). Changing the theme does not change a config
+**view** (Simple / Advanced; this computer only). Changing the theme does not change a config
 file, so it does not count as an unsaved change.
+
+**Page layout:** on pages with sections (all except Home) the sliding icon switch at the top right shows the sections in tabs (left icon) or one below the other on a single page (right icon); click or drag it; the choice applies to every page and is remembered on this computer.
 
 Settings pages:
 
 | Page | What you do there |
 |---|---|
-| Computers and monitors | The desk setup: monitors (placed by dragging), which monitor is connected to which computer with which input (DisplayPort, HDMI...), which computer the 1/2/3 keys on the keyboard select. Connections can also be made by **drawing a line**: drag from the round handle of a monitor or a computer to the other and you are asked which input the cable is plugged into; drag from the 1/2/3 key on the keyboard or mouse to a computer and that key selects it (it swaps with the computer on that channel; inputs, triggers and layouts go with the computer; Ctrl+Z undoes). In the Detailed view, a collapsed **Monitor presets** section at the bottom of the page: named presets such as “left Ubuntu, right Windows”; click a monitor to choose a computer; bound to a hotkey, an edge/corner or a Quick Switch key, a preset spreads the monitors across computers in one move. If a preset switches all monitors to one computer, the keyboard and mouse move there too (can be turned off with the box on the card). “Detect” finds the monitors connected to this computer with their serial numbers. Click a computer to open its panel and **import** its `config_<Name>.toml`; you can also **drag and drop** the file onto the computer in the drawing. If the file belongs to another channel, you are asked. In the computer panel, **Type**: Desktop or Laptop (see [Laptop](#dizustu)). |
+| Computers and monitors | The desk setup: monitors (placed by dragging), which monitor is connected to which computer with which input (DisplayPort, HDMI...), which computer the 1/2/3 keys on the keyboard select. Connections can also be made by **drawing a line**: drag from the round handle of a monitor or a computer to the other and you are asked which input the cable is plugged into; drag from the 1/2/3 key on the keyboard or mouse to a computer and that key selects it (it swaps with the computer on that channel; inputs, triggers and layouts go with the computer; Ctrl+Z undoes). In the Advanced view, a collapsed **Monitor presets** section at the bottom of the page: named presets such as “left Ubuntu, right Windows”; click a monitor to choose a computer; bound to a hotkey, an edge/corner or a Quick Switch key, a preset spreads the monitors across computers in one move. If a preset switches all monitors to one computer, the keyboard and mouse move there too (can be turned off with the box on the card). “Detect” finds the monitors connected to this computer with their serial numbers. Click a computer to open its panel and **import** its `config_<Name>.toml`; you can also **drag and drop** the file onto the computer in the drawing. If the file belongs to another channel, you are asked. In the computer panel, **Type**: Desktop or Laptop (see [Laptop](#dizustu)). |
 | Edges and corners | Each computer's screen layout and zones. Click the + mark at a corner, edge or the center of a screen to add a zone; for each zone choose the target computer, the devices to switch, the monitors and the dwell time. Zones where two monitors meet are flagged with a warning. |
-| Keyboard and mouse | Three sections: **Quick Switch keys** (first, in one frame, who manages the keys and keyboard follow; below, the 1/2/3 keys side by side in one frame: the monitors to switch when pressed on another computer / pressed again on that computer), **Hotkeys** (tips right below the description; a key combination is recorded by pressing it; choose a target computer or a monitor preset) and **Mouse** (monitor and keyboard follow when the mouse switches with its channel button `follow_mouse`, switching with the thumb button `mouse_switch_button`; see [Switching with the mouse](#fare-gecis)). |
-| Behavior | Three groups: **Switching behavior** (whether the keyboard/mouse follow the monitors, the monitor to switch on a manual switch, automatic switches only to computers where kovmate was seen), **Timing** (Detailed: dwell and cooldown times, lock screen, default devices in zones), **Hardware** (Developer: read the monitor input first, pointer polling interval and source, receiver/keyboard/mouse selection). A ● appears next to a value that differs from the default; clicking it resets it. |
-| Profile | In the Simple view saving and import/export; clicking one of the files to be written opens its content right below it, clicking again or ✕ closes it. In the Detailed view, on the left, file tabs: `common_config.toml` and each computer's `config_<Name>.toml`; preview, revision, check and **✎ Edit by hand** (the file is written as is, with its comments; it is checked first). Status marks: green ✓ same as saved, yellow ● changed, gray ? unknown (that computer's config has not been read yet; its file is not written), red ✗ error, – not used. At the top right, in its own section, **Import/export** (import files, export the layout, **Download all config files (zip)**: `common_config.toml` and all `config_<Name>.toml` in one zip; on the other computer choose the zip with Import and all configs in it are imported together, then Save); below it, tabs: **This computer** (files to be written and Save), **Other computers** (distributing, downloading one by one). |
+| Keyboard and mouse | Three sections: **Quick Switch keys** (for each of the 1/2/3 keys, what switches when it is pressed on another computer and when it is pressed again on that computer; below, who manages the keys and keyboard follow), **Hotkeys** (tips right below the description; a key combination is recorded by pressing it; choose a target computer or a monitor preset) and **Mouse** (monitor and keyboard follow when the mouse switches with its channel button `follow_mouse`, switching with the thumb button `mouse_switch_button`; see [Switching with the mouse](#fare-gecis)). |
+| Behavior | Three groups: **Switching behavior** (whether the keyboard/mouse follow the monitors, the monitor to switch on a manual switch, automatic switches only to computers where kovmate was seen), **Timing** (Advanced: dwell and cooldown times, lock screen, default devices in zones), **Hardware** (Advanced: read the monitor input first, pointer polling interval and source, receiver/keyboard/mouse selection). A ● appears next to a value that differs from the default; clicking it resets it. |
+| Profile | In the Simple view saving and import/export; clicking one of the files to be written opens its content right below it, clicking again or ✕ closes it. In the Advanced view, on the left, file tabs: `common_config.toml` and each computer's `config_<Name>.toml`; preview, revision, check and **✎ Edit by hand** (the file is written as is, with its comments; it is checked first). Status marks: green ✓ same as saved, yellow ● changed, gray ? unknown (that computer's config has not been read yet; its file is not written), red ✗ error, – not used. At the top right, in its own section, **Import/export** (import files, export the layout, **Download all config files (zip)**: `common_config.toml` and all `config_<Name>.toml` in one zip; on the other computer choose the zip with Import and all configs in it are imported together, then Save); below it, tabs: **This computer** (files to be written and Save), **Other computers** (distributing, downloading one by one). |
 
 How it works:
 
@@ -516,7 +516,7 @@ the left menu; turn each computer on in its **Settings** tab.
   oldest is deleted. Entries can be copied again. **Clear history** deletes this computer's entries at once and the
   others' while kovmate runs there.
 - Only text is carried, up to 20,000 characters. Copies marked by a password manager are not sent.
-- **Encryption** (Detailed view, off by default): turn it on if others can reach the folder and enter the same password
+- **Encryption** (Advanced view, off by default): turn it on if others can reach the folder and enter the same password
   on every computer. The password never leaves the computer and is not written to settings files or diagnostics.
 
 Where the shortcuts do not work: windows running as administrator (Windows), remote desktop / Citrix windows, a few
@@ -530,12 +530,12 @@ may block sending virtual keys.
 
 ### Carrying the profile through a shared folder
 
-If the computers have a shared folder set, settings can be carried over without copying files: **Profile → Import/export → Shared folder**.
+If the computers have a shared folder set, settings can be carried over without copying files: **Profile → Import/export → With shared folder**.
 
 - **Send to the shared folder** puts the saved settings in the folder. With **Also save to the shared folder** they go by themselves after Save.
 - **Exporting by hand** (all settings, layout, zip) writes the file to the `kovmate-export` subfolder of the shared folder; you can also download it to
   this computer. Without a shared folder, or when it cannot be reached, the file is downloaded as before.
-- **Logs:** on System → Logs, **Export** copies the log as it is at that moment to the same subfolder (the file name contains the
+- **Logs:** on System → Service and diagnostics → Logs, **Export** copies the log as it is at that moment to the same subfolder (the file name contains the
   computer's name). The diagnostics files (zip, .md) go there too. Anyone who can see the folder can read these files.
 - When kovmate is opened on the other computer it shows **New profile available**. **See the differences and take** lists what will change; nothing
   changes until you press **Take**. The previous settings stay in the profile history.
@@ -633,8 +633,8 @@ After changing settings, validate with `kovmate check` and run `kovmate restart`
 **Example files:** the `examples/en/` folder in the package holds `common_config.toml`, `config_Windows.toml` and
 `config_Ubuntu.toml` for a desk with two computers (channel 1 Windows, channel 2 Ubuntu) and two monitors (Turkish
 ones in `examples/`). The program does not read this folder; the files only show how a config is written. The
-serial numbers (`SERIAL-LEFT`, `SERIAL-RIGHT`) are placeholders. Creating your own config with the app's setup
-wizard is recommended.
+serial numbers (`SERIAL-LEFT`, `SERIAL-RIGHT`) are placeholders. Creating your own config with the app's
+**Set up my desk** screen is recommended.
 
 kovmate folder: on Linux `~/.config/kovmate/`, on Windows `%LOCALAPPDATA%\kovmate\` (on Windows
 the program files are here too). The files are in subfolders by kind:
@@ -661,7 +661,7 @@ start; if a file with the same name exists in both places, the one at the top go
 | `config_<Name>.toml` | A computer's channel, zones, screen layout, dwell times, lock screen, pointer source, receiver/device selection, keyboard follow target, hotkeys valid only on that computer. One file per computer (e.g. `config_Ubuntu.toml`, `config_Windows.toml`); **all of them can live in every folder** | Computer-specific |
 | `settings/settings.json` | Which `config_<Name>.toml` this computer uses, and app preferences (theme). Kept per computer name (hostname); even if the folder is copied to another computer, each computer finds its own entry | Local |
 | `config_backup/` | Profile history; see [Profile history](#gecmis) | Local |
-| `logs/` | All logs: `service.log`, `activity_log.jsonl` (actions done from the app; System → Logs → Activity log), `install-*.log`, `diagnose-*.txt`; see [Logs folder and full diagnostics](#tani) | Local |
+| `logs/` | All logs: `service.log`, `activity_log.jsonl` (actions done from the app; System → Service and diagnostics → Logs → Activity log), `install-*.log`, `diagnose-*.txt`; see [Logs folder and full diagnostics](#tani) | Local |
 | `settings/setup.json` | The app's drawing and layout information | Local |
 
 Distributing is easy: save in the app on one computer, copy the `common_config.toml` and
@@ -708,24 +708,23 @@ receiver.
 
 **New computer and activation:** The package ships no ready-made config (earlier the package
 contained a config with the author's own monitors and computer names; installed on another computer,
-the app behaved as if that setup existed). Without a config the app opens with the **setup wizard**:
+the app behaved as if that setup existed). Without a config the app opens with the **Set up my desk** screen:
 
-- **Create new settings:** the wizard scans this computer (operating system, USB receiver or
+- **Create new settings:** the app scans this computer (operating system, USB receiver or
   Bluetooth device, monitor serial numbers and current inputs, screen layout). You pick the
   Quick Switch key of this computer, the keys of the other computers (one or several) and
   this computer's name; the monitors (their current input as this computer's input) and the screen
   layout are prepared. Pick the other computers' inputs and save.
-- **Import my settings:** on the other computer **Profile → Export all settings** (or the
-  System page) gives a single `kovmate-settings-<date>.json` file (`common_config.toml` and all
-  `config_<Name>.toml`); the config zip downloaded from Profile can be chosen too. The wizard shows whether each computer in the file matches this computer's
+- **Import settings:** on the other computer **Settings → Import/export → Back up settings**
+  gives a single `kovmate-settings-<date>.json` file (`common_config.toml` and all
+  `config_<Name>.toml`); the config zip downloaded from Profile can be chosen too. The screen shows whether each computer in the file matches this computer's
   hardware and suggests the matching one.
 
-**Wizard steps and Quick setup:** after creating new settings the wizard continues in five
+**Setup steps and Arrange my desk:** after creating new settings the setup continues in five
 steps: 1. This computer, 2. Other computers (add / delete, at most 3), 3. Monitors (rescan, add a
 monitor by hand, each computer's input, default monitor), 4. How to switch? (screen edge, what the
-Quick Switch keys move, mouse following), 5. Try and save. After an import it goes straight to step 5.
-The same settings can later be edited on one page on the **Quick setup** page (right below Home in the menu). Menu: Home · Quick setup ·
-Advanced (My desk, Switch triggers) · System; Advanced starts collapsed in the Simple view.
+Quick Switch keys move, mouse following), 5. Try and save. After an import it goes straight to **Try and save**.
+The same settings can later be edited on the **Arrange my desk** page (right below Home in the menu), in tabs or on a single page.
 
 **Activation:** when a config is first used on this computer (installation, service start, saving
 or importing in the app) the hardware is checked once; the result is kept in `settings.json` under
@@ -739,7 +738,7 @@ this computer's entry (`activation`). Only a definite mismatch blocks:
 If the monitors cannot be read (e.g. they show the other computer at that moment) or some are
 missing, there is only a warning. With a blocked config the service does not switch (`kovmate start`
 does not start it, at login the service exits without switching); the app shows the reason on every
-page: **Setup wizard**, **Check again** (after plugging in the receiver) or **Activate anyway**. On the
+page: **Set up my desk again**, **Check again** (after plugging in the receiver) or **Activate anyway**. On the
 command line: `kovmate activate` (check again), `kovmate activate --force` (activate anyway); the state
 is shown by `kovmate status`. A config given with `--config file.toml` in a folder without
 `settings.json` is not checked.
@@ -1015,7 +1014,7 @@ go to a channel you can't bring them back from. Three safeguards prevent this:
    service leaves a “kovmate runs on this channel” mark on each device (CHANGE_HOST cookie). Edges and
    corners, the “no monitor left” rule and mouse follow do not take the keyboard and mouse to a
    channel without that mark; the zone's monitors don't switch either, and a warning is logged. The
-   Quick Switch key, hotkeys and “Switch now” still switch (a key pressed on purpose). A new computer
+   Quick Switch key, hotkeys and the buttons on Home still switch (a key pressed on purpose). A new computer
    is recognized once the devices go there (e.g. with the Quick Switch key) while kovmate runs on it.
    Older devices without cookies are not checked. Each computer also records the marks it saw on the
    device (`settings/seen_channels.json`): if the cookies are wiped when the device is
@@ -1271,7 +1270,7 @@ output, the `Active:` line and the `Traceback` lines in the log show the reason 
 #### 3. Windows: log file
 
 The log file is at `%LOCALAPPDATA%\kovmate\logs\service.log` (the `log.txt` of older versions is
-moved on first start). Old entries are deleted according to the retention setting (System → Logs → Logging).
+moved on first start). Old entries are deleted according to the retention setting (System → Service and diagnostics → Logs → Logging).
 If the service stops with an unexpected error, the details (traceback) are written to this file too.
 
 ```powershell
@@ -1295,14 +1294,14 @@ config folder (Windows `%LOCALAPPDATA%\kovmate\logs`, Linux `~/.config/kovmate/l
 | `diagnose-<date>.txt` | **Full diagnostics** report (last 10) |
 | `kovmate-diagnostics-<computer>-<date>.md` | Single-file diagnostics: report + logs + config, Markdown (last 5) |
 
-**Full diagnostics:** in the app **System → Diagnostics → Full diagnostics → Run diagnostics**, or `kovmate diagnose`.
+**Full diagnostics:** in the app **System → Service and diagnostics → Diagnostics → Full diagnostics → Run diagnostics**, or `kovmate diagnose`.
 Version, system, paths, settings.json, config check, activation, receiver/Bluetooth/keyboard/mouse/monitors
 (built-in display, DDC/CI reads), screen layout, service status, the last 300 log lines, recent actions and
 install logs are written into one report. When reporting a problem, send the single file created by
 **Download diagnostics package (zip)** (or `kovmate diagnose --zip`); it contains the `logs/` folder and the
 config files. Zipping the `logs/` folder by hand is enough too.
 
-**Short diagnostics:** if you can't send a file, use **System → Diagnostics → Short diagnostics**. Pick the period (last
+**Short diagnostics:** if you can't send a file, use the **System → Service and diagnostics → Diagnostics → Short diagnostics** tab. Pick the period (last
 10 minutes, 30 minutes, 1 hour) and press **Show short diagnostics**: findings first, then status, settings and the log of
 that period in about 60 lines; a repeated warning is written once with its count. Read the text, then take it with **Copy**.
 Computer and user names, monitor serial numbers, network paths and addresses are hidden; the names you gave to monitors,
@@ -1391,7 +1390,7 @@ Send these together:
 - What you did and what you expected, with the approximate time (e.g. "at 08:40 I went to the
   top right corner, the right monitor did not switch").
 - The output of `kovmate check`.
-- The **diagnostics package** (System → Diagnostics → Download diagnostics package, or `kovmate diagnose --zip`):
+- The **diagnostics package** (System → Service and diagnostics → Diagnostics → Download diagnostics package, or `kovmate diagnose --zip`):
   logs, activity log, install logs and config in one zip. Or zip the `logs/` folder.
 - If possible, verbose output of the same event taken with `kovmate -v run`.
 

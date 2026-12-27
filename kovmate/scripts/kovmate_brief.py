@@ -25,7 +25,7 @@ MINUTES = (10, 30, 60)      # uygulamadaki seçenekler
 LOG_ROWS = 35               # günlükten en çok bu kadar satır
 OLD_ROWS = 8                # seçilen sürede kayıt yoksa önceki son satırlar
 LINE_MAX = 200
-CHECK_ROWS = 12
+CHECK_ROWS = 18
 _LINE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)(?:[,.]\d+)? (DEBUG|INFO|WARNING|ERROR|CRITICAL) ?(.*)$")
 _BAD = ("WARNING", "ERROR", "CRITICAL")
 # bilgisayar adı olarak yazılmış genel sözcükler gizlenmez (metinde işletim sistemi olarak da geçerler)
@@ -179,7 +179,7 @@ def report(core, cfg_path, minutes=30, now=None):
 
     # ayar
     if not os.path.exists(cfg_path):
-        found.append(T("Bu bilgisayarda henüz ayar yok; kurulum sihirbazıyla oluşturun"))
+        found.append(T("Bu bilgisayarda henüz ayar yok; uygulamada Masamı kur ile oluşturun"))
     else:
         rc, text = _quiet(core.config_check, cfg_path, history=False)
         lines = text.splitlines()
@@ -188,7 +188,9 @@ def report(core, cfg_path, minutes=30, now=None):
         else:
             warn = T("  UYARI: {0}").split("{0}")[0]
             found += [x.strip() for x in lines if x.startswith(warn)][:4]
-            rows_check = [x.strip() for x in lines[2:] if x.strip() and not x.startswith(warn)][:CHECK_ROWS]
+            rows_check = [x.strip() for x in lines[2:] if x.strip() and not x.startswith(warn)]
+            if len(rows_check) > CHECK_ROWS:
+                rows_check[CHECK_ROWS:] = [T("(yer kalmadı: {0} satır daha var)").format(len(rows_check) - CHECK_ROWS)]
         try:
             cfg = _quiet(core.load_config, cfg_path)[0]
         except Exception:       # okunamayan config yukarıda bulgu olarak yazıldı
@@ -211,10 +213,13 @@ def report(core, cfg_path, minutes=30, now=None):
     hw = _quiet(core.hardware_summary, cfg or dict(core.DEFAULTS))[0]
     state.append(T("Alıcı: {0}; Bluetooth: {1}").format(", ".join(r["kind"] for r in hw["receivers"]) or "-",
                                                         ", ".join(b["name"] for b in hw["bluetooth"]) or "-"))
-    state.append(T("Klavye: {0}; fare: {1}").format(hw["keyboard"] or T("burada değil"), hw["mouse"] or T("burada değil")))
+    # klavyesi (ya da faresi) bu bilgisayarda hiç görülmemişse ayrı düşmüş sayılmaz: ör. yalnız fareyle kullanılan dizüstü
+    seen = core.local_settings(cfg_dir).get("hw_seen") or {}
+    here = [hw[r] or (T("burada değil") if seen.get(r) else T("bu bilgisayarda hiç görülmedi")) for r in ("keyboard", "mouse")]
+    state.append(T("Klavye: {0}; fare: {1}").format(*here))
     if not hw["receivers"] and not hw["bluetooth"]:
         found.append(T("USB alıcısı ya da Bluetooth klavye/fare bulunamadı"))
-    elif bool(hw["keyboard"]) != bool(hw["mouse"]):
+    elif bool(hw["keyboard"]) != bool(hw["mouse"]) and (seen.get("mouse" if hw["keyboard"] else "keyboard") or hw.get("offline")):
         found.append(T("Klavye ve fare ayrı düşmüş: yalnız {0} bu bilgisayarda").format(T("klavye") if hw["keyboard"] else T("fare")))
     found += hw.get("errors") or []
     try:
@@ -229,9 +234,11 @@ def report(core, cfg_path, minutes=30, now=None):
     rows, skipped = pick(collapse(recent))
     for r in sorted((r for r in rows if r["level"] in _BAD and r["n"] >= 3), key=lambda r: -r["n"])[:3]:
         found.append(T("Günlükte {0} kez: {1}").format(r["n"], r["msg"].strip()[:LINE_MAX]))
-    starts = sum(1 for e in recent if e[2].startswith(T("kovmate v%s").split("%")[0]))
+    # kaydetme, düğme, güncelleme ve test de servisi yeniden başlatır: nedeni günlükte yazan başlamalar sorun değildir
+    asked = sum(1 for e in recent if e[2].startswith(T("Durdurma isteği alındı; servis kapanıyor")))
+    starts = sum(1 for e in recent if e[2].startswith(T("kovmate v%s").split("%")[0])) - asked
     if starts >= 3:
-        found.append(T("Servis bu sürede {0} kez başladı").format(starts))
+        found.append(T("Servis bu sürede {0} kez kendiliğinden yeniden başladı").format(starts))
     log_rows = [row_text(r) for r in rows]
     if skipped:
         log_rows.insert(0, T("(yer kalmadı: {0} bilgi satırı atlandı)").format(skipped))

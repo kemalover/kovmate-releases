@@ -140,7 +140,7 @@ footer{background:#0b3d91;color:#d9e6fd;font-size:15px}footer a{color:#fff}foote
 <ol class="steps">
 <li><h3 data-t="w1h">İndirip ayıklayın</h3><p data-t="w1p">Zip dosyasına sağ tıklayıp <b>Tümünü ayıkla</b> deyin. Zip'in içinden çalışmaz.</p></li>
 <li><h3 data-t="w2h">Başlatın</h3><p data-t="w2p"><code>Install-Windows.cmd</code> dosyasına çift tıklayın. Kurulum sayfası tarayıcıda açılır; <b>Kur</b>'a basın.</p></li>
-<li><h3 data-t="w3h">Ayarlayın</h3><p data-t="w3p">kovmate açılır; sihirbaz bilgisayarları, monitörleri ve nasıl geçileceğini sorar.</p></li>
+<li><h3 data-t="w3h">Ayarlayın</h3><p data-t="w3p">kovmate açılır; <b>Masamı kur</b> bilgisayarları, monitörleri ve nasıl geçileceğini adım adım sorar.</p></li>
 </ol>
 <p class="note" data-t="wn"><b>Windows “bilgisayarınızı korudu” derse:</b> kovmate henüz imzalı bir program değil, bu yüzden Windows onu tanımaz. <b>Ek bilgi</b>'ye, sonra <b>Yine de çalıştır</b>'a basın.</p>
 </div>
@@ -148,7 +148,7 @@ footer{background:#0b3d91;color:#d9e6fd;font-size:15px}footer a{color:#fff}foote
 <ol class="steps">
 <li><h3 data-t="l1h">İndirip çıkarın</h3><p data-t="l1p">Dosyalar'da zip'e sağ tıklayıp <b>Buraya Çıkar</b> deyin.</p></li>
 <li><h3 data-t="l2h">Başlatın</h3><p data-t="l2p"><code>Install-Linux.sh</code> dosyasına sağ tıklayıp <b>Program Olarak Çalıştır</b>'ı seçin. Kurulum sayfası tarayıcıda açılır; <b>Kur</b>'a basın.</p></li>
-<li><h3 data-t="l3h">Ayarlayın</h3><p data-t="l3p">kovmate açılır; sihirbaz bilgisayarları, monitörleri ve nasıl geçileceğini sorar.</p></li>
+<li><h3 data-t="l3h">Ayarlayın</h3><p data-t="l3p">kovmate açılır; <b>Masamı kur</b> bilgisayarları, monitörleri ve nasıl geçileceğini adım adım sorar.</p></li>
 </ol>
 <p class="note" data-t="ln"><b>Menüde bu seçenek yoksa:</b> klasörde terminal açıp <code>bash Install-Linux.sh</code> yazın. Kurulum “oturumu kapatıp açın” derse bunu bir kez yapın; ekran kenarı ve kısayollar ondan sonra çalışır.</p>
 </div>
@@ -177,7 +177,7 @@ footer{background:#0b3d91;color:#d9e6fd;font-size:15px}footer a{color:#fff}foote
 <a class="btn" href="https://github.com/kemalover/kovmate-releases/archive/refs/heads/main.zip" data-t="offB">Güncelleme klasörünü indir (zip)</a>
 <ol class="num">
 <li data-t="o1">Zip'i açıp içindekileri ağda paylaşılan bir klasöre ya da web sunucusuna kopyalayın.</li>
-<li data-t="o2">Her bilgisayarda <b>Sistem → Ayarlar → Güncelleme</b>'de <b>Kendi kaynağım</b>'ı seçip o yerin adresini yazın.</li>
+<li data-t="o2">Her bilgisayarda <b>Sistem → Hakkında</b> sayfasında ⚙ düğmesine basın, <b>Özel kaynak</b>'ı seçip o yerin adresini yazın.</li>
 <li data-t="o3">Yeni sürüm çıkınca zip'i yeniden indirip eskisinin üzerine kopyalayın; <code>update.json</code> en son kopyalansın.</li>
 </ol>
 <p class="dim" style="margin-top:12px" data-t="offN">Windows'ta ilk kurulum, eksikse Python'u internetten indirir. Kapalı ağda Python 3.11+ ve hidapi önceden kurulu olmalı.</p>
@@ -204,11 +204,11 @@ s3h:"Or press a key",s3p:"The Quick Switch keys 1, 2 and 3 on your keyboard also
 instH:"Install in three steps",
 w1h:"Download and extract",w1p:"Right-click the zip file and choose <b>Extract All</b>. It does not run from inside the zip.",
 w2h:"Start it",w2p:"Double-click <code>Install-Windows.cmd</code>. The setup page opens in your browser; press <b>Install</b>.",
-w3h:"Set it up",w3p:"kovmate opens and a wizard asks about your computers, your monitors and how you want to switch.",
+w3h:"Set it up",w3p:"kovmate opens and <b>Set up my desk</b> asks step by step about your computers, your monitors and how you want to switch.",
 wn:"<b>If Windows says it “protected your PC”:</b> kovmate is not a signed program yet, so Windows does not recognise it. Choose <b>More info</b>, then <b>Run anyway</b>.",
 l1h:"Download and extract",l1p:"In Files, right-click the zip and choose <b>Extract Here</b>.",
 l2h:"Start it",l2p:"Right-click <code>Install-Linux.sh</code> and choose <b>Run as a Program</b>. The setup page opens in your browser; press <b>Install</b>.",
-l3h:"Set it up",l3p:"kovmate opens and a wizard asks about your computers, your monitors and how you want to switch.",
+l3h:"Set it up",l3p:"kovmate opens and <b>Set up my desk</b> asks step by step about your computers, your monitors and how you want to switch.",
 ln:"<b>If the menu has no such option:</b> open a terminal in the folder and type <code>bash Install-Linux.sh</code>. If setup asks you to log out and back in, do it once; screen edges and shortcuts work after that.",
 each:"Install it once on every computer. You can export your settings from the first one as a file and import them on the others.",
 needH:"Will it work on your desk?",
@@ -218,7 +218,7 @@ n3:"Monitor",n3p:"Optional. The monitor must support DDC/CI, and it must be turn
 versH:"Versions",versF:"Files of all versions",upd:"Already have kovmate? No need to download again: <b>System → About → Update</b>.",
 offH:"Networks without internet",offP:"You can serve updates from a folder or a server on your own network.",offB:"Download the update folder (zip)",
 o1:"Extract the zip and copy its contents to a shared folder or a web server on your network.",
-o2:"On each computer, open <b>System → Settings → Update</b>, choose <b>My own source</b> and type the address of that place.",
+o2:"On each computer, open <b>System → About</b>, press ⚙, choose <b>Custom source</b> and type the address of that place.",
 o3:"When a new version comes out, download the zip again and copy it over the old one; copy <code>update.json</code> last.",
 offN:"On Windows, the first setup downloads Python if it is missing. On a closed network, Python 3.11+ and hidapi must already be installed.",
 guide:"User guide",repo:"Files on GitHub",

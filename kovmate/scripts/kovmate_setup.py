@@ -1110,7 +1110,7 @@ _ERR_SECTIONS = [  # (ileti başı, tablo, ad anahtarı, sayfa, seçim türü)
     (r"\[\[layout\]\] '(.+?)':", "layout", "name", "layouts", None),
     (r"\[\[zone\]\] '(.+?)':", "zone", "name", "zones", None),
     (r"(?:bölge|zone) '(.+?)':", "zone", "name", "zones", None),
-    (r"\[\[hotkey\]\] '(.+?)':", "hotkey", "keys", "hotkeys", None),
+    (r"\[\[hotkey\]\] (?:#\d+: )?'(.+?)':", "hotkey", "keys", "hotkeys", None),
     (r"\[quick_switch\.(\d)\]", "quick_switch.", None, "quickkeys", None),
 ]
 
@@ -1264,7 +1264,7 @@ def screenless_warnings(model, channel, shared_hotkeys=False):
     if not comp:
         return []
     msg = T("monitör seçilmedi ve “{0} bilgisayarında ekran yoksa” sorusu cevaplanmadı; şimdilik varsayılan "
-            "monitör de geçer. Ayar sayfasında seçin.")
+            "monitör de geçer.")
     dflt = (comp.get("devices") or {}).get("devices") or ["keyboard", "mouse"]
 
     def bad(o):
@@ -1273,10 +1273,32 @@ def screenless_warnings(model, channel, shared_hotkeys=False):
         return (t is not None and int(t) != int(channel) and not o.get("displays") and not o.get("layout")
                 and o.get("no_screen") not in NO_SCREEN and "keyboard" in devs and "mouse" in devs)
     name = lambda ch: (find_computer(model, int(ch)) or {}).get("name") or T("kanal {0}").format(ch)
-    out = [{"zone": z.get("name"), "message": msg.format(name(z["target"]))}
+    out = [{"zone": z.get("name"), "message": msg.format(name(z["target"])),
+            "fix": {"page": "zones", "field": {"t": "zone", "name": z.get("name"), "f": "displays"}}}
            for z in comp.get("zones", []) if bad(z)]
     hks = list(comp.get("local_hotkeys") or []) + (list(model.get("hotkeys") or []) if shared_hotkeys else [])
-    out += [{"zone": h.get("keys"), "message": msg.format(name(h["target"]))} for h in hks if bad(h)]
+    out += [{"zone": h.get("keys"), "message": msg.format(name(h["target"])),
+             "fix": {"page": "hotkeys", "field": {"t": "hotkey", "name": h.get("keys")}}} for h in hks if bad(h)]
+    return out
+
+
+def key_warnings(model, channel, shared):
+    """Aynı bilgisayarda iki işe verilmiş kısayol; Hızlı Geçiş tuşunda hedef bilgisayara bağlı olmayan monitör."""
+    comp, out, seen = find_computer(model, channel), [], set()
+    combo = lambda k: "+".join(sorted(x.strip().lower() for x in str(k or "").split("+") if x.strip()))
+    for h in list(model.get("hotkeys") or []) + list((comp or {}).get("local_hotkeys") or []):
+        k = combo(h.get("keys"))
+        if k and k in seen:
+            out.append({"zone": h.get("keys"), "message": T("bu kısayol birden çok işe verilmiş; yalnız biri çalışır."),
+                        "fix": {"page": "hotkeys", "field": {"t": "hotkey", "name": h.get("keys")}}})
+        seen.add(k)
+    if shared:
+        wired = {m["name"]: m.get("inputs") or {} for m in model.get("monitors") or []}
+        for ch, o in sorted((model.get("quick_switch") or {}).items()):
+            miss = [d for d in (o.get("displays") or []) + (o.get("repeat_displays") or []) if d in wired and str(ch) not in wired[d]]
+            if miss:
+                out.append({"zone": None, "message": T("{0} tuşu “{1}” monitörünü geçiremez: o monitör bu bilgisayara bağlı değil.").format(ch, "”, “".join(dict.fromkeys(miss))),
+                            "fix": {"page": "quickkeys", "field": {"t": "quick_switch", "name": str(ch)}}})
     return out
 
 
@@ -1457,6 +1479,7 @@ def preview(model, this_ch=None):
                            else c["stamp"].get("rev"),
                            "warnings": zone_warnings(model, ch)
                            + screenless_warnings(model, ch, int(ch) == int(this_ch))
+                           + key_warnings(model, ch, int(ch) == int(this_ch))
                            + (serial_warnings(model) if int(ch) == int(this_ch) else [])}
     return {"computers": result,
             "shared": {"text": shared, "changed": sh_changed, "unsaved": sh_changed, "error": shared_err,
@@ -1575,6 +1598,7 @@ def _migrate_model(model):
     return model
 
 
+HOME_ITEM = re.compile(r"(?:key|all|dev|mon):[1-9]|here|lay:[^\r\n]{1,64}|pause:(?:0|15|60)|restart")
 UI_SIZE_KEY = re.compile(r"^[a-z][a-z0-9-]{0,47}$")
 
 
@@ -2055,7 +2079,7 @@ def bundle_parse(text):
     except ValueError:
         data = None
     if not isinstance(data, dict) or data.get(BUNDLE_KEY) != 1 or not isinstance(data.get("files"), dict):
-        raise SetupError(T("bu dosya kovmate ayar dosyası değil (Profil → Tüm ayarları dışa aktar)"))
+        raise SetupError(T("bu dosya kovmate ayar dosyası değil (Ayarlar → İçe/dışa aktar → Ayarları yedekle)"))
     files = {}
     for n, t in data["files"].items():
         n = os.path.basename(str(n))
@@ -2332,11 +2356,16 @@ class Job:
             else:
                 kw["start_new_session"] = True      # durdurunca alt süreçler (journalctl) de kapansın
             rc = None
+            senv = dict(env)
+            if st["args"][:1] == ["check-quick-switch"]:      # "##key …" satırları: geri sayım, tuş başına ✓/✗
+                senv["KOVMATE_PROGRESS"] = "1"
+            if st.get("reason"):
+                senv["KOVMATE_STOP_REASON"] = st["reason"]
             try:
                 self.proc = subprocess.Popen(
                     [_python_for_commands(), script, "--config", self.cfg_path] + st["args"],
                     stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                    env=dict(env, KOVMATE_STOP_REASON=st["reason"]) if st.get("reason") else env,
+                    env=senv,
                     cwd=os.path.expanduser("~"), **kw)
                 import codecs
                 dec = codecs.getincrementaldecoder("utf-8")("replace")
@@ -2938,6 +2967,8 @@ class SetupServer:
                                           "text/plain; charset=utf-8")
                     with open(UI_FILE, "rb") as f:
                         html = f.read().replace(b"__MX_TOKEN__", owner.token.encode())
+                    with open(os.path.join(os.path.dirname(UI_FILE), "ui_layout.js"), "rb") as f:      # yerleşim katmanı
+                        html = html.replace(b'<script src="ui_layout.js"></script>', b"<script>\n" + f.read() + b"</script>")
                     cat = kovmate_i18n.catalog() if kovmate_i18n else {}
                     lang = kovmate_i18n.language() if kovmate_i18n else "tr"
                     i18n = json.dumps({"lang": lang, "en": cat}, ensure_ascii=False)
@@ -3296,6 +3327,9 @@ class SetupServer:
             cfg = core.load_config(self.cfg_path) if os.path.exists(self.cfg_path) \
                 else dict(core.DEFAULTS)
             hw = core.hardware_summary(cfg, monitors=req.get("monitors", True) is not False)
+            for m in hw["monitors"]:        # okunan giriş "HDMI-1", config'teki "hdmi1": sayfa config'tekiyle karşılaştırır
+                if m.get("input_code") is not None:
+                    m["input_key"] = input_text(m["input_code"])
             # bu bilgisayarda bir kez görülen klavye/fare/monitör hatırlanır: cihaz o an diğer
             # bilgisayardayken ayarlar kapalı görünmesin (2.1-rc8)
             seen = dict(core.local_settings(self.cfg_dir).get("hw_seen") or {})
@@ -3387,7 +3421,7 @@ class SetupServer:
         if path == "/api/profile":
             return self.profile_api(req)
         if path == "/api/prefs":
-            prefs = {k: v for k, v in (req.get("prefs") or {}).items() if k in ("theme", "color_theme", "log_days", "ui_sizes", "ui_level", "keys_layout", "log_order",
+            prefs = {k: v for k, v in (req.get("prefs") or {}).items() if k in ("theme", "color_theme", "log_days", "ui_sizes", "ui_level", "keys_layout", "page_layout", "log_order", "home_items",
                                                                                "update_source", "update_from", "update_mode", "update_period", "update_own")}
             if "ui_sizes" in prefs:
                 prefs["ui_sizes"] = clean_ui_sizes(prefs["ui_sizes"])
@@ -3397,7 +3431,7 @@ class SetupServer:
             if "color_theme" in prefs and not (prefs["color_theme"] is None or re.fullmatch(
                     r"(?:lacivert|grafit|okyanus|orman)(?:-tone)?|mono|mor|gul|bordo|bakir|kum|turkuaz|kutup", str(prefs["color_theme"]))):
                 raise SetupError(T("geçersiz değer: {0}").format(prefs["color_theme"]))
-            if prefs.get("ui_level") not in (None, "simple", "detailed", "developer"):
+            if prefs.get("ui_level") not in (None, "simple", "advanced"):
                 raise SetupError(T("geçersiz değer: {0}").format(prefs["ui_level"]))
             if prefs.get("update_mode") not in (None, "manual", "auto"):
                 raise SetupError(T("geçersiz değer: {0}").format(prefs["update_mode"]))
@@ -3414,9 +3448,14 @@ class SetupServer:
                     raise SetupError(str(e))
             if prefs.get("keys_layout") not in (None, "frames", "table"):
                 raise SetupError(T("geçersiz değer: {0}").format(prefs["keys_layout"]))
+            if prefs.get("page_layout") not in (None, "tabs", "page"):
+                raise SetupError(T("geçersiz değer: {0}").format(prefs["page_layout"]))
             lo = prefs.get("log_order")
             if lo is not None and not (isinstance(lo, dict) and set(lo) <= {"svc", "act"} and set(lo.values()) <= {"new", "old"}):
                 raise SetupError(T("geçersiz değer: {0}").format(lo))
+            hi = prefs.get("home_items")            # Ana sayfa › Sık kullanılanlar; None = varsayılan düzen
+            if hi is not None and not (isinstance(hi, list) and len(hi) <= 40 and all(isinstance(x, str) and HOME_ITEM.fullmatch(x) for x in hi)):
+                raise SetupError(T("geçersiz değer: {0}").format(hi))
             if "log_days" in prefs:
                 try:
                     prefs["log_days"] = int(prefs["log_days"])
@@ -3440,8 +3479,8 @@ class SetupServer:
                     raise SetupError(str(e))
             if upd.get("mode") == "auto" and kovmate_update:
                 kovmate_update.forget_check()
-            if "ui_sizes" in prefs and prefs["ui_sizes"] is not None or set(asked) == {"log_order"}:
-                pass  # boyut sürüklemeleri ve günlük sırası işlem kaydını doldurmasın; yalnız sıfırlama yazılır
+            if "ui_sizes" in prefs and prefs["ui_sizes"] is not None or set(asked) in ({"log_order"}, {"home_items"}):
+                pass  # boyut sürüklemeleri, günlük sırası ve Ana sayfa düğmeleri işlem kaydını doldurmasın; yalnız sıfırlama yazılır
             elif asked:
                 self.log("prefs", ", ".join(
                     (f"{k} = {v}" if k != "ui_sizes" else T("pencere ve panel boyutları varsayılana döndü"))
