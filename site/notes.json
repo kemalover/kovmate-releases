@@ -96,7 +96,8 @@
    "İlk kurulum Masamı kur ile adım adım; sonra aynı sayfa Masamı düzenle adıyla menüde (eski Hızlı ayar ve kurulum sihirbazı)",
    "Ana sayfada Sık kullanılanlar: sık yaptığınız işleri tek tıklık düğme olarak ekleyin, sıralayın",
    "Kaydetmeden önce Neler değişti? ile farkları görün",
-   "Hızlı Geçiş testinde geri sayım ve her tuş için sonuç"
+   "Hızlı Geçiş testinde geri sayım ve her tuş için sonuç",
+   "Komut çıktısı yalnız çıktı varken ve komutun verildiği sekmede görünür"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -124,7 +125,8 @@
    "First setup goes step by step with Set up my desk; later the same page is in the menu as Arrange my desk (formerly Quick setup and the setup wizard)",
    "Favorites on Home: add the things you do often as one-click buttons and reorder them",
    "What changed? shows the differences before you save",
-   "The Quick Switch test has a countdown and a result for each key"
+   "The Quick Switch test has a countdown and a result for each key",
+   "Command output appears only when there is some, in the tab where you ran the command"
   ]
  }
 }

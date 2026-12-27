@@ -1582,6 +1582,15 @@ async function loadHistory() {
 }
 const jobBusy = () => !!(S.job && !S.job.done);
 const jobBusyHere = () => jobBusy() && S.job.page === S.page;
+// 26.12 (kullanıcı: "Hangi menüde veya alt menüde ihtiyaç oluyor ise o menude gorunsun"): çıktı, komutun verildiği sekmelerde
+// görünür; Tek sayfa düzeninde bütün bölümler açık olduğu için hep görünür
+function jobTabs() {
+  if (S.page !== "diag") return {};
+  const k = { report: "diagKind", tests: "testTab", dev: "devTab" }[tabNow.diagTab];
+  return { diagTab: tabNow.diagTab, [k]: tabNow[k] };
+}
+const jobShown = (j) => !!j && j.page === S.page && (onePage() || Object.entries(j.tabs || {}).every(([k, v]) => tabNow[k] === v));
+function openJob() { Object.assign(S, S.job.tabs); go(S.job.page); }
 async function runCmd(cmd, params, opts) {
   opts = opts || {};
   if (jobBusy()) { toast(T("Önceki komut hâlâ çalışıyor; önce bitmesini bekleyin ya da durdurun.")); return; }
@@ -1590,7 +1599,7 @@ async function runCmd(cmd, params, opts) {
   let r;
   try { r = await api("/api/run", { cmd, params: params || {}, model: M(), title: opts.title || cmd }); }
   catch (e) { toast(e.message, 5000); return; }
-  S.job = { id: r.id, title: opts.title || cmd, page: S.page, text: r.out, pos: r.pos, done: r.done,
+  S.job = { id: r.id, title: opts.title || cmd, page: S.page, tabs: jobTabs(), text: r.out, pos: r.pos, done: r.done,
     results: r.results, stoppable: r.stoppable, cancelled: false, after: opts.after, summary: !!opts.summary,
     cmd, sub: (params || {}).sub || null };
   renderPage();
@@ -1792,12 +1801,8 @@ function keyTest(j) {
 }
 function consoleCard() {
   const j = S.job;
-  if (!j || j.page !== S.page) {
-    if (jobBusy()) return h("div", { class: "note info" }, T("Başka bir sayfada komut çalışıyor: {0}", S.job.title), " ",
-      h("button", { class: "btn small", onclick: () => go(S.job.page) }, T("Göster")));
-    return h("div", { class: "card", id: "jobcard" }, h("h2", {}, T("Çıktı")),
-      h("div", { class: "empty" }, T("Bir komut çalıştırın; çıktısı burada görünür.")));
-  }
+  if (!jobShown(j)) return jobBusy() ? h("div", { class: "note info", style: { marginTop: "16px" } }, T("Komut çalışıyor: {0}", j.title), " ",
+    h("button", { class: "btn small", onclick: openJob }, T("Göster"))) : "";
   if (friendlyJob(j)) return friendlyCard(j);
   const card = h("div", { class: "card", id: "jobcard" });
   const head = h("div", { class: "consolehead" });
@@ -2715,7 +2720,7 @@ function pageHome() {
   wrap.append(h("div", { class: "grid2 homepair" }, desk, h("div", { class: "homeside" }, sc2, svc)));
   if (hj && S.homeLog) wrap.append(consoleCard());
   else if (jobBusy()) wrap.append(h("div", { class: "note info", style: { marginTop: "16px" } }, T("Komut çalışıyor: {0}", S.job.title), " ",
-    h("button", { class: "btn small", onclick: () => go(S.job.page) }, T("Göster"))));
+    h("button", { class: "btn small", onclick: openJob }, T("Göster"))));
   return wrap;
 }
 
@@ -3640,7 +3645,7 @@ function pageAbout() {
     h("div", { class: "row", style: { marginTop: "12px" } }, updBtn,
       u ? h("button", { class: "btn small", id: "aboutcfg", title: T("Güncelleme ayarları"), "aria-label": T("Güncelleme ayarları"), "aria-expanded": S.updOpen ? "true" : "false", onclick: () => toggleUpdate(!S.updOpen) }, "⚙") : null,
       adv() ? h("button", { class: "btn small", id: "aboutfiles", "aria-expanded": filesOn ? "true" : "false", onclick: () => toggleFiles(!filesOn) }, T("Kurulum ayrıntıları")) : null,
-      h("button", { class: "btn small", onclick: () => go("diag") }, T("Sorun mu var? Tanılama"))),
+      h("button", { class: "btn small", id: "aboutdiag", onclick: () => { openTab("diagTab", "report"); openTab("diagKind", "brief"); go("diag"); } }, T("Sorun mu var? Kısa tanı al"))),
     rn ? h("div", { style: { marginTop: "12px" } }, rn) : u && !S.updOpen ? updateResult(u) : null,
     h("p", { class: "hint", style: { marginTop: "10px" } }, S.os === "windows"
       ? T("Kaldırmak için: Başlat menüsü → kovmate → Uninstall kovmate.") : T("Kaldırmak için: uygulama menüsünde “Uninstall kovmate”.")));

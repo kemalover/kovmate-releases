@@ -73,6 +73,8 @@ function stepSections(key, list, finish) {
     k < list.length - 1 ? h("button", { class: "btn primary", onclick: () => to(k + 1) }, T("İleri") + " →") : finish()));
   return el;
 }
+// her sekme çubuğunda şu an görünen bölüm (S[key] hiç seçim yapılmadıysa boştur)
+const tabNow = {};
 // opts: finish (verilirse adım adım), frame (yoksa card), def (seçim yokken açılacak bölüm), stack (tek sayfada kartların dizilişi; ör. "cmdgrid")
 function sections(key, list, opts) {
   const o = opts || {}, F = SECTION_FRAMES[o.frame || "card"];
@@ -81,6 +83,7 @@ function sections(key, list, opts) {
   if (onePage()) return h("div", { class: o.stack || F.stack || "", "data-tabs": "" },
     list.map(([id, l, make]) => { const el = F.page(l, make()); el.setAttribute("data-tab", id); return el; }));
   const cur = list.find((t) => t[0] === (S[key] || o.def)) || list[0];
+  tabNow[key] = cur[0];
   const bar = h("div", { class: "tabs tabs-" + key, "data-tabs": "" }, list.map(([id, l]) => h("button", { class: id === cur[0] ? "on" : "", onclick: () => { S[key] = id; renderPage(); } }, l)));
   return F.tab(bar, cur[2]());
 }
