@@ -56,7 +56,9 @@
    "Hızlı Geçiş testi, tuşları yakalanamayan klavyelerde bildirim gelip gelmediğini dinler",
    "Masam artık bilgisayarın ekran ayarlarındaki yerleşimle çizilir; çoğaltılan monitörler tek kutuda yan yana görünür",
    "Bir monitör yalnız bir bilgisayarda geçişlerin dışında bırakılabilir (Masamı düzenle'de monitöre tıklayın)",
-   "Masamı düzenle artık görsel: + işaretinden kablo çekerek bağlayın, monitöre ya da bilgisayara tıklayıp seçeneklerini yanda açın (Bilgisayarlar ve Monitörler sayfasının yerine)"
+   "Masamı düzenle artık görsel: + işaretinden kablo çekerek bağlayın, monitöre ya da bilgisayara tıklayıp seçeneklerini yanda açın (Bilgisayarlar ve Monitörler sayfasının yerine)",
+   "Çoğaltılan ya da o an görünmeyen monitörler masanızda durdukları tarafta çizilir (monitörlerin en son yan yana göründüğü yerleşimden)",
+   "Çoğalt modunda “Yerlerini denetle”: tıklanan monitör masada kısa süre kararır, çizimdeki sıra ters ise değiştirilir"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -114,7 +116,9 @@
    "The Quick Switch test listens for notifications on keyboards whose keys cannot be captured",
    "My desk is now drawn with the layout from the computer's display settings; mirrored monitors appear side by side in one box",
    "A monitor can be left out of switching on a single computer (click the monitor in Arrange my desk)",
-   "Arrange my desk is now visual: pull cables from a + mark to connect, click a monitor or a computer to open its options on the side (replaces the Computers and Monitors page)"
+   "Arrange my desk is now visual: pull cables from a + mark to connect, click a monitor or a computer to open its options on the side (replaces the Computers and Monitors page)",
+   "Duplicated monitors and monitors not visible right now are drawn on the side where they stand (from the arrangement where they were last seen side by side)",
+   "“Check their places” in duplicate mode: the monitor you click dims briefly on your desk, and the order in the drawing can be swapped if it is reversed"
   ]
  }
 }

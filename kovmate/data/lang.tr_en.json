@@ -2296,7 +2296,6 @@
  "çoğaltma: aynı görüntüyü gösteren diğer monitörler": "mirroring: the other monitors showing the same picture",
  "“{0}” bekliyor: “{1}” monitörü bu bilgisayarda kullanılmıyor.": "“{0}” is waiting: the monitor “{1}” is not used on this computer.",
  "Bu bilgisayarda kullanılmayan monitörler": "Monitors not used on this computer",
- "Çoğaltma: bu monitörler aynı görüntüyü gösterir. Hangisinin solda olduğunu işletim sistemi bildirmez.": "Mirroring: these monitors show the same picture. The operating system does not report which one is on the left.",
  "Bu bilgisayarın kendi ekranı": "This computer's own screen",
  "Bu bilgisayarın geçişlerinde kullanılmıyor. Tıklayın: Masamı düzenle": "Not used for switching on this computer. Click: Arrange my desk",
  "bu bilgisayarda kullanılmıyor": "not used on this computer",
@@ -2339,5 +2338,19 @@
  "{0} kullanılmıyor; yapılandırma üretilmez. “Masamı düzenle” sayfasında açabilirsiniz.": "{0} is not in use; no configuration is generated. You can turn it on on the “Arrange my desk” page.",
  "Bu bilgisayarın hangisi olduğu seçilmedi. “Masamı düzenle” sayfasında bir bilgisayara tıklayıp “Bu bilgisayar bu”yu seçin.": "It is not selected which computer this one is. On the “Arrange my desk” page, click a computer and choose “This is this computer”.",
  "Ekran yerleşimi değişti. Şu bölgelerin ekranı artık yok, serbest alan olarak bırakıldı: {0}": "The display layout changed. These zones no longer have a screen and were left as free areas: {0}",
- "Masanızdaki bilgisayarlar, monitörler ve aralarındaki bağlantılar.": "The computers and monitors on your desk and the connections between them."
+ "Masanızdaki bilgisayarlar, monitörler ve aralarındaki bağlantılar.": "The computers and monitors on your desk and the connections between them.",
+ "Çoğaltma: bu monitörler aynı görüntüyü gösterir. İşletim sistemi hangisinin solda olduğunu bildirmez, sıra monitörlerin en son yan yana göründüğü yerleşimden alınır. Ters duruyorsa Masamı düzenle'de “Yerlerini denetle”yi seçin.": "Duplicated: these monitors show the same picture. The operating system does not say which one is on the left, so the order comes from the arrangement where they were last seen side by side. If it is reversed, choose “Check their places” in Arrange my desk.",
+ "Yerlerini denetle": "Check their places",
+ "Çoğaltma açık. Sıra ters duruyorsa:": "Duplication is on. If the order is reversed:",
+ "Çoğaltma açık. Hangi monitörün solda durduğunu işletim sistemi bildirmez; kısa bir denemeyle gösterebilirsiniz.": "Duplication is on. The operating system does not say which monitor is on the left; you can show it with a short test.",
+ "“{0}” kararıyor, masanıza bakın…": "“{0}” is dimming, look at your desk…",
+ "“{0}” karardı. Masada da aynı taraftaysa sıra doğru, değilse yerlerini değiştirin.": "“{0}” dimmed. If it is on the same side on your desk the order is right, otherwise swap them.",
+ "“{0}” karartılamadı: monitör bu komutu kabul etmiyor. Yerini biliyorsanız sırayı yine değiştirebilirsiniz.": "“{0}” could not be dimmed: the monitor does not accept this command. If you know where it is you can still change the order.",
+ "Tıklayın: bu monitör masada iki saniye kararır. Sürükleyin: yer değiştirir.": "Click: this monitor dims for two seconds on your desk. Drag: swaps places.",
+ "Yerlerini değiştir": "Swap places",
+ "Sıra kaydedilemedi.": "The order could not be saved.",
+ "Monitörlerin sırası kaydedildi.": "The order of the monitors is saved.",
+ "Hangi monitör solda?": "Which monitor is on the left?",
+ "Bir monitöre tıklayın: masanızdaki o monitör iki saniye kararır. Çizimdeki sıra masanızla aynı değilse ⇄ ile ya da sürükleyerek değiştirin.": "Click a monitor: that monitor on your desk dims for two seconds. If the order in the drawing is not the same as on your desk, change it with ⇄ or by dragging.",
+ "Sıra doğru, kaydet": "The order is right, save"
 }

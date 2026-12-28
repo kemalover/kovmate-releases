@@ -40,6 +40,7 @@ except ImportError:  # pragma: no cover
 
 IS_WINDOWS = os.name == "nt"
 VCP_INPUT = 0x60
+VCP_BRIGHTNESS = 0x10
 
 # MCCS 2.2a VCP 0x60 değerleri (bazı üreticiler farklı değer kullanır; ham değer de verilebilir)
 INPUT_NAMES = {
@@ -317,6 +318,24 @@ class Monitor:
         self.set_input(value)
         return True
 
+    def blink(self, seconds=2.0):
+        """Parlaklığı kısa süre değiştirip eski değerine döndürür: kullanıcı masada hangi monitör olduğunu görür.
+        Parlak ekran kısılır, zaten kısık olan açılır. Monitör komutu uygulamadıysa False."""
+        cur, top = self.get_vcp(VCP_BRIGHTNESS)
+        value = top // 20 if cur * 10 > top * 3 else top
+        try:
+            self.set_vcp(VCP_BRIGHTNESS, value)
+            time.sleep(seconds)
+            return self.get_vcp(VCP_BRIGHTNESS)[0] != cur
+        finally:
+            for _ in range(3):
+                try:
+                    self.set_vcp(VCP_BRIGHTNESS, cur)
+                    if self.get_vcp(VCP_BRIGHTNESS)[0] == cur:
+                        break
+                except (DDCError, OSError):
+                    time.sleep(0.2)
+
     def caps(self):
         if self._caps is None:
             try:
@@ -363,19 +382,25 @@ class LinuxMonitor(Monitor):
     def _ddc(self):
         return DDC(LinuxI2C(self.bus))
 
-    def get_input(self):
+    def get_vcp(self, code):
         d = self._ddc()
         try:
-            return d.get_vcp(VCP_INPUT)[0]
+            return d.get_vcp(code)
         finally:
             d.io.close()
 
-    def set_input(self, value):
+    def set_vcp(self, code, value):
         d = self._ddc()
         try:
-            d.set_vcp(VCP_INPUT, value)
+            d.set_vcp(code, value)
         finally:
             d.io.close()
+
+    def get_input(self):
+        return self.get_vcp(VCP_INPUT)[0]
+
+    def set_input(self, value):
+        self.set_vcp(VCP_INPUT, value)
 
     def capabilities(self):
         d = self._ddc()
@@ -529,11 +554,17 @@ class WindowsMonitor(Monitor):
         self.api, self.handle = api, handle
         self.model = desc if desc and "generic" not in desc.lower() else ""
 
+    def get_vcp(self, code):
+        return self.api.get_vcp(self.handle, code)
+
+    def set_vcp(self, code, value):
+        self.api.set_vcp(self.handle, code, value)
+
     def get_input(self):
-        return self.api.get_vcp(self.handle, VCP_INPUT)[0]
+        return self.get_vcp(VCP_INPUT)[0]
 
     def set_input(self, value):
-        self.api.set_vcp(self.handle, VCP_INPUT, value)
+        self.set_vcp(VCP_INPUT, value)
 
     def capabilities(self):
         return self.api.capabilities(self.handle)

@@ -1433,6 +1433,67 @@ def live_layout(model, live):
              "mons": [n for n in order if names.get(n) == tuple(s)]} for i, s in enumerate(live["screens"])]
 
 
+def seen_layout(model, lay, path=None):
+    """Bu bilgisayarın birden çok tanımlı monitörü yan yana son gördüğü yerleşim ([{x, y, w, h, mons}], adlarla); hiç görmediyse None.
+    Çoğaltmada ya da tek monitör kalınca yer bilinmez, o yüzden ayrı dosyada tutulur (yapılandırmaya yazılmaz; monitörler seri no ile)."""
+    path = path or os.path.join(core.machine_dir(), "last_layout.json")
+    serial = {m["name"]: m.get("match") for m in model.get("monitors", [])}
+    name = {v: k for k, v in serial.items() if v}
+    try:
+        with open(path, encoding="utf-8") as f:
+            old = [dict({k: int(q[k]) for k in "xywh"}, mons=[str(n) for n in q["mons"]]) for q in json.load(f)]
+    except (OSError, ValueError, KeyError, TypeError):
+        old = []
+    now = [dict({k: q[k] for k in "xywh"}, mons=[serial[n] for n in q["mons"] if serial.get(n)]) for q in lay or []]
+    now = [q for q in now if q["mons"]]
+    ids = [{n for q in x if len(q["mons"]) == 1 for n in q["mons"]} for x in (now, old)]
+    if len(now) > 1 and now != old and not ids[0] < ids[1]:      # eksik monitörlü an, daha tam olan kaydın yerine geçmez
+        old = now
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(now, f)
+        except OSError:
+            pass
+    return [dict(q, mons=[name[n] for n in q["mons"] if n in name]) for q in old] or None
+
+
+def save_mirror_order(model, lay, order, path=None):
+    """Çoğaltılan monitörlerin kullanıcının söylediği sırası (soldan sağa adlar): ortak kutu yan yana bölünüp son görülen yerleşim olarak yazılır.
+    Monitörler genişletilince işletim sisteminin yerleşimi bunun yerine geçer."""
+    serial = {m["name"]: m.get("match") for m in model.get("monitors", [])}
+    path = path or os.path.join(core.machine_dir(), "last_layout.json")
+    out = []
+    for q in lay or []:
+        groups = [[n] for n in order] if len(order) > 1 and set(order) == set(q["mons"]) else [q["mons"]]
+        w = q["w"] // len(groups)
+        out += [{"x": q["x"] + i * w, "y": q["y"], "w": w, "h": q["h"], "mons": [serial[n] for n in g if serial.get(n)]} for i, g in enumerate(groups)]
+    out = [q for q in out if q["mons"]]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(out, f)
+    return seen_layout(model, None, path)
+
+
+def blink_monitor(serial):
+    """Seri numarası verilen monitörün parlaklığını kısa süre değiştirir. Dönüş: {ok, error}."""
+    if kovmate_monitor is None or not serial:
+        return {"ok": False}
+    try:
+        mons, close = kovmate_monitor.get_monitors()
+    except (kovmate_monitor.DDCError, OSError) as e:
+        return {"ok": False, "error": str(e)}
+    try:
+        for m in mons:
+            if serial.strip().lower() in (str(x or "").lower() for x in (m.serial, m.connector, m.model)):
+                return {"ok": m.blink()}
+        return {"ok": False}
+    except (kovmate_monitor.DDCError, OSError) as e:
+        return {"ok": False, "error": str(e)}
+    finally:
+        close()
+
+
 def open_display_settings():
     """İşletim sisteminin ekran ayarlarını açar. Açılamazsa False (sayfa yolu yazar)."""
     if os.environ.get("KOVMATE_NO_OPEN"):
@@ -3380,7 +3441,11 @@ class SetupServer:
             live = live_desktop(cfg)
             lay = live_layout(req["model"], live)
             raw = [dict(zip(("x", "y", "w", "h"), q), primary=i == live.get("primary", 0), mons=[]) for i, q in enumerate(live["screens"])] if live else None
-            return {"changed": layout_change(req["model"], req.get("channel"), live), "live": lay, "screens": lay or raw}
+            return {"changed": layout_change(req["model"], req.get("channel"), live), "live": lay, "screens": lay or raw, "seen": seen_layout(req["model"], lay)}
+        if path == "/api/mirror_order":       # çoğaltmada kullanıcının söylediği soldan sağa sıra
+            return {"seen": save_mirror_order(req["model"], req.get("live"), [str(n) for n in req.get("order") or []])}
+        if path == "/api/monitor_blink":      # hangi monitör olduğunu göstermek için kısa süre karart
+            return blink_monitor(str(req.get("serial") or ""))
         if path == "/api/display_settings":   # işletim sisteminin ekran ayarları
             return {"ok": open_display_settings()}
         if path == "/api/detect":

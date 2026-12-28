@@ -1,10 +1,10 @@
 {
  "version": "26.12",
- "built": "2026-12-28T16:46:46Z",
+ "built": "2026-12-28T17:37:41Z",
  "date": "2026-12-26",
  "zip": {
   "file": "archive/kovmate-v26.12.zip",
-  "sha256": "2af01478163cc6b386cbd81b1777a82edd2bbc66a52ddb0edc3a349e7b462055"
+  "sha256": "d77ebd9c0752634aa7726108854e17ca5cad48a93bd1473f7e9cd3f8bef993b2"
  },
  "changes": {
   "tr": [
@@ -63,7 +63,9 @@
    "Hızlı Geçiş testi, tuşları yakalanamayan klavyelerde bildirim gelip gelmediğini dinler",
    "Masam artık bilgisayarın ekran ayarlarındaki yerleşimle çizilir; çoğaltılan monitörler tek kutuda yan yana görünür",
    "Bir monitör yalnız bir bilgisayarda geçişlerin dışında bırakılabilir (Masamı düzenle'de monitöre tıklayın)",
-   "Masamı düzenle artık görsel: + işaretinden kablo çekerek bağlayın, monitöre ya da bilgisayara tıklayıp seçeneklerini yanda açın (Bilgisayarlar ve Monitörler sayfasının yerine)"
+   "Masamı düzenle artık görsel: + işaretinden kablo çekerek bağlayın, monitöre ya da bilgisayara tıklayıp seçeneklerini yanda açın (Bilgisayarlar ve Monitörler sayfasının yerine)",
+   "Çoğaltılan ya da o an görünmeyen monitörler masanızda durdukları tarafta çizilir (monitörlerin en son yan yana göründüğü yerleşimden)",
+   "Çoğalt modunda “Yerlerini denetle”: tıklanan monitör masada kısa süre kararır, çizimdeki sıra ters ise değiştirilir"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -121,13 +123,15 @@
    "The Quick Switch test listens for notifications on keyboards whose keys cannot be captured",
    "My desk is now drawn with the layout from the computer's display settings; mirrored monitors appear side by side in one box",
    "A monitor can be left out of switching on a single computer (click the monitor in Arrange my desk)",
-   "Arrange my desk is now visual: pull cables from a + mark to connect, click a monitor or a computer to open its options on the side (replaces the Computers and Monitors page)"
+   "Arrange my desk is now visual: pull cables from a + mark to connect, click a monitor or a computer to open its options on the side (replaces the Computers and Monitors page)",
+   "Duplicated monitors and monitors not visible right now are drawn on the side where they stand (from the arrangement where they were last seen side by side)",
+   "“Check their places” in duplicate mode: the monitor you click dims briefly on your desk, and the order in the drawing can be swapped if it is reversed"
   ]
  },
  "files": {
   "folder": "kovmate",
   "sha256": {
-   "data/BUILD": "31379d07a7091de61a55460d41d4d8b083ad14481fca233c4edc4c4e70a0635d",
+   "data/BUILD": "35b6dfa61d8019446198bf3a41a8aa1d3fc739b38b4d0e9edd9747d28bb34e9c",
    "data/VERSION": "ecded27a6c811c2baef137a0bf34628bfdfe5b3ab91c4d967439de17d3bf6cdf",
    "data/gnome-extension/kovmate@local/extension.js": "ea8f5282726c174b584fec187eee4ca783d1ef3e78fe1acfa89a8871c3604eef",
    "data/gnome-extension/kovmate@local/metadata.json": "f828f70139e577a39e62dd36a237f0af4546405a2c27f419bb63d154c535006e",
@@ -144,13 +148,13 @@
    "data/icons/kovmate-logo-text.svg": "79feabf6846036e2f90b81616815a8b6ef80b273f9bae6a2a0bd517cc61ea113",
    "data/icons/kovmate-logo.svg": "ead100827c9dd7ed9cd5215dbb59ab84a7fd129f8e22109645351d87433b7981",
    "data/install.html": "154790d2cfc6d2c99c586a8df1bb3f28d97114d60d473934b3783acdc423de11",
-   "data/lang.tr_en.json": "a94b95ffd3db6e62cb6785ca90e81e1e3096e6b2707725c5dc4007577f289dd2",
+   "data/lang.tr_en.json": "7c971e0d7024acda22de021f6ef15a1b99562085b2d79aea00aef0aeb6e72f02",
    "data/linux/60-kovmate-i2c.rules": "d31d7aace6cd12cf4b2f1df38193c36b60dc7039cfabc76c87db01c4714c65d6",
    "data/linux/70-kovmate.rules": "664f56a9bbc652d96bd8788e0c9300af418fb648ac225b23f55eb1b27624dfe2",
    "data/linux/kovmate-setup.desktop": "f919c5082995814513e2eadbd764afbfc572b75b9169e1a126035e15426ce988",
    "data/linux/kovmate-uninstall.desktop": "c4ec65623b9b9398e0040c37ada7d6ebe08035016c158cb1e781ac4ad7fd6ad2",
    "data/linux/kovmate.service": "1718f9883863da1e2e83ea02b10c6d169ceeeef9e9e775b2187f8f8918a69437",
-   "data/setup_ui.html": "289654e92e55b4e4d094d201ccd2b927b57a6f4d2ae4808e0ba1ac59da16d225",
+   "data/setup_ui.html": "2ccc466ca7d1d04e3ed43f81f1e38480dc809f964ca7a3b4abe412b3b32db540",
    "data/ui_layout.js": "4b26a1bf71fed55698ec037019a064f5adb4651dfb778f59d9de5314bcb49b15",
    "scripts/install-linux.sh": "a56c9ae84f83747f9dc4c29ef0973e1781c04f54e04b96035f227f3ff8d6f771",
    "scripts/install-windows.ps1": "9059ecfac049a517f8bbcf5e8b1663ea30c3b831f6975c3338f364734cd97a7c",
@@ -160,16 +164,16 @@
    "scripts/kovmate_clipboard.py": "9bfc61ca27b93e56cf1325f148ccb00309113663aa63c9b8db7ed03ac2a70b6c",
    "scripts/kovmate_history.py": "26a4ff6b6559e3fcac1f40709a50139fdfffcbf896ad209ff36d77c7a60b6414",
    "scripts/kovmate_i18n.py": "01495328460d3e39aeb905e39674cc0a0084fa60f4f688eaebaab07f7e539e87",
-   "scripts/kovmate_monitor.py": "d83227fc4243881c2fd67e3c9bf0a211e74837ec09525ddfdebe70aefcce21b3",
+   "scripts/kovmate_monitor.py": "1c67fff20775cabcf1df5100b8d8d39fc573e2deb8490363dc69074a174efd16",
    "scripts/kovmate_profile.py": "2c21ce2d76091f1b5c28320d829aaafce818630ec10c3f2825fed3c0872cd37b",
-   "scripts/kovmate_setup.py": "d6892a28e838fe4f127011d110d2fc6de1f7b5fd833f48f4b19115ee0ca3bf06",
+   "scripts/kovmate_setup.py": "71238b0fb1abe19c4f4b6e2d6f974fb115e97884a47cc425d5501471edf8f442",
    "scripts/kovmate_shared.py": "3de0e66a2e2a7eab24e50ad4812d2afa3b86956556fc7cb1157252a330952a3a",
    "scripts/kovmate_update.py": "c4427d6f6994545767fd9de2351ccd02625f0823868a7f3008550576e5011ca9"
   }
  },
  "setup": {
   "file": "setup/kovmate-setup-v26.12.zip",
-  "sha256": "7a8e3856a2942848c4e88aa9b56f59b1b0e92fd56eb02b1364ff6fcb279f665c"
+  "sha256": "c7dccbcb1fd2d41fa260a83b9777300231855685a77c2ab44952b42c2c341b93"
  },
  "method": "zip",
  "versions": []
