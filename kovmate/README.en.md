@@ -907,7 +907,8 @@ target_channel = 1
   operating system keeps it on the desktop; if it leaves the desktop the zone waits and works again when it returns.
 - If both fall on the same place, the one bound to the monitor works. In duplicate mode two monitors are one screen: the
   main screen's zone works and `type = "area"` waits.
-- In the app: Edges and corners → **Bound to** (Desktop | Monitor).
+- In the app: Edges and corners → **Bound to** (Desktop | Monitor). An edge or corner added with + in the drawing is bound
+  to the desktop; choose **Monitor** for a single monitor. A + between two monitors binds to that monitor directly.
 - To leave a monitor out of switching on this computer only, add `unused_displays = ["left"]` to `[general]` in
   `config_<Name>.toml` (in the app: Arrange my desk → click the monitor → **use for switching**). Edges, keys and
   buttons do not switch it from this computer, the desktop edge is computed without it, and triggers bound to it wait.

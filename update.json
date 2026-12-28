@@ -1,10 +1,10 @@
 {
  "version": "26.12",
- "built": "2026-12-28T17:37:41Z",
+ "built": "2026-12-28T17:52:53Z",
  "date": "2026-12-26",
  "zip": {
   "file": "archive/kovmate-v26.12.zip",
-  "sha256": "d77ebd9c0752634aa7726108854e17ca5cad48a93bd1473f7e9cd3f8bef993b2"
+  "sha256": "9485b2e1ddb591e39f0fe3f1f5aace0605363c9f0108c20ec6f5b780383b1ff9"
  },
  "changes": {
   "tr": [
@@ -65,7 +65,8 @@
    "Bir monitör yalnız bir bilgisayarda geçişlerin dışında bırakılabilir (Masamı düzenle'de monitöre tıklayın)",
    "Masamı düzenle artık görsel: + işaretinden kablo çekerek bağlayın, monitöre ya da bilgisayara tıklayıp seçeneklerini yanda açın (Bilgisayarlar ve Monitörler sayfasının yerine)",
    "Çoğaltılan ya da o an görünmeyen monitörler masanızda durdukları tarafta çizilir (monitörlerin en son yan yana göründüğü yerleşimden)",
-   "Çoğalt modunda “Yerlerini denetle”: tıklanan monitör masada kısa süre kararır, çizimdeki sıra ters ise değiştirilir"
+   "Çoğalt modunda “Yerlerini denetle”: tıklanan monitör masada kısa süre kararır, çizimdeki sıra ters ise değiştirilir",
+   "Kenar ve köşelerde yeni tetikleyici masaüstüne bağlanır; istenirse tek bir monitör seçilir"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -125,13 +126,14 @@
    "A monitor can be left out of switching on a single computer (click the monitor in Arrange my desk)",
    "Arrange my desk is now visual: pull cables from a + mark to connect, click a monitor or a computer to open its options on the side (replaces the Computers and Monitors page)",
    "Duplicated monitors and monitors not visible right now are drawn on the side where they stand (from the arrangement where they were last seen side by side)",
-   "“Check their places” in duplicate mode: the monitor you click dims briefly on your desk, and the order in the drawing can be swapped if it is reversed"
+   "“Check their places” in duplicate mode: the monitor you click dims briefly on your desk, and the order in the drawing can be swapped if it is reversed",
+   "A new edge or corner trigger is bound to the desktop; a single monitor can be chosen instead"
   ]
  },
  "files": {
   "folder": "kovmate",
   "sha256": {
-   "data/BUILD": "35b6dfa61d8019446198bf3a41a8aa1d3fc739b38b4d0e9edd9747d28bb34e9c",
+   "data/BUILD": "f1d00554aa1113edc927d596273653d278cd9fa37bc61a7359a2934c4654b833",
    "data/VERSION": "ecded27a6c811c2baef137a0bf34628bfdfe5b3ab91c4d967439de17d3bf6cdf",
    "data/gnome-extension/kovmate@local/extension.js": "ea8f5282726c174b584fec187eee4ca783d1ef3e78fe1acfa89a8871c3604eef",
    "data/gnome-extension/kovmate@local/metadata.json": "f828f70139e577a39e62dd36a237f0af4546405a2c27f419bb63d154c535006e",
@@ -154,7 +156,7 @@
    "data/linux/kovmate-setup.desktop": "f919c5082995814513e2eadbd764afbfc572b75b9169e1a126035e15426ce988",
    "data/linux/kovmate-uninstall.desktop": "c4ec65623b9b9398e0040c37ada7d6ebe08035016c158cb1e781ac4ad7fd6ad2",
    "data/linux/kovmate.service": "1718f9883863da1e2e83ea02b10c6d169ceeeef9e9e775b2187f8f8918a69437",
-   "data/setup_ui.html": "2ccc466ca7d1d04e3ed43f81f1e38480dc809f964ca7a3b4abe412b3b32db540",
+   "data/setup_ui.html": "7dadbd8a17d06f9295b37cc7c4cb6ce66be062471fcf82ed69d71951e4065fe3",
    "data/ui_layout.js": "4b26a1bf71fed55698ec037019a064f5adb4651dfb778f59d9de5314bcb49b15",
    "scripts/install-linux.sh": "a56c9ae84f83747f9dc4c29ef0973e1781c04f54e04b96035f227f3ff8d6f771",
    "scripts/install-windows.ps1": "9059ecfac049a517f8bbcf5e8b1663ea30c3b831f6975c3338f364734cd97a7c",
@@ -173,7 +175,7 @@
  },
  "setup": {
   "file": "setup/kovmate-setup-v26.12.zip",
-  "sha256": "c7dccbcb1fd2d41fa260a83b9777300231855685a77c2ab44952b42c2c341b93"
+  "sha256": "8cde41019284f0097e7a930737814b9cccd7c3b55d11e6d0360d9a9a6a37b4cb"
  },
  "method": "zip",
  "versions": []

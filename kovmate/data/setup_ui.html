@@ -4595,7 +4595,7 @@ function fillZones(svgEl, c) {
         dx: e === "left" ? 14 : e === "right" ? -14 : 0, dy: e === "top" ? 14 : e === "bottom" ? -14 : 0, kind: "edge", edge: e, t: EDGE_TR[e] });
     }
     for (const p of hs) {
-      g.append(s("g", { class: "handle", onclick: (ev) => { ev.stopPropagation(); addZone(c, i, p); } },
+      g.append(s("g", { class: "handle", onclick: (ev) => { ev.stopPropagation(); addZone(c, i, { ...p, desktop: onDesk(c, i, p) }); } },
         s("circle", { cx: X(p.x) + p.dx, cy: Y(p.y) + p.dy, r: 10, fill: "var(--accent)" }),
         s("path", { d: `M${X(p.x) + p.dx - 4.5} ${Y(p.y) + p.dy}h9M${X(p.x) + p.dx} ${Y(p.y) + p.dy - 4.5}v9`, stroke: "#fff", "stroke-width": 2, "stroke-linecap": "round" }),
         s("title", {}, T("Bölge ekle: ") + p.t)));
@@ -4630,6 +4630,18 @@ function fillZones(svgEl, c) {
     }
   });
   svgEl.append(zoneLayer, handleLayer);
+}
+// tıklanan + masaüstünün dış kenarında/köşesinde mi? Değilse (iki monitörün arası, kullanılmayan monitör) yalnız o monitöre bağlanabilir
+function onDesk(c, i, p) {
+  const q = c.screens[i], use = c.screens.filter((o) => !scrOff(c, o));
+  if (!use.includes(q)) return false;
+  if (p.kind === "edge") return zoneParts({ kind: "edge", edge: p.edge, desktop: true }, c.screens, c).some((r) => r.q === q);
+  const at = (o, [x, y]) => x >= o.x && x < o.x + o.w && y >= o.y && y < o.y + o.h;
+  const pt = zoneRect({ kind: "corner", corner: p.corner, desktop: true, size: 1 }, use);
+  if (use.some((o) => at(o, pt))) return at(q, pt);
+  // çevreleyen dikdörtgenin köşesi boşta: o yandaki en uç monitör (kovmate.py _corner_rect)
+  const end = (o) => p.corner.includes("left") ? -o.x : o.x + o.w;
+  return end(q) === Math.max(...use.map(end));
 }
 function addZone(c, screenIdx, p) {
   const q = c.screens[screenIdx];

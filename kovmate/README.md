@@ -894,7 +894,8 @@ target_channel = 1
   tuttuğu sürece çalışır; masaüstünden çıkarsa bekler, dönünce kendiliğinden çalışır.
 - İkisi aynı yere düşerse monitöre bağlı olan çalışır. Çoğalt modunda iki monitör tek ekrandır: ana ekranınki çalışır,
   `type = "area"` bekler.
-- Uygulamada: Kenar ve köşeler → **Bağlı olduğu yer** (Masaüstü | Monitör).
+- Uygulamada: Kenar ve köşeler → **Bağlı olduğu yer** (Masaüstü | Monitör). Çizimdeki + ile eklenen kenar ya da köşe
+  masaüstüne bağlanır; tek monitör için **Monitör**'ü seçin. İki monitörün arasındaki + doğrudan o monitöre bağlar.
 - Bir monitör yalnız bu bilgisayarda geçişlerin dışında kalsın isterseniz `config_<Ad>.toml`'un `[general]` bölümüne
   `unused_displays = ["sol"]` yazın (uygulamada: Masamı düzenle → monitöre tıklayın → **geçişlerde kullan**).
   Kenarlar, tuşlar ve düğmeler onu bu bilgisayardan geçirmez, masaüstünün kenarı onsuz hesaplanır, ona bağlı
