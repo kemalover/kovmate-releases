@@ -257,11 +257,18 @@ if echo "${XDG_CURRENT_DESKTOP:-}" | grep -qi gnome || command -v gnome-shell > 
   [ -d "$EXT_DIR" ] || NEED_RELOGIN=1   # yeni eklenti (ilk kurulum ya da ad değişikliği)
   mkdir -p "$EXT_DIR"
   for f in "$EXT_SRC"/*; do
-    if [ -f "$EXT_DIR/$(basename "$f")" ] && ! cmp -s "$f" "$EXT_DIR/$(basename "$f")"; then
-      NEED_RELOGIN=1   # Wayland'da güncellenen eklenti kodu ancak yeniden oturumda yüklenir
+    n="$(basename "$f")"
+    # asıl kodun adına özeti eklenir: GNOME aynı adlı dosyanın yenisini oturum boyunca okumaz
+    [ "$n" != service.js ] || n="service-$(sha256sum "$f" | cut -c1-12).js"
+    if ! cmp -s "$f" "$EXT_DIR/$n"; then
+      NEED_RELOGIN=1   # çalışan GNOME'a sorulamazsa (aşağıda) yeniden oturum istenir
+      cp "$f" "$EXT_DIR/$n"
     fi
+    case "$n" in service-*) EXT_SERVICE="$n" ;; esac
   done
-  cp "$EXT_SRC"/* "$EXT_DIR/"
+  for f in "$EXT_DIR"/service*.js; do      # önceki sürümlerin kodu
+    if [ -e "$f" ] && [ "$(basename "$f")" != "${EXT_SERVICE:-}" ]; then rm -f "$f"; fi
+  done
   # kurulum internete çıkmaz; GNOME masaüstünde python3-gi hazır gelir
   python3 -c "import gi; from gi.repository import Gio" 2>/dev/null || \
     say "!! python3-gi paketi yok; ekran kenarı ve kısayollar bu paketle çalışır. Kurmak için:
@@ -273,6 +280,18 @@ if echo "${XDG_CURRENT_DESKTOP:-}" | grep -qi gnome || command -v gnome-shell > 
   else
     NEED_RELOGIN=1
   fi
+  # yeni kod oturum kapatılmadan yüklenebiliyorsa yüklenir; çalışmayan özellik yoksa yeniden oturum istenmez
+  case "$(python3 - "$APP_DIR/scripts" 2>/dev/null <<'PY' || true
+import sys
+sys.path.insert(0, sys.argv[1])
+import kovmate
+st = kovmate.gnome_ext_reload()
+print("" if st is None else "relogin" if st["missing"] else "ok")
+PY
+)" in
+    ok) NEED_RELOGIN=0 ;;
+    relogin) NEED_RELOGIN=1 ;;
+  esac
 fi
 
 progress 75
@@ -310,13 +329,15 @@ fi
 echo
 if [ "$NEED_RELOGIN" = 1 ]; then
   if [ -n "${KOVMATE_UPDATE:-}" ]; then echo "##relogin"; fi
-  say "!! GNOME eklentisi yeni kuruldu veya güncellendi. Wayland'da eklenti kodu ancak
-   oturumu kapatıp açınca yüklenir. Oturumu kapatıp açın; servis kendiliğinden başlar.
+  say "!! GNOME eklentisi oturum yeniden açılınca devreye girer; o zamana kadar ekran kenarları,
+   kısayollar ya da uçan pano çalışmayabilir. Açık işlerinizi kaydedip uygun olduğunuzda
+   oturumu bir kez kapatıp açın; servis kendiliğinden başlar.
    Eklenti etkin değilse:
      gnome-extensions enable $EXT_UUID
      kovmate restart" \
-"!! The GNOME extension was newly installed or updated. On Wayland the extension code is
-   only loaded after logging out and back in. Log out and back in; the service starts by itself.
+"!! The GNOME extension takes effect after you log in again; until then screen edges,
+   shortcuts or the flying clipboard may not work. Save your open work and log out and back
+   in once when it suits you; the service starts by itself.
    If the extension is not enabled:
      gnome-extensions enable $EXT_UUID
      kovmate restart"

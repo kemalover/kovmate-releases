@@ -3,7 +3,8 @@ bilgisayarlar eger boyle bir ortak alan tanimlanmis ise").
 
 Klasör: <ortak klasör>/kovmate-profile/
   common_config.toml   bütün bilgisayarların ortak profili; "Al" yalnız bunu uygular
-  config_<Ad>.toml     her bilgisayarın kendi dosyasının yedeği; başka bilgisayara hiç uygulanmaz. Diğer bilgisayarın
+  config_<Ad>.toml     her bilgisayarın kendi dosyası. Diğer bilgisayarlar yalnız kendilerindeki kopyasını, sorarak,
+                       yeniler (oradaki ayarlar bu bilgisayarın çalışmasını değiştirmez). Diğer bilgisayarın
                        dosyası burada hazırlandıysa ve klasörde yoksa o da gönderilir; orada sorularak alınır
 Klasör: <ortak klasör>/kovmate-export/   elle aktarılan dosyalar (ayarlar, tanı, günlük); var olanın üstüne yazılmaz
 
@@ -219,7 +220,7 @@ def _look(cfg_path):
         st["prepared"] = prepared
     elif backup is not None and S.sem_hash(backup) == S.sem_hash(own):
         _own_synced(d, local, folder, S.sem_hash(own))
-    out, st["files"] = {}, []
+    out, st["files"], updates = {}, [], []
     if not prepared and _differs(backup, own):
         out[own_name] = own
     st["files"].append({"name": own_name, "own": True, "state": "prepared" if prepared else "send" if own_name in out else "same"})
@@ -231,11 +232,18 @@ def _look(cfg_path):
             state = "same"
         elif there.get(name) is None or _by_me(there[name]) and _by_me(text):
             state, out[name] = "send", text
+        elif _rev(there[name]) > _rev(text) and S.sem_hash(there[name]) is not None:
+            # o bilgisayarda değişmiş (kullanıcı: "daha guncel olani ... kkullaniciyi yeni dosya var al demesi gerekmiyor mu?")
+            state, stamp = "update", kovmate_history.parse_stamp(there[name])
+            updates.append({"name": name, "computer": who, "hash": S.sem_hash(there[name]), "writer": stamp.get("writer"), "date": stamp.get("date"),
+                            "rev": [_rev(text), _rev(there[name])], "changes": shared_diff(text, there[name])})
         else:
             state = "theirs"
         st["files"].append({"name": name, "computer": who, "state": state})
+    if updates:
+        st["updates"] = updates
     st["backup_old"] = own_name in out
-    texts = (mine, remote, own, backup, out)
+    texts = (mine, remote, own, backup, out, there)
     if remote is None:
         st["state"] = "empty"
     else:
@@ -260,6 +268,10 @@ def _look(cfg_path):
 
 def _differs(a, b):
     return a is None or kovmate_history.body_hash(a) != kovmate_history.body_hash(b)
+
+
+def _rev(text):
+    return (kovmate_history.parse_stamp(text) or {}).get("rev") or 0
 
 
 def _by_me(text):
@@ -316,7 +328,7 @@ def send(cfg_path, replace=None):
     st, texts = _look(cfg_path)
     if texts is None:
         raise ProfileError(T("Ortak klasör tanımlı değil.") if st["state"] == "none" else T("Önce yapılandırmayı kaydedin."))
-    mine, remote, own, _, files = texts
+    mine, remote, own, _, files, _ = texts
     if st["state"] in ("new", "conflict"):
         if replace != st["hash"]:
             return dict(st, ok=False)
@@ -341,23 +353,30 @@ def keep_own(cfg_path, seen):
     return status(cfg_path)
 
 
-def take(cfg_path, seen=None, own_seen=None):
+def take(cfg_path, seen=None, own_seen=None, others=None):
     """Klasördekini bu bilgisayara uygular: `seen` kullanıcının onayladığı ortak profilin, `own_seen` bu bilgisayar için
-    hazırlanan dosyanın imzası; verilmeyen alınmaz."""
+    hazırlanan dosyanın imzası, `others` diğer bilgisayarların yenilenmiş dosyaları {ad: imza}; verilmeyen alınmaz."""
     S, core, d = _setup(), _core(), os.path.dirname(os.path.abspath(cfg_path))
     st, texts = _look(cfg_path)
-    if texts is None or texts[1] is None and not own_seen:
+    others = others or {}
+    if texts is None or texts[1] is None and not (own_seen or others):
         raise ProfileError(T("Ortak klasörde yapılandırma yok."))
-    mine, remote, own, backup, _ = texts
-    if st["state"] == "same" and not own_seen:
+    mine, remote, own, backup, _, there = texts
+    if st["state"] == "same" and not (own_seen or others):
         return dict(st, taken=False)
-    if seen and seen != st.get("hash") or own_seen and own_seen != (st.get("prepared") or {}).get("hash") or not (seen or own_seen):
+    if seen and seen != st.get("hash") or own_seen and own_seen != (st.get("prepared") or {}).get("hash") or not (seen or own_seen or others) \
+            or not set(others.items()) <= {(u["name"], u["hash"]) for u in st.get("updates") or []}:
         return dict(st, ok=False)
     ok, out = S.check_text(backup if own_seen else own, remote if seen else mine)
+    for n in others if ok else ():
+        ok, out = S.check_text(there[n], remote if seen else mine, here=False)
+        if not ok:
+            break
     if not ok:
         return dict(st, ok=False, check=out)
     name = os.path.basename(cfg_path)
-    todo = ([(mine, remote, core.SHARED_FILE, None)] if seen else []) + ([(own, backup, name, name)] if own_seen else [])
+    todo = ([(mine, remote, core.SHARED_FILE, None)] if seen else []) + ([(own, backup, name, name)] if own_seen else []) \
+        + [(_read(os.path.join(d, n)), there[n], n, n) for n in others]
     for old, _new, _file, n in todo:
         _record(d, old, T("ortak klasörden almadan önce"), n)
     for _old, new, file, n in todo:

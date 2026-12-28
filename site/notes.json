@@ -115,7 +115,10 @@
    "Bilgisayar panelindeki içe aktarma düğmesi o bilgisayarın dosya adını yazar",
    "Uygulama ayarları dosyası içe aktarılırken çıkan “Kaynak bir adres ya da klasör yolu olmalı” hatası düzeldi",
    "Güncelleme aralığı Elle seçiliyken de ayarlanır; Basit görünümde alanın yeri gösterilir",
-   "Ana sayfada geçiş sırasında kalan “girişi okunamadı” iletisi giderildi"
+   "Ana sayfada geçiş sırasında kalan “girişi okunamadı” iletisi giderildi",
+   "Diğer bilgisayarın yapılandırması ortak klasörde yenilendiyse haber verilir ve tek düğmeyle alınır",
+   "GNOME'da eklenti güncellemeleri bir kez yeniden oturum açtıktan sonra oturum kapatmadan yüklenir; bekleyen varsa sayfa söyler",
+   "Uçan pano geçmişi kendiliğinden yenilenir; kayıtlar tek tek silinebilir"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -162,7 +165,10 @@
    "The import button in a computer's panel shows that computer's file name",
    "Fixed the “The source must be an address or a folder path” error when importing an app settings file",
    "The update interval can be set in Manual mode too; the Simple view shows where to find it",
-   "The “input could not be read” message no longer stays on the Home page after a switch"
+   "The “input could not be read” message no longer stays on the Home page after a switch",
+   "You are told when the other computer's configuration is newer in the shared folder, and can take it with one button",
+   "On GNOME, after one last new login, extension updates load without logging out; the page tells you if one is waiting",
+   "The flying clipboard history refreshes by itself; records can be deleted one by one"
   ]
  }
 }

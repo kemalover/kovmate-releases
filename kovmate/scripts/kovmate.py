@@ -5679,6 +5679,68 @@ def config_check(cfg_path, quiet=False, history=True, say=print, here=True):
     return 0
 
 
+GNOME_EXT_UUID = "kovmate@local"
+# eklentinin yüklü kodunda bulunması gereken yöntem -> yoksa çalışmayan özellik
+GNOME_EXT_NEEDS = (("GetPointer", "edges"), ("SetHotkeys", "hotkeys"), ("GetClipboardSerial", "clipboard"))
+
+
+def gnome_ext_dir():
+    return os.path.expanduser("~/.local/share/gnome-shell/extensions/" + GNOME_EXT_UUID)
+
+
+def gnome_ext_state():
+    """GNOME'un belleğindeki eklenti kurulu olanla aynı mı? GNOME değilse ya da sorulamıyorsa None.
+    {"state": "ok" | "reload" (kapatıp açınca yüklenir) | "off" (kapalı) | "relogin" (oturum yenilenince yüklenir),
+     "missing": o zamana kadar çalışmayan özellikler}"""
+    if IS_WINDOWS or not os.path.isdir(gnome_ext_dir()):
+        return None
+    try:
+        from gi.repository import Gio, GLib
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+
+        def call(path, iface, method, params=None):
+            return bus.call_sync(GnomeBackend.BUS, path, iface, method, params, None,
+                                 Gio.DBusCallFlags.NO_AUTO_START, 1000, None).unpack()
+
+        known = call("/org/gnome/Shell", "org.gnome.Shell.Extensions", "GetExtensionInfo",
+                     GLib.Variant("(s)", (GNOME_EXT_UUID,)))[0]
+        # hata iletileri masaüstünün dilindedir; yöntemler bu yüzden tanımdan (introspection) okunur
+        try:
+            xml = call(GnomeBackend.PATH, "org.freedesktop.DBus.Introspectable", "Introspect")[0]
+        except GLib.Error:
+            xml = ""
+        version = call(GnomeBackend.PATH, GnomeBackend.IFACE, "GetVersion")[0] if '"GetVersion"' in xml else None
+    except Exception as e:          # python3-gi yok, GNOME çalışmıyor ya da yanıt vermiyor
+        LOG.debug("gnome_ext_state: %s", e)
+        return None
+    missing = [feature for method, feature in GNOME_EXT_NEEDS if '"%s"' % method not in xml]
+    service = next((f for f in sorted(os.listdir(gnome_ext_dir())) if re.match(r"service-.+\.js$", f)), None)
+    if len(missing) == len(GNOME_EXT_NEEDS):
+        state = "off" if known and not known.get("enabled", True) else "relogin"
+    elif service is None:           # GNOME 44 ve öncesinin eklentisi sürüm bildirmez
+        state = "relogin" if missing else "ok"
+    else:
+        state = "ok" if version == service else "reload" if version else "relogin"
+    return {"state": state, "missing": missing}
+
+
+def gnome_ext_reload():
+    """Kapalı ya da yenilenmiş eklentiyi oturum kapatılmadan yükler; son durumu döndürür."""
+    st = gnome_ext_state()
+    if st and st["state"] in ("off", "reload"):
+        for a in ("disable", "enable"):
+            try:
+                subprocess.run(["gnome-extensions", a, GNOME_EXT_UUID], capture_output=True, timeout=10)
+            except (OSError, subprocess.SubprocessError):
+                return st
+        for _ in range(15):         # GNOME yeni kodu arka planda yükler
+            time.sleep(0.2)
+            st = gnome_ext_state()
+            if st is None or st["state"] == "ok":
+                break
+    return st
+
+
 def svc_running():
     """(çalışıyor mu, PID)"""
     if not IS_WINDOWS:

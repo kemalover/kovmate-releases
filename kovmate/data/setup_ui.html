@@ -549,7 +549,7 @@ button.inherit:hover { border-color: var(--accent); color: var(--text); }
 .lvl { align-items: center; flex-wrap: wrap; }
 .lvl button .sw { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; margin-right: 5px; vertical-align: 1px; }
 .st { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--on-status); font-size: 11px; font-weight: 700; flex: none; }
-.st.same { background: var(--ok); } .st.chg { background: #d4a017; color: #14161b; } .st.unk { background: #667085; color: #fff; } .st.err { background: var(--err); } .st.off { background: var(--line2); color: var(--text); }
+.st.same { background: var(--ok); } .st.chg { background: #d4a017; color: #14161b; } .st.recv { background: var(--accent); color: var(--on-accent); } .st.keep { background: var(--line2); color: var(--text); } .st.unk { background: #667085; color: #fff; } .st.err { background: var(--err); } .st.off { background: var(--line2); color: var(--text); }
 .legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px; margin: -4px 0 6px; font-size: 12px; color: var(--muted); }
 .legend span.item { display: inline-flex; align-items: center; gap: 4px; cursor: help; }
 .legend .st { transform: scale(.85); }
@@ -1508,9 +1508,9 @@ function go(id, fromPop) {
   if (id !== S.page) { S.logq = ""; S.levels = { i: true, w: true, e: true, d: true }; }     // filtre yalnız açıldığı pencerede
   S.page = id; S.sel = null; S.errMark = null; render();
   document.getElementById("main").scrollTop = 0;
-  if (["home", "service", "diag", "logs", "about", "prefs"].includes(id)) refreshInfo();
+  if (["home", "service", "diag", "logs", "about", "prefs", "clipboard"].includes(id)) refreshInfo();
   if (id === "save" || id === "home") loadHistory();
-  if (id === "home") refreshDesk(3000);
+  if (id === "home") { refreshDesk(3000); watchProf(0); }
   if ((id === "save" || id === "prefs") && S.cfgExists && !S.profBusy) profApi("status");
 }
 async function refreshInfo() {
@@ -1518,7 +1518,7 @@ async function refreshInfo() {
   try { i = await api("/api/info", {}); } catch (e) { i = { error: e.message }; }
   if (n !== S.infoN) return;                    // daha yeni bir istek var: geç gelen eski yanıt onu ezmesin
   S.info = i;
-  if (["home", "service", "diag", "logs", "about", "prefs"].includes(S.page) && !jobBusyHere() && document.activeElement?.id !== "updsrc") renderPage();
+  if (["home", "service", "diag", "logs", "about", "prefs", "clipboard"].includes(S.page) && !jobBusyHere() && document.activeElement?.id !== "updsrc") renderPage();
   const u = i.update;                           // "ready" bilmeyen eski sunucuda (sayfa yenilenmiş) sürümler karşılaştırılır
   if (u) autoRelaunch(u.ready !== undefined ? u.ready : u.installed && u.current !== u.running);
 }
@@ -2016,6 +2016,14 @@ function refreshDesk(minAge) {
   if (S.hwBusy || S.page !== "home" || !S.booted || document.hidden || fresh() || jobBusy() || S.deskPick || S.favEdit || document.querySelector(".popmenu") || Date.now() - (S.hwAt || 0) < minAge) return false;
   loadHw(false); return true;
 }
+// Ortak klasöre Ana sayfa açılınca ve kullanıcı bu bilgisayara dönünce bakılır (en çok dakikada bir); yalnız durum değiştiyse çizilir
+async function watchProf(minAge) {
+  if (S.page !== "home" || !S.booted || document.hidden || S.closed || fresh() || !profOn() || S.profBusy || Date.now() - (S.profAt || 0) < minAge) return;
+  S.profAt = Date.now(); let r;
+  try { r = await api("/api/profile", { action: "status" }); } catch (e) { return; }
+  if (S.profBusy || r.state === "error" || JSON.stringify(r) === JSON.stringify(S.prof)) return;
+  S.prof = r; if (S.page === "home" && !document.querySelector(".modal, .popmenu") && !S.deskPick && !S.favEdit) renderPage();
+}
 // Servis klavye/fare gelip gidince ya da monitör geçince damga yazar; Ana sayfa açıkken bu damgaya bakılır (donanıma gidilmez).
 // Değişince iki kez okunur: cihazlar hemen, diğer bilgisayarın geçirdiği monitör birkaç saniye sonra yerine oturur.
 // Monitörü diğer bilgisayar geçirince buraya haber gelmez (kullanıcı: "bir sure tum monitorler linuxta gorunuyordu"): yalnız
@@ -2034,7 +2042,7 @@ async function watchDesk() {
   if ((S.deskDue || []).length && n >= S.deskDue[0] && refreshDesk(0)) S.deskDue.shift();
 }
 let lastMove = Date.now();
-document.addEventListener("pointermove", () => { const n = Date.now(), away = n - lastMove > 3000; lastMove = n; if (away) refreshDesk(5000); }, { passive: true });
+document.addEventListener("pointermove", () => { const n = Date.now(), away = n - lastMove > 3000; lastMove = n; if (away) { refreshDesk(5000); watchProf(60000); } }, { passive: true });
 function hwReady() {
   const hw = S.hw; if (!hw || hw.error || hw.gate === false || !hw.ready) return null;
   const seen = hw.seen || {}, r = hw.ready;
@@ -2632,6 +2640,7 @@ function pageHome() {
         h("button", { class: "btn primary", onclick: () => go("quick") }, T("Masamı kur")))));
   }
   const un = updateNote(i && i.update); if (un) wrap.append(un);
+  if (!fresh()) wrap.append(gnomeExtNote() || "");
   const sc = fresh() ? null : startCard(); if (sc) wrap.append(sc);
   if (fresh()) { /* uyarılar kayıttan sonra */ }
   else if (i && !i.error && i.running === false) wrap.append(h("div", { class: "note warn" }, T("Servis bu bilgisayarda çalışmıyor: geçişler olmaz."), " ",
@@ -2640,8 +2649,8 @@ function pageHome() {
     h("button", { class: "btn small", onclick: () => go("save") }, T("Dosyalar ve Aktarma"))));
   if (S.dirty && !fresh()) wrap.append(h("div", { class: "note warn" }, dirtyText(), " ", dirtyBtn("btn small primary"), " ", changesBtn()));
   if (i && i.paused) wrap.append(pauseNote(i.paused));
-  const pn0 = !fresh() && profOn() && S.prof || {}, pf = ["new", "conflict"].includes(pn0.state) ? pn0 : pn0.prepared || null;
-  if (pf) wrap.append(h("div", { class: "note info", id: "profnote" }, h("b", {}, pf === pn0 ? T("Yeni yapılandırma var") : T("Bu bilgisayar için hazırlanmış bir yapılandırma var")), ": " + T("{0} ortak klasöre gönderdi.", profFrom(pf)), " ",
+  const pn0 = !fresh() && profOn() && S.prof || {}, pf = ["new", "conflict"].includes(pn0.state) ? pn0 : pn0.prepared || (pn0.updates || [])[0] || null;
+  if (pf) wrap.append(h("div", { class: "note info", id: "profnote" }, h("b", {}, pf === pn0 ? T("Yeni yapılandırma var") : pf !== pn0.prepared ? T("{0} yapılandırmasının yeni hâli var", profNames(pn0.updates)) : T("Bu bilgisayar için hazırlanmış bir yapılandırma var")), ": " + T("{0} ortak klasöre gönderdi.", profFrom(pf)), " ",
     h("button", { class: "btn small primary", onclick: () => go("save") }, T("Göster"))));
   // 2.1-rc44: klavye/fare hafızasındaki işaret, başka bilgisayarda daha yeni ortak profil gösteriyor
   const pn = !fresh() && !pf && S.hw && !S.hw.error ? (S.hw.profile_newer || []) : [];
@@ -2692,7 +2701,7 @@ function pageService() {
   const i = S.info;
   const wrap = h("div");
   wrap.append(...pageHeader("service", T("Servis her bilgisayarda arka planda çalışır: imleci, kısayolları ve Hızlı Geçiş tuşlarını izler. Yapılandırmayı kaydedince kendiliğinden yeniden başlar.")));
-  wrap.append(h("div", { class: "card" }, h("div", { class: "hstat", style: { fontSize: "15px" } }, ...svcStat(i)),
+  wrap.append(gnomeExtNote() || "", h("div", { class: "card" }, h("div", { class: "hstat", style: { fontSize: "15px" } }, ...svcStat(i)),
     h("div", { class: "row", style: { marginTop: "12px" } },
       cbtn(T("Başlat"), "start", {}, { after: refreshInfo, off: !!(i && i.running), primary: !!(i && i.running === false) }),
       cbtn(T("Durdur"), "stop", {}, { after: refreshInfo, off: !!(i && i.running === false) }),
@@ -2989,7 +2998,7 @@ function termCard() {
   winify(card, head, "term", jobBusy() && S.job.term ? null : () => { S.term.text = ""; S.win.term = "min"; renderPage(); });
   return card;
 }
-const ACT_NAMES = () => ({ command: T("Komut"), save: T("Kaydet"), import: T("İçe aktar"), export: T("İndir"), edit: T("Elle düzenleme"),
+const ACT_NAMES = () => ({ gnome_ext: T("GNOME eklentisi"), command: T("Komut"), save: T("Kaydet"), import: T("İçe aktar"), export: T("İndir"), edit: T("Elle düzenleme"),
   history: T("Geçmiş"), prefs: T("Tercih"), detect: T("Algıla"), open: T("Açılış"), activate: T("Devreye alma"), diagnose: T("Tanı"), update: T("Güncelleme"), profile: T("Yapılandırma"), delete: T("Sil") });
 async function loadActivity() {
   try { S.act = await api("/api/activity", {}); S.actAt = Date.now(); } catch (e) { S.act = { error: e.message, entries: [] }; }
@@ -3429,20 +3438,36 @@ function autoRelaunch(ready) {
 function arrivedAfterUpdate() {
   const m = /^#updated=([a-z]+)(&relogin)?$/.exec(location.hash); if (!m) return;
   try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) { /* yok */ }
-  S.relogin = !!m[2];
   if (S.cfgExists && PAGES.some((p) => p[0] === m[1] && m[1] !== "head")) go(m[1]);
   toast(T("kovmate v{0} açıldı.", S.version), 5000);
 }
 // uygulama açıkken program güncellendi (elle ya da servis kendiliğinden): bu sayfa hâlâ eski sürüm
 function relaunchNote(u) {
-  if (S.relogin) return h("div", { class: "note info", id: "reloginnote" }, T("GNOME eklentisi de yenilendi: oturumu bir kez kapatıp açın."), " ",
-    h("button", { class: "btn small", onclick: () => { S.relogin = false; renderPage(); } }, T("Tamam")));
   if (!u || !u.installed || (u.current === u.running && u.current_built === u.running_built) || updBusy()) return null;
   return h("div", { class: "note ok", id: "relaunchnote" }, S.dirty
     ? T("kovmate v{0} kuruldu. Değişikliklerinizi kaydedince sayfa yeni sürümle açılır.", u.current)
     : T("kovmate v{0} kuruldu.", u.current), " ",
-    h("button", { class: "btn small primary", onclick: () => relaunch() }, T("Şimdi geç")),
-    u.last && u.last.relogin ? h("div", {}, T("GNOME eklentisi de yenilendi: oturumu bir kez kapatıp açın.")) : null);
+    h("button", { class: "btn small primary", onclick: () => relaunch() }, T("Şimdi geç")));
+}
+// 26.12 (kullanıcı: "sayfada bununla ilgili bir uyari cikmuyor. Ucan pano da bu sebeple linuxta calismiyor sanirim"): GNOME
+// eklentisi henüz yüklenmediyse neyin çalışmadığı ve ne yapılacağı. only: yalnız bu özellik eksikse göster
+function gnomeExtNote(only) {
+  const e = (S.info || {}).gnome_ext; if (!e) return null;
+  const clip = (comp(S.thisCh) || {}).general || {}, clipOn = clip.clipboard && clip.clipboard !== "off";
+  const miss = (e.missing || []).filter((x) => only ? x === only : x !== "clipboard" || clipOn);
+  if (!miss.length && e.state !== "reload") return null;
+  const names = { edges: T("ekran kenarları"), hotkeys: T("kısayollar"), clipboard: T("uçan pano") };
+  const list = miss.map((x) => names[x]).join(", ");
+  if (e.state === "relogin") return h("div", { class: "note info", id: "gnomeextnote" },
+    h("b", {}, T("GNOME eklentisi oturum yeniden açılınca devreye girer.")), " ", T("O zamana kadar çalışmayanlar: {0}. Diğer özellikler çalışmayı sürdürür.", list),
+    h("div", {}, T("Açık işlerinizi kaydedip uygun olduğunuzda oturumu bir kez kapatıp açın; kovmate kendiliğinden başlar.")));
+  return h("div", { class: "note info", id: "gnomeextnote" }, e.state === "off" ? T("GNOME eklentisi kapalı. Çalışmayanlar: {0}.", list) : T("GNOME eklentisinin yeni sürümü hazır; oturumu kapatmak gerekmez."), " ",
+    h("button", { class: "btn small primary", disabled: S.extBusy ? "" : null, onclick: async () => {
+      S.extBusy = true; renderPage();
+      try { const r = await api("/api/gnome_ext_reload", {}); S.info.gnome_ext = r.gnome_ext;
+        if (!r.gnome_ext || r.gnome_ext.state !== "ok") toast(T("Eklenti açılamadı. GNOME'un Uzantılar uygulamasında “kovmate helper”ı açın."), 8000); }
+      catch (err) { toast(err.message, 5000); }
+      S.extBusy = false; renderPage(); } }, e.state === "off" ? T("Eklentiyi aç") : T("Yükle")));
 }
 function updateNote(u) {
   if (relaunchNote(u)) return relaunchNote(u);
@@ -5397,9 +5422,19 @@ async function clipRefresh(hist) {
   try { S.clipSt = await clipApi("status"); } catch (e) { S.clipSt = { error: e.message }; }
   if (hist) {
     S.clipHist = { loading: true }; renderPage();
-    try { S.clipHist = await clipApi("history"); } catch (e) { S.clipHist = { ok: false, error: e.message }; }
+    try { S.clipHist = await clipApi("history"); S.clipAt = Date.now(); } catch (e) { S.clipHist = { ok: false, error: e.message }; }
   }
   if (S.page === "clipboard") renderPage();
+}
+// Geçmiş açıkken liste kendiliğinden yenilenir; yalnız değiştiyse çizilir, metin seçiliyken ya da pencere açıkken beklenir
+async function watchClip() {
+  if (S.clipWatching || S.page !== "clipboard" || document.hidden || S.closed || S.moving || !document.getElementById("cliphist") || !sharedFolderVal() || !S.clipHist || S.clipHist.loading) return;
+  let r, st; S.clipWatching = true;
+  try { [r, st] = await Promise.all([clipApi("history"), clipApi("status")]); } catch (e) { return; } finally { S.clipWatching = false; }
+  S.clipAt = Date.now(); setLive("cliplive", S.clipAt);
+  if (JSON.stringify([r, st]) === JSON.stringify([S.clipHist, S.clipSt])) return;
+  if (S.page !== "clipboard" || document.querySelector(".modal, .popmenu") || selecting(document.getElementById("cliphist") || document.body) || /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) return;
+  S.clipHist = r; S.clipSt = st; renderPage();
 }
 function clipKeyList(key, label) {
   const list = () => (Array.isArray(clipVal(key)) ? clipVal(key) : CLIP_DEF[key.replace("clipboard_", "")]).slice();
@@ -5488,12 +5523,11 @@ function clipSettingsTab() {
 }
 function clipWhen(t) { return t ? updTime(t) : "–"; }
 function clipHistoryTab() {
-  const box = h("div", { class: "card" });
+  const box = h("div", { class: "card", id: "cliphist" });
   const H = S.clipHist;
   const c = comp(S.thisCh), g = (c && c.general) || {};
-  box.append(h("div", { class: "row", style: { justifyContent: "space-between" } }, h("h2", {}, T("Geçmiş")),
+  box.append(h("div", { class: "row", style: { justifyContent: "space-between" } }, h("div", { class: "row" }, h("h2", { style: { margin: 0 } }, T("Geçmiş")), H && H.ok ? liveMark("cliplive", S.clipAt) : ""),
     h("div", { class: "row" },
-      h("button", { class: "btn small", onclick: () => clipRefresh(true) }, T("Yenile")),
       h("button", { class: "btn small", disabled: H && H.items && H.items.length ? null : "", onclick: async () => {
         if (!await askConfirm(T("Uçan pano geçmişi silinecektir. Bu bilgisayarın kayıtları hemen silinir; diğer bilgisayarlarınki, orada kovmate çalışırken silinir (bilgisayar kapalıysa açılana kadar klasörde kalır)."), T("Sil"))) return;
         try { const r = await clipApi("clear"); if (!r.ok) toast(r.error, 5000); } catch (e) { toast(e.message, 5000); }
@@ -5513,8 +5547,14 @@ function clipHistoryTab() {
     box.append(h("div", { class: "cliprow" }, preview,
       h("div", { class: "row", style: { justifyContent: "space-between" } },
         h("div", { class: "hint" }, T("{0} kopyaladı · {1}", it.from, clipWhen(it.time)) + " · " + T("{0} karakter", it.len) + (recv ? " · " + recv : "")),
-        it.text == null ? null : h("button", { class: "btn small", onclick: async () => {
-          try { const r = await clipApi("copy", { id: it.id }); toast(r.ok ? T("Panoya kopyalandı") : r.error, r.ok ? 2000 : 5000); } catch (e) { toast(e.message, 5000); } } }, T("Kopyala")))));
+        h("div", { class: "row" },
+          it.text == null ? null : h("button", { class: "btn small", onclick: async () => {
+            try { const r = await clipApi("copy", { id: it.id }); toast(r.ok ? T("Panoya kopyalandı") : r.error, r.ok ? 2000 : 5000); } catch (e) { toast(e.message, 5000); } } }, T("Kopyala")),
+          h("button", { class: "btn small", onclick: async () => {
+            if (!await askConfirm(T("Bu kayıt uçan pano geçmişinden silinecektir."), T("Sil"))) return;
+            try { const r = await clipApi("delete", { id: it.id }); if (!r.ok) { toast(r.error, 5000); return; } } catch (e) { toast(e.message, 5000); return; }
+            if (S.clipHist && S.clipHist.items) S.clipHist.items = S.clipHist.items.filter((x) => x.id !== it.id);
+            renderPage(); } }, T("Sil"))))));
   }
   return box;
 }
@@ -5529,7 +5569,9 @@ function pageClipboard() {
   const on = (c.general || {}).clipboard && c.general.clipboard !== "off";
   const def = on && sharedFolderVal() ? "hist" : "set";
   const st = S.clipSt || {};
-  if (on && st.error) wrap.append(h("div", { class: "note warn" }, T("Servis: {0}", st.error)));
+  const ext = gnomeExtNote("clipboard");      // pano hatasının nedeni buysa yalnız bu yazılır
+  if (ext) wrap.append(ext);
+  else if (on && st.error) wrap.append(h("div", { class: "note warn" }, T("Servis: {0}", st.error)));
   else if (on && (st.sent_time || st.received_time)) wrap.append(h("p", { class: "hint" },
     [st.sent_time ? T("Son gönderilen: {0} ({1} karakter)", clipWhen(st.sent_time), st.sent_len) : null,
      st.received_time ? T("Son alınan: {0}, {1} bilgisayarından", clipWhen(st.received_time), st.received_from) : null].filter(Boolean).join(" · ")));
@@ -5594,7 +5636,7 @@ function fileState(p, isShared) {
   if (!p.ok) return "err";
   return p.unsaved ? "chg" : "same";
 }
-const ST_ICON = { same: "✓", chg: "●", unk: "?", err: "✗", off: "–" };
+const ST_ICON = { recv: "↓", keep: "=", same: "✓", chg: "●", unk: "?", err: "✗", off: "–" };
 function stBadge(st) { return st ? h("span", { class: "st " + st }, ST_ICON[st]) : h("span", { class: "spin" }); }
 // 2.1-rc26 (kullanıcı: "legendlar daha kucuk ve goz karisikligi yaratmayacak sekilde framein sag ust tarafinda
 // olabilir. Su anda ustune tiklanabilir bir buton izlenimi veriyor"): kısa adlar, uzun açıklama üzerine gelince
@@ -5878,33 +5920,42 @@ function profDialog(title, body, okLabel, onOk) {
       h("button", { class: "btn primary", id: "profok", onclick: () => { if (onOk() !== false) close(); } }, okLabel)))));
 }
 // own: yalnız bu bilgisayar için hazırlanan dosya; değilse ortak yapılandırma, varsa hazırlanan dosya da seçilebilir
+// "others": yalnız diğer bilgisayarların yenilenmiş dosyaları (bu bilgisayardaki kopyaları)
+const profNames = (us) => us.map((u) => u.computer).join(", ");
+const profUps = (us) => us.map((u) => h("div", {}, h("div", { class: "subhead" }, T("{0}: rev {1} → {2}", u.computer, u.rev[0], u.rev[1])), h("div", { class: "hint" }, profFrom(u)), profChanges(u)));
 function takeProfile(own) {
-  const p = S.prof, q = p.prepared;
+  const p = S.prof, q = p.prepared, ups = p.updates || [];
+  if (own === "others") {
+    profDialog(T("Diğer bilgisayarın yeni yapılandırmasını al"), h("div", {}, h("p", {}, T("Bu bilgisayardaki kopya yenilenir; bu bilgisayarın çalışması değişmez. Önceki hâli Yapılandırma geçmişinde kalır.")), profUps(ups)), T("Al"), () => { doTake(null, null, ups); });
+    return;
+  }
   const lead = (x) => h("p", {}, T("Ortak klasördeki yapılandırma ({0}) bu bilgisayara uygulanır. Bugünkü yapılandırma Yapılandırma geçmişinde kalır; istediğinizde geri dönebilirsiniz.", profFrom(x)));
   if (own) {
     profDialog(T("Bu bilgisayar için hazırlanan yapılandırmayı al"), h("div", {}, lead(q), h("div", { class: "subhead" }, T("Değişecekler")), profChanges(q)), T("Al"), () => { doTake(null, q); });
     return;
   }
+  const oth = ups.length ? h("input", { type: "checkbox", id: "profothers", checked: true }) : null;
   const both = q ? h("input", { type: "checkbox", id: "profboth", checked: true }) : null;
   const body = h("div", {}, lead(p),
     p.state === "conflict" ? h("div", { class: "note warn" }, T("Bu bilgisayarda da gönderilmemiş değişiklikler var; alınca yerlerine klasördekiler geçer.")) : null,
     h("div", { class: "subhead" }, T("Değişecekler")), profChanges(p),
-    q ? [h("label", { class: "chk", style: { marginTop: "10px" } }, both, T("Bu bilgisayar için hazırlanan dosyayı da al ({0})", profFrom(q))), profChanges(q)] : null);
-  profDialog(T("Ortak klasördeki yapılandırmayı al"), body, T("Al"), () => { doTake(p, both && both.checked ? q : null); });
+    q ? [h("label", { class: "chk", style: { marginTop: "10px" } }, both, T("Bu bilgisayar için hazırlanan dosyayı da al ({0})", profFrom(q))), profChanges(q)] : null,
+    oth ? [h("label", { class: "chk", style: { marginTop: "10px" } }, oth, T("Diğer bilgisayarın yeni dosyasını da al ({0})", profNames(ups))), profUps(ups)] : null);
+  profDialog(T("Ortak klasördeki yapılandırmayı al"), body, T("Al"), () => { doTake(p, both && both.checked ? q : null, oth && oth.checked ? ups : []); });
 }
 async function keepOwn() {
   const r = await profApi("keep", { own: S.prof.prepared.hash });
   if (r.ok) { toast(T("Bu bilgisayardaki dosya kaldı; hazırlanan dosya Yapılandırma geçmişinde."), 4000); loadHistory(); }
 }
-async function doTake(p, own) {
-  const r = await profApi("take", { seen: p ? p.hash : null, own: own ? own.hash : null, restart: S.restart && !(S.info && S.info.running === false) });
+async function doTake(p, own, ups) {
+  const r = await profApi("take", { seen: p ? p.hash : null, own: own ? own.hash : null, others: Object.fromEntries((ups || []).map((u) => [u.name, u.hash])), restart: !!(p || own) && S.restart && !(S.info && S.info.running === false) });
   if (r.taken) {
     await reloadState(); refreshInfo(); loadHistory();
     if (r.restart && !r.restart.ok) modal(T("Yapılandırma alındı"), h("div", {}, h("div", { class: "note warn" }, T("Yapılandırma alındı ama servis yeniden başlatılamadı; Servis sayfasından yeniden başlatın.")), moreBox(outLines(r.restart.output))), { key: "save" });
     else toast(r.restart ? T("Yapılandırma alındı; servis yeni yapılandırmayla çalışıyor.") : T("Yapılandırma alındı."), 4000);
   } else if (r.check) modal(T("Yapılandırma alınmadı"), h("div", {}, h("div", { class: "note warn" },
     T("Klasördeki yapılandırma bu bilgisayarın kendi yapılandırmasıyla birlikte çalışmıyor (ör. burada kullanılan bir monitör orada silinmiş). Hiçbir şey değiştirilmedi.")), moreBox(outLines(r.check))), { key: "save" });
-  else if (r.state === "new" || r.state === "conflict" || r.prepared) toast(T("Klasördeki yapılandırma bu arada değişti; farklara yeniden bakın."), 6000);
+  else if (r.state === "new" || r.state === "conflict" || r.prepared || r.updates) toast(T("Klasördeki yapılandırma bu arada değişti; farklara yeniden bakın."), 6000);
 }
 async function sendProfile(replace) {
   const r = await profApi("send", replace ? { replace } : {});
@@ -5943,14 +5994,17 @@ function profCard() {
   if (p.prepared) box.append(h("div", { class: "note info", id: "profown" }, h("b", {}, T("Bu bilgisayar için hazırlanmış bir yapılandırma var")), ": " + profFrom(p.prepared),
     h("div", { class: "row", style: { marginTop: "6px" } }, h("button", { class: "btn small primary", id: "proftakeown", disabled: wait, onclick: () => takeProfile(true) }, T("Farkları gör ve al…")),
       h("button", { class: "btn small", id: "profkeep", disabled: wait, onclick: keepOwn }, T("Buradaki kalsın")))));
+  // kullanıcı: "daha guncel olani ortak klasorden almasi veya kkullaniciyi yeni dosya var al demesi gerekmiyor mu?"
+  if (p.updates && !["new", "conflict"].includes(p.state)) box.append(h("div", { class: "note info", id: "profothersnote" }, h("b", {}, T("{0} yapılandırmasının yeni hâli var", profNames(p.updates))), ": " + profFrom(p.updates[0]) + " ",
+    h("button", { class: "btn small primary", id: "proftakeothers", disabled: wait, onclick: () => takeProfile("others") }, T("Farkları gör ve al…"))));
   if (p.files) {
-    const say = { send: T("gönderilecek"), same: T("klasördekiyle aynı"), newer: T("klasördeki farklı"), prepared: T("klasörde bu bilgisayar için hazırlanan var"),
-      theirs: T("klasörde o bilgisayarın kendi dosyası var, üstüne yazılmaz"), missing: T("bu bilgisayarda yok, gönderilmez") };
+    const say = { update: T("klasörde yeni hâli var"), send: T("gönderilecek"), same: T("klasördekiyle aynı"), newer: T("klasördeki farklı"), prepared: T("klasörde bu bilgisayar için hazırlanan var"),
+      theirs: T("klasördeki o bilgisayarın kendi dosyası; üstüne yazılmaz"), missing: T("bu bilgisayarda yok, gönderilmez") };
     box.append(h("div", { class: "subhead" }, T("Dosyalar")), h("div", { id: "proffiles" }, p.files.map((f) => h("div", { style: { display: "flex", gap: "8px", margin: "6px 0" } },
-      stBadge({ send: "chg", same: "same" }[f.state] || "off"), h("div", { style: { minWidth: "0" } }, h("span", { class: "mono", style: { overflowWrap: "anywhere" } }, f.name),
+      stBadge({ send: "chg", same: "same", newer: "recv", prepared: "recv", update: "recv", theirs: "keep" }[f.state] || "off"), h("div", { style: { minWidth: "0" } }, h("span", { class: "mono", style: { overflowWrap: "anywhere" } }, f.name),
         h("div", { class: "hint", style: { margin: "0" } }, (f.own ? T("bu bilgisayar") + " · " : "") + say[f.state]))))));
   }
-  if (S.dirty && (p.prepared || ["empty", "ahead", "new", "conflict"].includes(p.state))) box.append(h("p", { class: "hint" }, T("Kaydedilmemiş değişiklikler var: önce kaydedin ya da geri alın.")));
+  if (S.dirty && (p.prepared || p.updates || ["empty", "ahead", "new", "conflict"].includes(p.state))) box.append(h("p", { class: "hint" }, T("Kaydedilmemiş değişiklikler var: önce kaydedin ya da geri alın.")));
   box.append(h("div", { class: "row" },
     tick({ checked: !!p.auto, disabled: busy, onchange: (e) => profApi("settings", { auto: e.target.checked }) }),
     h("button", { class: "btn small", id: "profrefresh", disabled: busy, onclick: () => profApi("status") }, S.profBusy ? T("Kontrol ediliyor…") : T("Kontrol et"))),
@@ -6740,7 +6794,8 @@ async function init() {
   arrivedAfterUpdate();
   setInterval(heartbeat, 20000);
   setInterval(watchDesk, 1500);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { heartbeat(); refreshDesk(3000); } });
+  setInterval(watchClip, 3000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { heartbeat(); refreshDesk(3000); watchProf(60000); } });
 }
 // Uygulama kapandıysa (bilgisayar yeniden başladı, başka sekmeden Kapat) kullanıcı yenilemeden önce bilsin
 async function heartbeat() {

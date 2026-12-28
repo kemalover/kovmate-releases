@@ -873,7 +873,7 @@ def install(pkg, cfg_path, auto=False):
                         last={"from": old, "to": new, "time": time.time(), "auto": bool(auto), "relogin": relogin})
             print(T("==> kovmate güncellendi: {0} → {1}").format(old_name, new_name), flush=True)
             if relogin:
-                print(T("    GNOME eklentisi de yenilendi: oturumu bir kez kapatıp açın."))
+                print(T("    GNOME eklentisi oturum yeniden açılınca devreye girer; uygun olduğunuzda oturumu bir kez kapatıp açın."))
         finally:
             shutil.rmtree(work, ignore_errors=True)
     return new

@@ -2442,6 +2442,7 @@ def system_info(cfg_path):
     info["settings_path"] = core.settings_path(d)
     info["home_dir"] = core.home_of(d)
     info["update"] = kovmate_update.info(d) if kovmate_update else None
+    info["gnome_ext"] = core.gnome_ext_state()
     info["activity_path"] = Activity(d).path
     try:
         h = kovmate_history.History(cfg_dir=d)
@@ -3072,6 +3073,12 @@ class SetupServer:
             return C.test_folder(folder, me)
         if act == "history":
             return C.history(cfg, local, me)
+        if act == "delete":
+            if not re.fullmatch(r"[0-9a-f]{8,64}", str(req.get("id") or "")):
+                raise SetupError(T("geçersiz değer: {0}").format(req.get("id")))
+            r = C.delete_record(cfg, me, req["id"])
+            self.log("clipboard", T("uçan pano geçmişinden bir kayıt silindi"), bool(r.get("ok")))
+            return r
         if act == "clear":
             r = C.clear_history(cfg, me)
             self.log("clipboard", T("uçan pano geçmişi temizlendi"), bool(r.get("ok")))
@@ -3118,7 +3125,8 @@ class SetupServer:
                 self.log("export", T("ortak klasöre dışa aktarıldı: {0}").format(r["path"]))
                 return dict(r, ok=True)
             if act == "take":
-                r = P.take(self.cfg_path, req.get("seen"), req.get("own"))
+                others = req.get("others")
+                r = P.take(self.cfg_path, req.get("seen"), req.get("own"), others if isinstance(others, dict) else None)
                 if r.get("taken"):
                     if core.activation_gated(self.cfg_dir) and (core.activation_state(self.cfg_path) or {}).get("state") in (None, "blocked"):
                         core.activate(self.cfg_path)
@@ -3220,6 +3228,10 @@ class SetupServer:
                                                    channel=int(ch) if ch is not None else None)
             self.log("import", T("{0} içe aktarıldı ({1})").format(fname or "?", kind if ch is None else T("kanal {0}").format(ch)))
             return {"model": model, "channel": ch, "notes": notes, "kind": kind}
+        if path == "/api/gnome_ext_reload":
+            st = core.gnome_ext_reload()
+            self.log("gnome_ext", T("GNOME eklentisi yeniden yüklendi"), bool(st and st["state"] == "ok"))
+            return {"gnome_ext": st}
         if path == "/api/info":
             return system_info(self.cfg_path)
         if path == "/api/history":

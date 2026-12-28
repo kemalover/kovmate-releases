@@ -36,7 +36,8 @@ Config:
   common_config.toml [general] clipboard_max_chars = 20000, clipboard_max_age = 30 (dakika),
                               clipboard_history = 20 (kayıt), clipboard_encrypt = false
 
-Dosya: {"v": 2, "computer": "<ad>", "updated": <epoch>, "cleared": <epoch|null>, "records": [...]}
+Dosya: {"v": 2, "computer": "<ad>", "updated": <epoch>, "cleared": <epoch|null>, "deleted": [<id>…], "records": [...]}
+  deleted: tek tek silinen kayıtlar; her bilgisayar başkasının sildiği kaydı kendi dosyasından atar
   copy: {"kind": "copy", "id", "from", "time", "len", "text" | "enc": "<Fernet>"}
   recv: {"kind": "recv", "id": <kaynak kaydın id'si>, "from", "time": <kopyalama>, "by", "at": <panoya alınma>, "len"}
 """
@@ -77,6 +78,7 @@ MAX_MAX_CHARS = 1000000
 MAX_MAX_AGE = 24 * 60
 MAX_HISTORY = 200
 MAX_FILE = 64 * 1024 * 1024
+MAX_DELETED = 200          # silinen kayıtların id'si; geçmiş sınırından çok uzun, dosya büyümesin
 PASTE_RESTORE_S = 0.4           # yapıştırma tuşundan sonra eski pano bu kadar sonra geri konur
 DEBOUNCE_S = 1.0                # art arda kopyalamalarda yalnız sonuncusu yazılır
 POLL_S = 0.5                    # pano sayacına bakma aralığı
@@ -253,7 +255,13 @@ def parse_file(blob):
     d["records"] = [r for r in d["records"] if _valid_record(r)]
     c = d.get("cleared")
     d["cleared"] = c if isinstance(c, (int, float)) and not isinstance(c, bool) else None
+    x = d.get("deleted")
+    d["deleted"] = [i for i in x if isinstance(i, str)] if isinstance(x, list) else []
     return d
+
+
+def deleted_ids(files):
+    return {i for f in files for i in f.get("deleted") or []}
 
 
 def rec_time(r):
@@ -271,9 +279,9 @@ class Store:
     def path(self, name=None):
         return os.path.join(self.dir, (file_stem(name) if name else self.me) + EXT)
 
-    def write(self, records, cleared=None, now=None):
+    def write(self, records, cleared=None, now=None, deleted=()):
         d = {"v": FORMAT, "computer": self.me_name, "updated": round(now if now is not None else time.time(), 3),
-             "cleared": cleared, "records": records}
+             "cleared": cleared, "deleted": list(deleted)[-MAX_DELETED:], "records": records}
         blob = json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         try:
             os.makedirs(self.dir, exist_ok=True)
@@ -712,16 +720,17 @@ def _digest(text):
     return hashlib.sha256((text or "").encode("utf-8")).hexdigest()
 
 
-def prune(records, s, cleared=None, others=()):
+def prune(records, s, cleared=None, others=(), deleted=()):
     """Temizlenen ve sınırı aşan kayıtları atar (dosyadan da silinir). Sınır bütün bilgisayarlardaki kopyaların
     toplamı: en yeni clipboard_history kopyanın dışında kalan kendi kopyaları ve onlara ait alma kayıtları gider."""
     lo = cleared or 0
     for o in others:
         lo = max(lo, o.get("cleared") or 0)
-    keep = sorted((r for r in records if rec_time(r) > lo), key=rec_time)
+    gone = deleted_ids(others) | set(deleted)
+    keep = sorted((r for r in records if rec_time(r) > lo and r["id"] not in gone), key=rec_time)
     copies = [r for r in keep if r["kind"] == "copy"]
     for o in others:
-        copies += [r for r in o.get("records") or [] if r["kind"] == "copy" and r["time"] > lo]
+        copies += [r for r in o.get("records") or [] if r["kind"] == "copy" and r["time"] > lo and r["id"] not in gone]
     newest = {r["id"] for r in sorted(copies, key=lambda r: r["time"], reverse=True)[:s["history"]]}
     keep = [r for r in keep if r["id"] in newest]
     return keep
@@ -731,10 +740,11 @@ def merged_history(own, others, s, key=None):
     """Uygulamadaki tek liste: kopyalar en yeniden eskiye, her birinde hangi bilgisayarın ne zaman aldığı."""
     files = [own] + list(others)
     lo = max([f.get("cleared") or 0 for f in files] or [0])
+    gone = deleted_ids(files)
     copies, recvs = {}, {}
     for f in files:
         for r in f.get("records") or []:
-            if rec_time(r) <= lo:
+            if rec_time(r) <= lo or r["id"] in gone:
                 continue
             if r["kind"] == "copy":
                 copies.setdefault(r["id"], r)
@@ -886,8 +896,9 @@ class FlyingClipboard:
         others = st.others()
         d = st.own()
         cl = max([o.get("cleared") or 0 for o in others] + [d.get("cleared") or 0]) or None
-        recs = prune(change(list(d["records"])), self.s, cl, others)
-        st.write(recs, cl, self.snow())
+        gone = d.get("deleted") or []
+        recs = prune(change(list(d["records"])), self.s, cl, others, gone)
+        st.write(recs, cl, self.snow(), gone)
         return recs
 
     # --- kopyalayınca ---
@@ -957,10 +968,11 @@ class FlyingClipboard:
             self._error(str(e))
             return None
         cleared = max([o.get("cleared") or 0 for o in others] + [own.get("cleared") or 0])
+        gone = deleted_ids([own] + others)
         best = None
         for o in others:
             for r in o["records"]:
-                if r["kind"] == "copy" and r["time"] > cleared and (best is None or r["time"] > best["time"]):
+                if r["kind"] == "copy" and r["time"] > cleared and r["id"] not in gone and (best is None or r["time"] > best["time"]):
                     best = r
         if best is None:
             LOG.info(T("Uçan pano: ortak alanda yapıştırılacak metin yok"))
@@ -1092,11 +1104,12 @@ class FlyingClipboard:
             self._error(str(e))
             return False
         cl = max([o.get("cleared") or 0 for o in others] + [d.get("cleared") or 0]) or None
-        keep = prune(d["records"], self.s, cl, others)
+        gone = d.get("deleted") or []
+        keep = prune(d["records"], self.s, cl, others, gone)
         if keep == d["records"] and cl == d.get("cleared"):
             return False
         try:
-            st.write(keep, cl, self.snow())
+            st.write(keep, cl, self.snow(), gone)
         except ClipError as e:
             self._error(str(e))
             return False
@@ -1120,11 +1133,12 @@ class FlyingClipboard:
         self.sync_cleared(others)
         now = self.snow()
         cleared = max([o.get("cleared") or 0 for o in others] + [own.get("cleared") or 0])
+        gone = deleted_ids([own] + others)
         taken = {r["id"] for r in own["records"] if r["kind"] == "recv"} | self._skipped
         best = None
         for o in others:
             for r in o["records"]:
-                if r["kind"] == "copy" and r["time"] > cleared and (best is None or r["time"] > best["time"]):
+                if r["kind"] == "copy" and r["time"] > cleared and r["id"] not in gone and (best is None or r["time"] > best["time"]):
                     best = r
         if best is None or best["id"] in taken or now - best["time"] > self.s["max_age"] * 60:
             return None
@@ -1299,6 +1313,20 @@ def clear_history(cfg, me, timeout=8.0):
             t = time.time()
         st.write([], round(t, 3), t)
         return {"ok": True, "others": [o.get("computer") for o in st.others()]}
+    return _timed(run, timeout)
+
+
+def delete_record(cfg, me, ident, timeout=8.0):
+    """Geçmişten tek kayıt: kendi dosyasından hemen silinir; başka bilgisayarın kaydı listeden hemen kalkar, onun
+    dosyasından orada kovmate çalışırken silinir (her bilgisayar yalnız kendi dosyasına yazar)."""
+    s = settings_of(cfg)
+
+    def run():
+        st = Store(resolve_folder(s["folder"]), me)
+        d = st.own()
+        st.write([r for r in d["records"] if r["id"] != ident], d.get("cleared"),
+                 deleted=[i for i in d.get("deleted") or [] if i != ident] + [ident])
+        return {"ok": True}
     return _timed(run, timeout)
 
 

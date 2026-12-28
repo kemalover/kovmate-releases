@@ -206,6 +206,12 @@ def report(core, cfg_path, minutes=30, now=None):
     paused = core.read_pause() if running else None
     if paused:
         found.insert(0, T("Otomatik geçişler duraklatılmış"))
+    ext = core.gnome_ext_state()
+    if ext and ext["missing"]:
+        names = {"edges": T("ekran kenarları"), "hotkeys": T("kısayollar"), "clipboard": T("uçan pano")}
+        found.append((T("GNOME eklentisi kapalı; çalışmayanlar: {0}") if ext["state"] == "off" else
+                      T("GNOME eklentisi oturum yeniden açılınca yüklenecek; o zamana kadar çalışmayanlar: {0}"))
+                     .format(", ".join(names[x] for x in ext["missing"])))
     state.append(T("Servis: {0}, açılışta başlatma {1}").format(T("çalışıyor") if running else T("durmuş"),
                                                                  T("açık") if core.svc_enabled() else T("kapalı")))
 

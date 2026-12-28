@@ -171,8 +171,9 @@ Kurulum şunları yapar:
 
 **Wayland notu:** Wayland'da uygulamalar imleç konumunu okuyamaz ve global kısayol
 kaydedemez. Bu işleri paketteki küçük GNOME eklentisi (`kovmate@local`) yapar.
-Eklenti ilk kez kurulduğunda veya güncellendiğinde **oturumu kapatıp açmak** gerekir;
-kurulum gerekirse bunu söyler. X11 oturumunda Alt+F2 → `r` → Enter ile GNOME'u yeniden
+Eklenti ilk kez kurulduğunda bir kez **oturumu kapatıp açmak** gerekir; sonraki güncellemeler
+oturum açıkken yüklenir. Yeniden oturum gerekiyorsa kurulum ve kovmate uygulaması bunu ve o zamana
+kadar neyin çalışmadığını söyler; acele etmeyin, uygun olduğunuzda yapın. X11 oturumunda Alt+F2 → `r` → Enter ile GNOME'u yeniden
 başlatmak da yeter.
 
 Dil: mesajlar, günlük, kovmate uygulaması ve yapılandırma açıklamaları Türkçe ya da İngilizce olabilir
@@ -498,7 +499,7 @@ bilgisayara taşınmaz. **Bu bilgisayarda ortak klasörü kullan** kutusunu kald
 - **Her kopyayı otomatik:** her Ctrl+C klasöre yazılır; diğer bilgisayara geçince (klavye ya da fare gelince) son 30
   dakika içinde kopyalanmışsa ve orada daha yeni bir kopya yoksa panoya alınır.
 - **Geçmiş:** bütün bilgisayarlarda toplam son 20 kayıt (kim kopyaladı, kim ne zaman aldı ya da yapıştırdı); liste
-  dolunca en eskisi silinir. Kayıttan yeniden kopyalanabilir. **Geçmişi temizle** bu bilgisayarın kayıtlarını hemen,
+  dolunca en eskisi silinir. Liste açıkken kendiliğinden yenilenir. Kayıttan yeniden kopyalanabilir, kayıtlar **Sil** ile tek tek silinir. **Geçmişi temizle** bu bilgisayarın kayıtlarını hemen,
   diğerlerininkini orada kovmate çalışırken siler.
 - Yalnız metin taşınır, en çok 20.000 karakter. Parola yöneticisinin işaretlediği kopyalar gönderilmez.
 - **Şifreleme** (Gelişmiş görünüm, varsayılan kapalı): klasöre başkaları da erişebiliyorsa açın, her bilgisayarda aynı
@@ -507,8 +508,8 @@ bilgisayara taşınmaz. **Bu bilgisayarda ortak klasörü kullan** kutusunu kald
 Kısayolların çalışmadığı yerler: yönetici olarak çalışan pencereler (Windows), uzak masaüstü / Citrix pencereleri,
 Ctrl+Insert / Shift+Insert'i tanımayan birkaç program. Kopyalarken seçim alınamazsa yalnız son 30 saniyede Ctrl+C ile
 kopyalanan metin gönderilir. Windows'ta AltGr = Ctrl+Alt olduğu için klavye düzeninizde AltGr+C / AltGr+V bir karakter
-yazıyorsa uygulama uyarır; kısayolu değiştirebilirsiniz. GNOME'da eklentinin yeni sürümü için bir kez oturumu kapatıp
-açın; GNOME dışındaki Linux masaüstlerinde yalnız otomatik seçenek çalışır (`wl-clipboard` ya da `xclip` gerekir).
+yazıyorsa uygulama uyarır; kısayolu değiştirebilirsiniz. GNOME'da eklenti henüz yüklenmediyse Uçan pano sayfası bir kez oturumu
+kapatıp açmanızı söyler; GNOME dışındaki Linux masaüstlerinde yalnız otomatik seçenek çalışır (`wl-clipboard` ya da `xclip` gerekir).
 Şirket bilgisayarlarında güvenlik yazılımı sanal tuş göndermeyi engelleyebilir.
 
 <a id="ortak-profil"></a>
@@ -531,6 +532,8 @@ Bilgisayarlarda ortak klasör yazılıysa yapılandırmayı dosya kopyalamadan t
 - **Diğer bilgisayarın dosyasını burada hazırladıysanız** (ör. Windows'ta Linux için), klasörde yoksa o da gönderilir; o bilgisayarın kendi gönderdiği dosyanın
   üstüne yazılmaz. Orada **Bu bilgisayar için hazırlanmış bir yapılandırma var** görünür: farklara bakıp alırsınız ya da **Buradaki kalsın** dersiniz. Hangi
   dosyaların gönderileceği **Dosyalar** listesinde yazar.
+- **Diğer bilgisayar kendi dosyasını değiştirip gönderdiyse** burada **“… yapılandırmasının yeni hâli var”** görünür (Ana sayfada da). Alınca yalnız buradaki kopya
+  yenilenir, bu bilgisayarın çalışması değişmez. Dosyalar listesinde ↓ işareti alınabilecek yeni hâli gösterir.
 - **Yeni kurulan bilgisayarda** Masamı kur ekranındaki **Ortak klasörden al** klasördeki yapılandırmayı getirir.
 
 <a id="servis"></a>

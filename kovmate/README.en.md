@@ -183,8 +183,9 @@ first installation: `--channel 2`.
 
 **Wayland note:** On Wayland, applications cannot read the pointer position or register global
 hotkeys. The small GNOME extension in the package (`kovmate@local`) does this. When the
-extension is installed or updated for the first time you need to **log out and back in**; the
-installer tells you if needed. In an X11 session restarting GNOME with Alt+F2 → `r` → Enter is
+extension is installed for the first time you need to **log out and back in** once; later updates
+are loaded while you stay logged in. If a new login is needed, the installer and the kovmate app say
+so and list what does not work until then; do it whenever it suits you. In an X11 session restarting GNOME with Alt+F2 → `r` → Enter is
 also enough.
 
 The installer chooses the right extension for the GNOME version: the new format for GNOME 45
@@ -511,7 +512,7 @@ the left menu; turn each computer on in its **Settings** tab.
 - **Every copy automatically:** every Ctrl+C is written to the folder; when you switch to the other computer (keyboard
   or mouse arrives) it is taken into the clipboard if it was copied within 30 minutes and there is no newer copy there.
 - **History:** the last 20 entries across all computers (who copied, who took or pasted it and when); when full the
-  oldest is deleted. Entries can be copied again. **Clear history** deletes this computer's entries at once and the
+  oldest is deleted. The list refreshes by itself while open. Entries can be copied again or removed one by one with **Delete**. **Clear history** deletes this computer's entries at once and the
   others' while kovmate runs there.
 - Only text is carried, up to 20,000 characters. Copies marked by a password manager are not sent.
 - **Encryption** (Advanced view, off by default): turn it on if others can reach the folder and enter the same password
@@ -520,7 +521,7 @@ the left menu; turn each computer on in its **Settings** tab.
 Where the shortcuts do not work: windows running as administrator (Windows), remote desktop / Citrix windows, a few
 programs that ignore Ctrl+Insert / Shift+Insert. If the selection cannot be copied, only text copied with Ctrl+C in the
 last 30 seconds is sent. On Windows AltGr = Ctrl+Alt, so if AltGr+C / AltGr+V types a character in your keyboard layout
-the app warns you; you can change the shortcut. On GNOME, log out and back in once for the new extension; on other Linux
+the app warns you; you can change the shortcut. On GNOME, if the extension is not loaded yet, the Flying clipboard page asks you to log out and back in once; on other Linux
 desktops only the automatic option works (needs `wl-clipboard` or `xclip`). Security software on company computers
 may block sending virtual keys.
 
@@ -544,6 +545,8 @@ If the computers have a shared folder set, the config can be carried over withou
 - **If you prepared the other computer's file here** (e.g. for Linux on Windows), it is sent too when the folder does not have one; a file that computer sent
   itself is not overwritten. There you see **A config has been prepared for this computer**: look at the differences and take it, or choose **Keep the one
   here**. The **Files** list shows which files will be sent.
+- **If the other computer changed and sent its own file**, you see **There is a newer configuration for …** here (also on the Home page). Taking it only refreshes
+  the copy here; how this computer works does not change. In the file list, ↓ marks a newer version you can take.
 - **On a newly installed computer**, **Take from the shared folder** on the Set up my desk screen brings in the config from the folder.
 
 <a id="servis"></a>
