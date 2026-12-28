@@ -835,6 +835,24 @@ def annotate_desktop(mons, desk):
         m.position, m.desk_key = tuple(desk[hit]["rect"]), desk[hit]["key"]
 
 
+def current_inputs():
+    """{seri no: girişin alt baytı}; okunamayan ve dahili ekranlar yok. Açık Ana sayfa, monitörü diğer bilgisayar
+    geçirdi mi diye bununla bakar (bu bilgisayara başka haber gelmez)."""
+    mons, close = get_monitors()
+    out = {}
+    try:
+        for m in mons:
+            if m.internal or not m.serial:
+                continue
+            try:
+                out[m.serial] = m.get_input() & 0xFF
+            except (DDCError, OSError):
+                pass
+    finally:
+        close()
+    return out
+
+
 def mirror_groups(mons):
     """Aynı görüntüyü gösteren ("çoğalt") monitör grupları: [[Monitor, ...], ...] (2+ üyeli)."""
     groups = {}

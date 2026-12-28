@@ -108,7 +108,14 @@
    "Aktar ortak klasör olmadan da çalışır (yer sorulur ya da iner); hazır monitör düzenlerinin simgeleri renkli",
    "Kurulum internete çıkmaz: Python kurulum paketinin içinde, kapalı ağdaki bilgisayara da kurulur",
    "Aynı konumda algılanan monitörler çizimde üst üste binmez, yan yana durur",
-   "Masamı düzenle › Monitörler'de ↑ ↓ ile monitörlerin sırası ve çizimdeki yeri değişir"
+   "Masamı düzenle › Monitörler'de ↑ ↓ ile monitörlerin sırası ve çizimdeki yeri değişir",
+   "Algılananlar kartı çoğaltma modunu açıkça yazar ve nasıl genişletileceğini söyler",
+   "Ana sayfa açıkken klavye, fare ya da monitör geçince masa kendiliğinden yenilenir",
+   "Diğer bilgisayar için hazırladığınız yapılandırma da ortak klasörle gönderilir; o bilgisayar almadan önce sorar",
+   "Bilgisayar panelindeki içe aktarma düğmesi o bilgisayarın dosya adını yazar",
+   "Uygulama ayarları dosyası içe aktarılırken çıkan “Kaynak bir adres ya da klasör yolu olmalı” hatası düzeldi",
+   "Güncelleme aralığı Elle seçiliyken de ayarlanır; Basit görünümde alanın yeri gösterilir",
+   "Ana sayfada geçiş sırasında kalan “girişi okunamadı” iletisi giderildi"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -148,7 +155,14 @@
    "Export also works without a shared folder (asks where to save, or downloads); monitor presets have coloured icons",
    "Setup never connects to the internet: Python is in the setup package, so it also installs on a computer in a closed network",
    "Monitors detected at the same position no longer overlap in the drawing; they are placed side by side",
-   "Arrange my desk › Monitors: ↑ ↓ change the order of the monitors and their place in the drawing"
+   "Arrange my desk › Monitors: ↑ ↓ change the order of the monitors and their place in the drawing",
+   "The detected card says clearly when duplicate mode is on and how to extend the desktop",
+   "With Home open, the desk refreshes by itself when the keyboard, mouse or a monitor switches",
+   "A config you prepared for the other computer is sent through the shared folder too; that computer asks before taking it",
+   "The import button in a computer's panel shows that computer's file name",
+   "Fixed the “The source must be an address or a folder path” error when importing an app settings file",
+   "The update interval can be set in Manual mode too; the Simple view shows where to find it",
+   "The “input could not be read” message no longer stays on the Home page after a switch"
   ]
  }
 }

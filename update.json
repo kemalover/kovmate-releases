@@ -1,10 +1,10 @@
 {
  "version": "26.12",
- "built": "2026-12-28T09:00:38Z",
+ "built": "2026-12-28T10:08:11Z",
  "date": "2026-12-26",
  "zip": {
   "file": "archive/kovmate-v26.12.zip",
-  "sha256": "b9e5d3c087a82fb624d8efb276d1e78f30d59260464d8135844057b1807b6985"
+  "sha256": "ab826d104ad2680219acd89719da4a3e828cf82f560e13dbc7ace2671dcb82c1"
  },
  "changes": {
   "tr": [
@@ -45,7 +45,14 @@
    "Aktar ortak klasör olmadan da çalışır (yer sorulur ya da iner); hazır monitör düzenlerinin simgeleri renkli",
    "Kurulum internete çıkmaz: Python kurulum paketinin içinde, kapalı ağdaki bilgisayara da kurulur",
    "Aynı konumda algılanan monitörler çizimde üst üste binmez, yan yana durur",
-   "Masamı düzenle › Monitörler'de ↑ ↓ ile monitörlerin sırası ve çizimdeki yeri değişir"
+   "Masamı düzenle › Monitörler'de ↑ ↓ ile monitörlerin sırası ve çizimdeki yeri değişir",
+   "Algılananlar kartı çoğaltma modunu açıkça yazar ve nasıl genişletileceğini söyler",
+   "Ana sayfa açıkken klavye, fare ya da monitör geçince masa kendiliğinden yenilenir",
+   "Diğer bilgisayar için hazırladığınız yapılandırma da ortak klasörle gönderilir; o bilgisayar almadan önce sorar",
+   "Bilgisayar panelindeki içe aktarma düğmesi o bilgisayarın dosya adını yazar",
+   "Uygulama ayarları dosyası içe aktarılırken çıkan “Kaynak bir adres ya da klasör yolu olmalı” hatası düzeldi",
+   "Güncelleme aralığı Elle seçiliyken de ayarlanır; Basit görünümde alanın yeri gösterilir",
+   "Ana sayfada geçiş sırasında kalan “girişi okunamadı” iletisi giderildi"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -85,13 +92,20 @@
    "Export also works without a shared folder (asks where to save, or downloads); monitor presets have coloured icons",
    "Setup never connects to the internet: Python is in the setup package, so it also installs on a computer in a closed network",
    "Monitors detected at the same position no longer overlap in the drawing; they are placed side by side",
-   "Arrange my desk › Monitors: ↑ ↓ change the order of the monitors and their place in the drawing"
+   "Arrange my desk › Monitors: ↑ ↓ change the order of the monitors and their place in the drawing",
+   "The detected card says clearly when duplicate mode is on and how to extend the desktop",
+   "With Home open, the desk refreshes by itself when the keyboard, mouse or a monitor switches",
+   "A config you prepared for the other computer is sent through the shared folder too; that computer asks before taking it",
+   "The import button in a computer's panel shows that computer's file name",
+   "Fixed the “The source must be an address or a folder path” error when importing an app settings file",
+   "The update interval can be set in Manual mode too; the Simple view shows where to find it",
+   "The “input could not be read” message no longer stays on the Home page after a switch"
   ]
  },
  "files": {
   "folder": "kovmate",
   "sha256": {
-   "data/BUILD": "d1f430d28cb1a7c5ce9a09463dc3da7bf339085e0ea3bec5edf89d4c1000055b",
+   "data/BUILD": "112685b8b87e075be12661b8142794e89433246b34ff9c54fcc4ec88e09f1490",
    "data/VERSION": "ecded27a6c811c2baef137a0bf34628bfdfe5b3ab91c4d967439de17d3bf6cdf",
    "data/gnome-extension/kovmate@local/extension.js": "c33ae577b430c3074475f846f911fa7fd81d74595045776c0c39146b42117841",
    "data/gnome-extension/kovmate@local/metadata.json": "f828f70139e577a39e62dd36a237f0af4546405a2c27f419bb63d154c535006e",
@@ -107,32 +121,32 @@
    "data/icons/kovmate-logo-text.svg": "79feabf6846036e2f90b81616815a8b6ef80b273f9bae6a2a0bd517cc61ea113",
    "data/icons/kovmate-logo.svg": "ead100827c9dd7ed9cd5215dbb59ab84a7fd129f8e22109645351d87433b7981",
    "data/install.html": "154790d2cfc6d2c99c586a8df1bb3f28d97114d60d473934b3783acdc423de11",
-   "data/lang.tr_en.json": "d4b6448efaa6f83940d56df6f3811af197385392713cb1b8684fed38f0399a63",
+   "data/lang.tr_en.json": "4497b06e7d97c93e9528c2f82c68343ccd8e6cd7ca6f93949806bee9cd722968",
    "data/linux/60-kovmate-i2c.rules": "d31d7aace6cd12cf4b2f1df38193c36b60dc7039cfabc76c87db01c4714c65d6",
    "data/linux/70-kovmate.rules": "664f56a9bbc652d96bd8788e0c9300af418fb648ac225b23f55eb1b27624dfe2",
    "data/linux/kovmate-setup.desktop": "f919c5082995814513e2eadbd764afbfc572b75b9169e1a126035e15426ce988",
    "data/linux/kovmate-uninstall.desktop": "c4ec65623b9b9398e0040c37ada7d6ebe08035016c158cb1e781ac4ad7fd6ad2",
    "data/linux/kovmate.service": "1718f9883863da1e2e83ea02b10c6d169ceeeef9e9e775b2187f8f8918a69437",
-   "data/setup_ui.html": "b884a7f4e24ab6eacc3d3ab58bc9d5516921b18003850fc8b7bb6b6bd4fd818f",
+   "data/setup_ui.html": "299d9b6dbf96b2895b9ac8c6c3b0b20d625776cc9a2eb380cb5de1a5946dcd23",
    "data/ui_layout.js": "4b26a1bf71fed55698ec037019a064f5adb4651dfb778f59d9de5314bcb49b15",
    "scripts/install-linux.sh": "546ef92c2fe3aee2db0ded6d82fd167fefc4b8e7483078a3bf5abfd2d141eba0",
    "scripts/install-windows.ps1": "dc92190cadf9b50eec1f827829e486335afaff76a200e76387637ced388bddbb",
    "scripts/install_server.py": "bc8a892cf3dd54c56204bbf0206e7f4692335c762655de650cea61690caf3ff0",
-   "scripts/kovmate.py": "b67cbf759268df36e02d977039165b01a8dc91eecde0785941f6c491b3f29b61",
+   "scripts/kovmate.py": "a11186351c66633ddfa8a7f0c86b2fbfef02ae25d8589ceda0bf0cae43f5d0e0",
    "scripts/kovmate_brief.py": "f526f7020f94e42abc5f9137518317a24b5dddf13079c75b7746d7d8d2f831fd",
    "scripts/kovmate_clipboard.py": "78d4f495659ab3f276486c67ee0f041a1cfafe36c7296ecb3f2080a0f049046d",
    "scripts/kovmate_history.py": "ee690b948494102952c4ff03a6251ebd6d1f72b78edfe083747ef178feccfcda",
    "scripts/kovmate_i18n.py": "01495328460d3e39aeb905e39674cc0a0084fa60f4f688eaebaab07f7e539e87",
-   "scripts/kovmate_monitor.py": "48ca73a3cd46cd1bdd084706c73b35e4b132715fccdf1320f4009815a5623096",
-   "scripts/kovmate_profile.py": "a26613ca9b2520e9b3e71309676b5972eb5b430182441c7c54483b425c0284ae",
-   "scripts/kovmate_setup.py": "7487590a95f27cccff58d318870350598c17d691f1bcc277c639361e0ba5ab19",
+   "scripts/kovmate_monitor.py": "d83227fc4243881c2fd67e3c9bf0a211e74837ec09525ddfdebe70aefcce21b3",
+   "scripts/kovmate_profile.py": "0384e1f3396d87fb49e98cd1dd80c22dfb3d66ad7d3833ce9a1d5c8c30ff0fdf",
+   "scripts/kovmate_setup.py": "7db82b9f8f2ddcec8909babdd5287b1476dc64acd5bce2736ad9194b35a12029",
    "scripts/kovmate_shared.py": "4f4018eed4495793d6f3081633a094b3108520e92ea9e95677186b492bbbb380",
    "scripts/kovmate_update.py": "0080ae1a49bfb5f11bd51f4f6da2fd35cbe4f92e1c1616062fa3ebd3fe98b2dd"
   }
  },
  "setup": {
   "file": "setup/kovmate-setup-v26.12.zip",
-  "sha256": "fe3efa61c8b414d97e81130d392ae2b57bb649a56769fb5af8e3d54c41b150bf"
+  "sha256": "9b07a51e02999f35cb800bfd3d25420490e5d3648a8b1a002b0c664d95988a34"
  },
  "method": "zip",
  "versions": [

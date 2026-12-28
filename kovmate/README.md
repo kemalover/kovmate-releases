@@ -527,7 +527,11 @@ Bilgisayarlarda ortak klasör yazılıysa yapılandırmayı dosya kopyalamadan t
 - Diğer bilgisayarda kovmate açılınca **Yeni yapılandırma var** görünür. **Farkları gör ve al** nelerin değişeceğini gösterir; **Al**'a basmadan hiçbir şey
   değişmez. Önceki yapılandırma Yapılandırma geçmişinde kalır.
 - İki bilgisayarda da değişiklik yapıldıysa hangisinin kalacağını siz seçersiniz.
-- Ortak yapılandırma taşınır; uygulama ayarları (dil, güncelleme, ortak klasörün yolu) taşınmaz. Her bilgisayarın kendi dosyası (bölgeler, ince ayarlar) klasörde yalnız yedek olarak durur.
+- Uygulama ayarları (dil, güncelleme, ortak klasörün yolu) taşınmaz. Her bilgisayarın kendi dosyası (bölgeler, ince ayarlar) klasörde yedek olarak durur.
+- **Diğer bilgisayarın dosyasını burada hazırladıysanız** (ör. Windows'ta Linux için), klasörde yoksa o da gönderilir; o bilgisayarın kendi gönderdiği dosyanın
+  üstüne yazılmaz. Orada **Bu bilgisayar için hazırlanmış bir yapılandırma var** görünür: farklara bakıp alırsınız ya da **Buradaki kalsın** dersiniz. Hangi
+  dosyaların gönderileceği **Dosyalar** listesinde yazar.
+- **Yeni kurulan bilgisayarda** Masamı kur ekranındaki **Ortak klasörden al** klasördeki yapılandırmayı getirir.
 
 <a id="servis"></a>
 

@@ -3104,13 +3104,21 @@ class SetupServer:
                 if r["ok"]:
                     self.log("profile", T("yapılandırma ortak klasöre gönderildi: {0}").format(r["folder"]))
                 return r
+            if act == "keep":
+                r = P.keep_own(self.cfg_path, req.get("own"))
+                if r["ok"]:
+                    self.log("profile", T("bu bilgisayar için hazırlanan yapılandırma alınmadı"))
+                return r
+            if act == "bundle":                      # ilk kurulum: klasördekiler yedek dosyası gibi incelenir
+                text = json.dumps({BUNDLE_KEY: 1, "files": P.folder_files(self.cfg_path)}, ensure_ascii=False)
+                return dict(bundle_inspect(text), text=text, ok=True)
             if act == "export":                      # elle dışa aktarılan dosya: indirme yerine ortak klasöre
                 import base64
                 r = P.export_file(self.cfg_path, str(req.get("name") or ""), base64.b64decode(req.get("data") or ""))
                 self.log("export", T("ortak klasöre dışa aktarıldı: {0}").format(r["path"]))
                 return dict(r, ok=True)
             if act == "take":
-                r = P.take(self.cfg_path, req.get("seen"))
+                r = P.take(self.cfg_path, req.get("seen"), req.get("own"))
                 if r.get("taken"):
                     if core.activation_gated(self.cfg_dir) and (core.activation_state(self.cfg_path) or {}).get("state") in (None, "blocked"):
                         core.activate(self.cfg_path)
@@ -3150,6 +3158,14 @@ class SetupServer:
         if path == "/api/heartbeat":
             # sayfa açıkken servis kendiliğinden güncellediyse sayfa yeni sürüme geçer
             return {"ok": True, "ready": kovmate_update.ready_version() if kovmate_update else None}
+        if path == "/api/desk_stamp":          # Ana sayfa: servis masada değişiklik gördü mü (ucuz, donanıma gidilmez)
+            out = {"stamp": core.read_desk_stamp()}
+            if req.get("monitors") and kovmate_monitor:
+                try:
+                    out["inputs"] = kovmate_monitor.current_inputs()
+                except Exception:              # okunamadı: sayfa bildiğini göstermeyi sürdürür
+                    pass
+            return out
         if path == "/api/quit":
             self.stop.set()
             return {"ok": True}
@@ -3381,9 +3397,9 @@ class SetupServer:
                 prefs["shared_folder"] = core._app_value("shared_folder", prefs["shared_folder"])
             if "shared_folder_enabled" in prefs:
                 prefs["shared_folder_enabled"] = False if prefs["shared_folder_enabled"] is False else None
-            if "update_source" in prefs and kovmate_update:
+            if kovmate_update and str(prefs.get("update_source") or "").lower() != "internet":      # "internet" = hazır site
                 try:
-                    kovmate_update.clean_source(prefs["update_source"])
+                    kovmate_update.clean_source(prefs.get("update_source"))
                 except kovmate_update.UpdateError as e:
                     raise SetupError(str(e))
             if prefs.get("keys_layout") not in (None, "frames", "table"):

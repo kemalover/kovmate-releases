@@ -3171,6 +3171,7 @@ class DisplayManager:
                     LOG.warning(T("Ekran '%s' geçirilemedi: %s"), name, e)
         if done:
             LOG.info(T("Ekranlar: %s"), ", ".join(done))
+            note_desk()
         if same:
             (LOG.debug if quiet else LOG.info)(
                 T("Ekranlar zaten doğru girişte, komut gönderilmedi: %s"), ", ".join(same))
@@ -3299,6 +3300,8 @@ class App:
 
     def _on_conn(self, slot, linked):
         self.events.put(("conn", slot, linked))
+        if self._service:
+            note_desk()
 
     # --- Hızlı Geçiş tuşlarını yakalama (quick_switch_mode = "control") ---
     def _on_event(self, slot, fidx, func, data):
@@ -4364,6 +4367,7 @@ class App:
                         notif_ok = prepare(self.rx.receiver_slots())
                     else:
                         self.events.put(("conn", a, True))
+                        note_desk()
 
                 if not notif_ok and getattr(self.rx, "recv", True):
                     notif_ok = self.rx.enable_connection_notifications()    # yeni takılan alıcı meşguldü
@@ -5167,6 +5171,29 @@ def _write_moves(d):
         os.replace(tmp, moves_path())
     except OSError:
         pass
+
+
+def desk_stamp_path():
+    return os.path.join(os.path.dirname(seen_path()), "desk_changed")
+
+
+def note_desk():
+    """Masa değişti (klavye/fare bağlandı ya da ayrıldı, monitör geçti): açık Ana sayfa bu damgayı izler ve kendini
+    yeniler. Yalnız dosyanın zamanı kullanılır; monitörler sürekli yoklanmaz."""
+    try:
+        os.makedirs(os.path.dirname(desk_stamp_path()), exist_ok=True)
+        with open(desk_stamp_path(), "w", encoding="ascii") as f:
+            f.write("%.3f" % time.time())
+    except OSError:
+        pass
+
+
+def read_desk_stamp():
+    try:
+        with open(desk_stamp_path(), encoding="ascii") as f:
+            return f.read(32)
+    except (OSError, ValueError):
+        return ""
 
 
 def note_sent(role, what="sent", channel=0):

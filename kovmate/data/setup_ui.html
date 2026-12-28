@@ -2011,9 +2011,27 @@ async function loadHw(force) {
 }
 // Geçiş çoğunlukla klavye tuşuyla yapılır, sayfanın haberi olmaz: Ana sayfa açılınca, sekmeye dönünce ve fare bir süre sonra yeniden
 // bu sayfada hareket edince (diğer bilgisayardan dönüş) masa yeniden okunur. Sürekli yoklama yok: monitör okumak yavaştır.
+// Döner: okuma başladı mı.
 function refreshDesk(minAge) {
-  if (S.page !== "home" || !S.booted || document.hidden || fresh() || jobBusy() || S.deskPick || S.favEdit || document.querySelector(".popmenu") || Date.now() - (S.hwAt || 0) < minAge) return;
-  loadHw(false);
+  if (S.hwBusy || S.page !== "home" || !S.booted || document.hidden || fresh() || jobBusy() || S.deskPick || S.favEdit || document.querySelector(".popmenu") || Date.now() - (S.hwAt || 0) < minAge) return false;
+  loadHw(false); return true;
+}
+// Servis klavye/fare gelip gidince ya da monitör geçince damga yazar; Ana sayfa açıkken bu damgaya bakılır (donanıma gidilmez).
+// Değişince iki kez okunur: cihazlar hemen, diğer bilgisayarın geçirdiği monitör birkaç saniye sonra yerine oturur.
+// Monitörü diğer bilgisayar geçirince buraya haber gelmez (kullanıcı: "bir sure tum monitorler linuxta gorunuyordu"): yalnız
+// başka bilgisayarı gösteren monitör varken girişler okunur; geçişten sonraki dakikada 4 sn'de, sonra 10 sn'de bir.
+async function watchDesk() {
+  if (S.watching || S.page !== "home" || !S.booted || document.hidden || S.closed || S.moving || fresh()) return;
+  const n = Date.now(), now = S.hwBusy || jobBusy() ? [] : deskMons().map(monitorNow).filter(Boolean), away = now.some((r) => r.ch && r.ch !== S.thisCh);
+  // girişi okunamayan monitör (geçiş anında olur) yeniden okunur; hiç okunamayan monitör için dakikada bir bakılır
+  const look = (away || now.some((r) => !r.off && !r.input)) && n - Math.max(S.hwAt || 0, S.deskRead || 0) >= (n - (S.deskMoved || 0) < 60000 ? 4000 : away ? 10000 : 60000);
+  let r; S.watching = true;
+  try { r = await api("/api/desk_stamp", { monitors: look }); } catch (e) { return; } finally { S.watching = false; }
+  if (look) S.deskRead = Date.now();
+  if (S.deskStamp !== undefined && r.stamp !== S.deskStamp) { S.deskDue = [n + 1500, n + 6000]; S.deskMoved = n; }
+  S.deskStamp = r.stamp;
+  if (r.inputs && ((S.hw || {}).monitors || []).some((m) => m.serial in r.inputs && r.inputs[m.serial] !== m.input_code)) { S.deskDue = [n]; S.deskMoved = n; }
+  if ((S.deskDue || []).length && n >= S.deskDue[0] && refreshDesk(0)) S.deskDue.shift();
 }
 let lastMove = Date.now();
 document.addEventListener("pointermove", () => { const n = Date.now(), away = n - lastMove > 3000; lastMove = n; if (away) refreshDesk(5000); }, { passive: true });
@@ -2266,7 +2284,10 @@ function monitorNow(m) {
   const hw = S.hw; if (!hw || hw.error) return null;
   const e = (hw.monitors || []).find((x) => x.serial && m.match && String(x.serial).toLowerCase() === String(m.match).toLowerCase());
   if (!e) return { off: true };
-  if (!e.input) return { input: null, err: e.error };
+  // Monitör geçerken (bazıları diğer girişteyken de) girişini bildiremez: buradan geçirildiyse geçirildiği yer gösterilir
+  const sent = (S.deskSent || {})[m.match];
+  if (!e.input) return sent && (m.inputs || {})[sent] ? { input: m.inputs[sent], ch: sent, sent: true, err: e.error } : { input: null, err: e.error };
+  if (sent) delete S.deskSent[m.match];
   const is = [e.input_key, e.input].filter(Boolean).map((v) => String(v).toLowerCase());
   const ch = Object.keys(m.inputs || {}).find((k) => is.includes(String(m.inputs[k]).toLowerCase()));
   return { input: e.input_key || e.input, ch: ch ? Number(ch) : null };
@@ -2299,7 +2320,8 @@ function deskGo(kind, key, c) {
   if (kind === "mon") {
     const m = M().monitors.find((x) => x.match === key);
     // bu bilgisayarda monitör kalmazsa klavye ve fareyi `display set` kendisi geçirir (2.1-rc14)
-    runCmd("display", { sub: "set", monitor: m.match, input: m.inputs[c.channel] }, { title: T("{0} → {1} (kanal {2})", m.name, c.name, c.channel), after: deskAfter() });
+    runCmd("display", { sub: "set", monitor: m.match, input: m.inputs[c.channel] }, { title: T("{0} → {1} (kanal {2})", m.name, c.name, c.channel),
+      after: (j) => { if ((j.results || []).every((r) => r.rc === 0)) (S.deskSent = S.deskSent || {})[m.match] = c.channel; deskAfter()(); } });
   } else {
     // kind "both": klavye ve fare birlikte (Basit'te tek bağlantı)
     // birlikte geçiyorlarsa (ya da diğeri zaten oradaysa) hedefte monitör yoksa varsayılan monitör de
@@ -2344,13 +2366,14 @@ function deskCard() {
     const c = r.ch ? comp(r.ch) : null;
     let big, small;
     if (r.off) { big = T("Bu bilgisayarda görünmüyor"); small = ""; }
-    else if (!r.input) { big = T("Girişi okunamadı"); small = adv() ? (r.err || "") : ""; }
+    else if (!r.input) { big = T("Girişi okunamadı"); small = ""; }
     else if (!c) { big = T("Bilinmeyen giriş"); small = INPUT_NAME[r.input] || r.input; }
     else { big = c.name; small = T("kanal {0}", c.channel) + " · " + (INPUT_NAME[r.input] || r.input); }
     const targets = r.off ? [] : pcs.filter((x) => x.channel !== r.ch && (m.inputs || {})[x.channel]);
-    const tip = r.off ? T("Bu monitör bu bilgisayara bağlı değil; buradan geçirilemez.")
+    const tip = (r.off ? T("Bu monitör bu bilgisayara bağlı değil; buradan geçirilemez.")
       : !targets.length ? T("Bu monitörde başka bilgisayarın girişi tanımlı değil.")
-      : targets.length === 1 ? T("Tıklayın: {0} (kanal {1}) bilgisayarına geçir", targets[0].name, targets[0].channel) + (deskFollow(m, targets[0]) ? " " + T("Klavye ve fare de geçer.") : "") : T("Tıklayın: hangi bilgisayara geçsin?");
+      : targets.length === 1 ? T("Tıklayın: {0} (kanal {1}) bilgisayarına geçir", targets[0].name, targets[0].channel) + (deskFollow(m, targets[0]) ? " " + T("Klavye ve fare de geçer.") : "") : T("Tıklayın: hangi bilgisayara geçsin?"))
+      + (r.err ? " " + T("Monitör girişini şu an bildirmiyor; kendiliğinden yeniden okunur.") + (adv() ? " (" + r.err + ")" : "") : "");
     rowOf(m).append(h("button", { class: "hmon", title: tip, "aria-label": `${m.name}: ${big}. ${tip}`, disabled: busy || !targets.length ? "" : null,
       style: { "--cc": c ? ccolor(c.channel) : "var(--c0)" }, onclick: (e) => deskClick(e, "mon", m.match, targets) },
       h("div", { class: "scr" }, h("b", {}, big), small ? h("small", {}, small) : null),
@@ -2617,8 +2640,8 @@ function pageHome() {
     h("button", { class: "btn small", onclick: () => go("save") }, T("Dosyalar ve Aktarma"))));
   if (S.dirty && !fresh()) wrap.append(h("div", { class: "note warn" }, dirtyText(), " ", dirtyBtn("btn small primary"), " ", changesBtn()));
   if (i && i.paused) wrap.append(pauseNote(i.paused));
-  const pf = !fresh() && profOn() && S.prof && ["new", "conflict"].includes(S.prof.state) ? S.prof : null;
-  if (pf) wrap.append(h("div", { class: "note info", id: "profnote" }, h("b", {}, T("Yeni yapılandırma var")), ": " + T("{0} ortak klasöre gönderdi.", profFrom(pf)), " ",
+  const pn0 = !fresh() && profOn() && S.prof || {}, pf = ["new", "conflict"].includes(pn0.state) ? pn0 : pn0.prepared || null;
+  if (pf) wrap.append(h("div", { class: "note info", id: "profnote" }, h("b", {}, pf === pn0 ? T("Yeni yapılandırma var") : T("Bu bilgisayar için hazırlanmış bir yapılandırma var")), ": " + T("{0} ortak klasöre gönderdi.", profFrom(pf)), " ",
     h("button", { class: "btn small primary", onclick: () => go("save") }, T("Göster"))));
   // 2.1-rc44: klavye/fare hafızasındaki işaret, başka bilgisayarda daha yeni ortak profil gösteriyor
   const pn = !fresh() && !pf && S.hw && !S.hw.error ? (S.hw.profile_newer || []) : [];
@@ -3465,7 +3488,9 @@ function updateCard() {
   card.append(h("div", { class: "lbl", style: { margin: "14px 0 4px" } }, T("Ne zaman güncellensin?")), h("div", { class: "opts", id: "updmodes" },
     opt("manual", T("Elle"), T("Sayfa açılınca yeni sürüm varsa haber verilir; yalnız siz isteyince kurulur.")),
     opt("auto", T("Otomatik ({0})", updEvery(u.period)), T("Servis bu aralıkla yeni sürüme bakar, varsa kendiliğinden kurar. Kurulurken geçişler kısa süre durur."))));
-  if (u.mode === "auto" && adv()) card.append(periodRow(u));
+  // kullanıcı: "linuxta guncelleme sikligini ayarlayamiyorum. gunde 1 diye kaliyor": alan Elle'de de görünür; Basit'te yolu yazar
+  card.append(adv() ? periodRow(u) : h("div", { class: "hint keep", id: "updperiodhint", style: { margin: "8px 0 0 26px" } }, T("Denetim aralığı Gelişmiş görünümde değiştirilir."), " ",
+    h("button", { class: "btn small", onclick: () => setLevel("advanced") }, T("Gelişmiş görünüme geç"))));
   const busy = S.updChecking || jobBusy();
   card.append(h("div", { class: "row", style: { marginTop: "12px" } },
     h("button", { class: "btn" + (u.newer ? "" : " primary"), id: "updcheck", onmousedown: (e) => e.preventDefault(), disabled: busy || !(S.updSrc != null ? S.updSrc : now === "own" ? u.own : u.source).trim() ? "" : null, onclick: checkUpdate }, S.updChecking ? T("Denetleniyor…") : T("Şimdi denetle")),
@@ -4100,6 +4125,15 @@ function ffSuggest(c) {
     ff.value === "laptop" ? T("Bu bilgisayar dizüstü görünüyor ({0}).", ff.reason) : T("Bu bilgisayar masaüstü görünüyor ({0}).", ff.reason), " ",
     h("button", { class: "btn small", onclick: () => { c.form_factor = ff.value; changed(); } }, ff.value === "laptop" ? T("Dizüstü yap") : T("Masaüstü yap")));
 }
+// kullanıcı: "File name olarak mx-edge-switch geldi ... open dialog boxta bu isim gorunsun". Tarayıcı, açma penceresinin dosya adı
+// kutusuna yazdırmaz; ad dosya türü satırında görünür, son kullanılan klasör de tarayıcının genel klasöründen ayrı hatırlanır (id)
+async function pickConfig(file, c, fallback) {
+  if (typeof window.showOpenFilePicker !== "function") { fallback.click(); return; }
+  let f;
+  try { f = await (await window.showOpenFilePicker({ id: "kovmate-config", types: [{ description: file, accept: { "text/plain": [".toml", ".txt"] } }] }))[0].getFile(); }
+  catch (e) { if (e.name !== "AbortError") fallback.click(); return; }
+  await importToComputer(f, c);
+}
 function computerPanel(c) {
   const box = h("div", { class: "card" });
   box.append(h("div", { class: "sectiontitle" }, h("h2", {}, c.name), h("span", { class: "chip" }, h("span", { class: "dot", style: { background: ccolor(c.channel) } }), T("Kanal ") + c.channel)));
@@ -4117,15 +4151,15 @@ function computerPanel(c) {
     h("label", { class: "chk" }, h("input", { type: "checkbox", checked: c.enabled, disabled: c.channel === S.thisCh ? "" : null,
       onchange: (e) => { c.enabled = e.target.checked; changed(); } }), T("Bu bilgisayar kullanılıyor")),
     h("div", { class: "hint" }, T("Kapatılınca bu kanala giden bölge, kısayol ve tuşlar devre dışı kalır ama silinmez (ör. bilgisayar geçici olarak yoksa)."))));
-  const st = c.stamp;
+  const st = c.stamp, file = (S.preview[String(c.channel)] || {}).file || "config_<Ad>.toml";
   const fin = h("input", { type: "file", accept: ".toml,.txt,text/plain", style: { display: "none" } });
   fin.addEventListener("change", async (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) await importToComputer(f, c); });
   box.append(h("div", { class: "field" }, h("label", {}, T("Yapılandırma dosyası")),
-    h("div", { class: "hint" }, st ? T("Okunan dosya: rev {0} · {1} · yazan {2}", st.rev, (st.tarih || "").slice(0, 16).replace("T", " "), st.yazan || "?")
+    h("div", { class: "hint" }, st ? T("Okunan dosya: rev {0} · {1} · yazan {2}", st.rev, (st.date || "").slice(0, 16).replace("T", " "), st.writer || "?")
       : c.base_hash ? T("Okunan dosya damgasız (elle yazılmış ya da eski sürüm).")
-      : c.channel === S.thisCh ? T("Bu bilgisayarın config_<Ad>.toml'u henüz yok.") : T("Bu bilgisayarın config_<Ad>.toml'u henüz içe aktarılmadı.")),
-    h("div", { class: "row" }, h("button", { class: "btn small", onclick: () => fin.click() }, T("config_<Ad>.toml içe aktar…")), fin),
-    h("div", { class: "hint" }, T("Ya da dosyayı soldaki çizimde bu bilgisayarın üzerine sürükleyip bırakın. O bilgisayardaki dosya: {0}", configDirFor(c) + "config_<Ad>.toml"))));
+      : c.channel === S.thisCh ? T("{0} henüz yok.", file) : T("{0} henüz içe aktarılmadı.", file)),
+    h("div", { class: "row" }, h("button", { class: "btn small", id: "cfgimport", title: T("Seçilecek dosya: {0}", file), onclick: () => pickConfig(file, c, fin) }, T("{0} içe aktar…", file)), fin),
+    h("div", { class: "hint" }, T("Ya da dosyayı soldaki çizimde bu bilgisayarın üzerine sürükleyip bırakın. O bilgisayardaki dosya: {0}", configDirFor(c) + file))));
   if (S.thisCh !== c.channel) {
     box.append(h("div", { class: "row" },
       h("button", { class: "btn small", onclick: () => { S.thisCh = c.channel; changed(); } }, T("Bu bilgisayar bu")),
@@ -4246,7 +4280,10 @@ function detectCard() {
   card.append(ddcHelp(d));
   for (const g of d.mirror || []) {
     const names = g.map((k) => { const m = M().monitors.find((x) => x.match && x.match === k); return m ? m.name : k; });
-    card.append(h("div", { class: "note warn" }, T("Monitörler çoğalt modunda (aynı görüntü): {0}. Bu bilgisayar onları tek ekran sayar. Geçişlerde yalnız yapılandırmada yazan monitörler geçer; diğeri bu bilgisayarın görüntüsünü göstermeye devam eder.", names.join(", "))));
+    // çoğaltma kullanıcının seçimi olabilir: uyarı değil bilgi (kullanıcı: "Eger oyle ise onu acik yazsak daha mi iyi olur?")
+    card.append(h("div", { class: "note mirrornote" }, T("Çoğaltma açık: {0} aynı görüntüyü gösteriyor. Bu yüzden kenar ve köşelerde tek ekran sayılırlar. Geçişte yalnız yapılandırmada yazan monitör geçer, diğeri bu bilgisayarın görüntüsünde kalır.", names.join(", ")), " ",
+      S.os === "windows" ? T("Ayrı ekran olarak kullanmak isterseniz Win+P tuşlarına basıp Genişlet'i seçin, sonra yeniden algılatın.")
+        : T("Ayrı ekran olarak kullanmak isterseniz sistemin Ekranlar ayarında Ekranları Birleştir'i seçin, sonra yeniden algılatın.")));
   }
   if (d.monitors.length) {
     const tb = h("table", { class: "t" }, h("tr", {}, h("th", {}, T("Monitör")), h("th", {}, T("Seri numarası")), h("th", {}, T("Şu an gösterdiği giriş")), h("th", {}, "")));
@@ -4265,7 +4302,8 @@ function detectCard() {
   }
   if (d.screens && d.screens.length && S.thisCh && comp(S.thisCh)) {
     card.append(h("div", { class: "row", style: { marginTop: "10px" } },
-      h("span", {}, T(`Bu bilgisayarın masaüstü: {0} ekran (`, d.screens.length) + d.screens.map((q) => `${q[2]}×${q[3]} @ ${q[0]},${q[1]}`).join("; ") + ")"),
+      h("span", { class: "deskline" }, ((l) => l.length === 1 ? T("Masaüstü tek ekran: {0}.", l[0]) : T("Masaüstü {0} ekrandan oluşuyor: {1}.", l.length, l.join(", ")))(
+        d.screens.map((q) => `${q[2]}×${q[3]}`).map((s, i) => d.screens.length > 1 && i === d.primary ? T("{0} (ana ekran)", s) : s))),
       h("button", { class: "btn small", onclick: () => { applyDetectedScreens(); } }, T("Kenar ve köşeler sayfasına uygula"))));
   }
   return card;
@@ -5809,7 +5847,7 @@ function peekRow(f, st, mine) {
   return out;
 }
 function configDirFor(c) {
-  return c.os === "windows" ? "%LOCALAPPDATA%\\kovmate\\" : "~/.config/kovmate/";
+  return c.os === "windows" ? "%LOCALAPPDATA%\\kovmate\\config\\" : "~/.config/kovmate/config/";
 }
 // 26.12 (kullanıcı: "configlerde ortak klasore kopyalayayim ve buradan alabilsin bilgisayarlar"): kaydedilmiş profil ortak
 // klasöre gönderilir, diğer bilgisayar farkları görüp Al ile uygular. Hiçbir profil onaysız uygulanmaz
@@ -5839,22 +5877,34 @@ function profDialog(title, body, okLabel, onOk) {
       h("button", { class: "btn", onclick: close }, T("Vazgeç")),
       h("button", { class: "btn primary", id: "profok", onclick: () => { if (onOk() !== false) close(); } }, okLabel)))));
 }
-function takeProfile() {
-  const p = S.prof;
-  const body = h("div", {}, h("p", {}, T("Ortak klasördeki yapılandırma ({0}) bu bilgisayara uygulanır. Bugünkü yapılandırma Yapılandırma geçmişinde kalır; istediğinizde geri dönebilirsiniz.", profFrom(p))),
+// own: yalnız bu bilgisayar için hazırlanan dosya; değilse ortak yapılandırma, varsa hazırlanan dosya da seçilebilir
+function takeProfile(own) {
+  const p = S.prof, q = p.prepared;
+  const lead = (x) => h("p", {}, T("Ortak klasördeki yapılandırma ({0}) bu bilgisayara uygulanır. Bugünkü yapılandırma Yapılandırma geçmişinde kalır; istediğinizde geri dönebilirsiniz.", profFrom(x)));
+  if (own) {
+    profDialog(T("Bu bilgisayar için hazırlanan yapılandırmayı al"), h("div", {}, lead(q), h("div", { class: "subhead" }, T("Değişecekler")), profChanges(q)), T("Al"), () => { doTake(null, q); });
+    return;
+  }
+  const both = q ? h("input", { type: "checkbox", id: "profboth", checked: true }) : null;
+  const body = h("div", {}, lead(p),
     p.state === "conflict" ? h("div", { class: "note warn" }, T("Bu bilgisayarda da gönderilmemiş değişiklikler var; alınca yerlerine klasördekiler geçer.")) : null,
-    h("div", { class: "subhead" }, T("Değişecekler")), profChanges(p));
-  profDialog(T("Ortak klasördeki yapılandırmayı al"), body, T("Al"), () => { doTake(p); });
+    h("div", { class: "subhead" }, T("Değişecekler")), profChanges(p),
+    q ? [h("label", { class: "chk", style: { marginTop: "10px" } }, both, T("Bu bilgisayar için hazırlanan dosyayı da al ({0})", profFrom(q))), profChanges(q)] : null);
+  profDialog(T("Ortak klasördeki yapılandırmayı al"), body, T("Al"), () => { doTake(p, both && both.checked ? q : null); });
 }
-async function doTake(p) {
-  const r = await profApi("take", { seen: p.hash, restart: S.restart && !(S.info && S.info.running === false) });
+async function keepOwn() {
+  const r = await profApi("keep", { own: S.prof.prepared.hash });
+  if (r.ok) { toast(T("Bu bilgisayardaki dosya kaldı; hazırlanan dosya Yapılandırma geçmişinde."), 4000); loadHistory(); }
+}
+async function doTake(p, own) {
+  const r = await profApi("take", { seen: p ? p.hash : null, own: own ? own.hash : null, restart: S.restart && !(S.info && S.info.running === false) });
   if (r.taken) {
     await reloadState(); refreshInfo(); loadHistory();
     if (r.restart && !r.restart.ok) modal(T("Yapılandırma alındı"), h("div", {}, h("div", { class: "note warn" }, T("Yapılandırma alındı ama servis yeniden başlatılamadı; Servis sayfasından yeniden başlatın.")), moreBox(outLines(r.restart.output))), { key: "save" });
     else toast(r.restart ? T("Yapılandırma alındı; servis yeni yapılandırmayla çalışıyor.") : T("Yapılandırma alındı."), 4000);
   } else if (r.check) modal(T("Yapılandırma alınmadı"), h("div", {}, h("div", { class: "note warn" },
     T("Klasördeki yapılandırma bu bilgisayarın kendi yapılandırmasıyla birlikte çalışmıyor (ör. burada kullanılan bir monitör orada silinmiş). Hiçbir şey değiştirilmedi.")), moreBox(outLines(r.check))), { key: "save" });
-  else if (r.state === "new" || r.state === "conflict") toast(T("Klasördeki yapılandırma bu arada değişti; farklara yeniden bakın."), 6000);
+  else if (r.state === "new" || r.state === "conflict" || r.prepared) toast(T("Klasördeki yapılandırma bu arada değişti; farklara yeniden bakın."), 6000);
 }
 async function sendProfile(replace) {
   const r = await profApi("send", replace ? { replace } : {});
@@ -5879,9 +5929,9 @@ function profCard() {
     h("button", { class: "btn small", onclick: openSharedFolder }, T("Ayarlar"))));
   const busy = S.profBusy ? "" : null, wait = S.dirty || S.profBusy ? "" : null;
   const send = (label, primary, fn) => h("button", { class: "btn small" + (primary ? " primary" : ""), disabled: wait, onclick: fn || (() => sendProfile()) }, label);
-  const take = h("button", { class: "btn small primary", id: "proftake", disabled: wait, onclick: takeProfile }, T("Farkları gör ve al…"));
+  const take = h("button", { class: "btn small primary", id: "proftake", disabled: wait, onclick: () => takeProfile() }, T("Farkları gör ve al…"));
   const st = { empty: () => h("div", {}, T("Klasörde henüz yapılandırma yok."), " ", send(T("Ortak klasöre gönder"), true)),
-    same: () => h("div", { class: "note ok" }, T("Bu bilgisayarın yapılandırması ortak klasördekiyle aynı."), p.backup_old ? [" ", T("Bu bilgisayarın kendi dosyasının yedeği eski."), " ", send(T("Yedeği yenile"))] : null),
+    same: () => h("div", { class: "note ok" }, T("Bu bilgisayarın yapılandırması ortak klasördekiyle aynı."), (p.files || []).some((f) => f.state === "send") ? [" ", T("Gönderilecek dosya var."), " ", send(T("Ortak klasöre gönder"))] : null),
     ahead: () => h("div", {}, h("div", {}, T("Buradaki değişiklikler henüz ortak klasörde değil."), " ", send(T("Ortak klasöre gönder"), true)), h("details", { class: "more" }, h("summary", {}, T("Gönderilecek değişiklikler")), profChanges(p))),
     new: () => h("div", { class: "note info" }, h("b", {}, T("Yeni yapılandırma var")), ": " + profFrom(p) + " ", take),
     conflict: () => h("div", { class: "note info" }, h("b", {}, T("Klasördeki ve buradaki yapılandırma farklı.")), " ", T("Klasördeki: {0}. Hangisi kalsın?", profFrom(p)),
@@ -5889,11 +5939,22 @@ function profCard() {
     unsaved: () => h("p", { class: "hint" }, T("Yapılandırma ilk kayıttan sonra gönderilebilir.")),
     error: () => h("div", { class: "note warn" }, p.problem) }[p.state];
   if (st) box.append(h("div", { id: "profstate", style: { margin: "8px 0" } }, st()));
-  if (S.dirty && ["empty", "ahead", "new", "conflict"].includes(p.state)) box.append(h("p", { class: "hint" }, T("Kaydedilmemiş değişiklikler var: önce kaydedin ya da geri alın.")));
+  // kullanıcı: "Diger bilgisayar icin olan konfig dosyasinin da aktarilip aktarilmayaci ... tanimli degil"
+  if (p.prepared) box.append(h("div", { class: "note info", id: "profown" }, h("b", {}, T("Bu bilgisayar için hazırlanmış bir yapılandırma var")), ": " + profFrom(p.prepared),
+    h("div", { class: "row", style: { marginTop: "6px" } }, h("button", { class: "btn small primary", id: "proftakeown", disabled: wait, onclick: () => takeProfile(true) }, T("Farkları gör ve al…")),
+      h("button", { class: "btn small", id: "profkeep", disabled: wait, onclick: keepOwn }, T("Buradaki kalsın")))));
+  if (p.files) {
+    const say = { send: T("gönderilecek"), same: T("klasördekiyle aynı"), newer: T("klasördeki farklı"), prepared: T("klasörde bu bilgisayar için hazırlanan var"),
+      theirs: T("klasörde o bilgisayarın kendi dosyası var, üstüne yazılmaz"), missing: T("bu bilgisayarda yok, gönderilmez") };
+    box.append(h("div", { class: "subhead" }, T("Dosyalar")), h("div", { id: "proffiles" }, p.files.map((f) => h("div", { style: { display: "flex", gap: "8px", margin: "6px 0" } },
+      stBadge({ send: "chg", same: "same" }[f.state] || "off"), h("div", { style: { minWidth: "0" } }, h("span", { class: "mono", style: { overflowWrap: "anywhere" } }, f.name),
+        h("div", { class: "hint", style: { margin: "0" } }, (f.own ? T("bu bilgisayar") + " · " : "") + say[f.state]))))));
+  }
+  if (S.dirty && (p.prepared || ["empty", "ahead", "new", "conflict"].includes(p.state))) box.append(h("p", { class: "hint" }, T("Kaydedilmemiş değişiklikler var: önce kaydedin ya da geri alın.")));
   box.append(h("div", { class: "row" },
     tick({ checked: !!p.auto, disabled: busy, onchange: (e) => profApi("settings", { auto: e.target.checked }) }),
     h("button", { class: "btn small", id: "profrefresh", disabled: busy, onclick: () => profApi("status") }, S.profBusy ? T("Kontrol ediliyor…") : T("Kontrol et"))),
-    h("p", { class: "hint" }, T("Ortak yapılandırma taşınır. Bu bilgisayarın kendi dosyası (bölgeler, ince ayarlar) klasörde yalnız yedek olarak durur; diğer bilgisayarın dosyasının yerine geçmez.")));
+    h("p", { class: "hint" }, T("Diğer bilgisayarın dosyasını burada hazırladıysanız, klasörde yoksa o da gönderilir; o bilgisayarda kovmate alınıp alınmayacağını sorar.")));
   return box;
 }
 // Kaydedildi penceresinde: kendiliğinden gönderme ya da tek düğme
@@ -6224,6 +6285,16 @@ async function wizImport(file) {
   catch (e) { toast(e.message, 6000); return; }
   render();
 }
+// ilk kurulum: diğer bilgisayarın ortak klasöre gönderdiği dosyalar, yedek dosyası gibi
+async function wizShared() {
+  if (!sharedFolderVal()) { openSharedFolder(); return; }
+  const w = S.wiz; w.sharedBusy = true; w.sharedErr = null; render();
+  try {
+    const r = await api("/api/profile", { action: "bundle" });
+    if (r.ok) { w.bundle = r; w.text = r.text; w.fname = null; } else w.sharedErr = r.problem;
+  } catch (e) { w.sharedErr = e.message; }
+  w.sharedBusy = false; render();
+}
 async function wizApply(c, force) {
   if (force && !confirm(T("{0} bu bilgisayarın donanımına uymuyor. Yine de bu bilgisayarın yapılandırması olarak devreye alınsın mı?", c.name))) return;
   let r;
@@ -6291,10 +6362,13 @@ function pageWizard() {
   const fi = h("input", { type: "file", accept: ".json,.zip,application/json,application/zip", style: { display: "none" } });
   fi.addEventListener("change", () => { if (fi.files[0]) wizImport(fi.files[0]); fi.value = ""; });
   imp.append(h("div", { class: "row" }, h("button", { class: "btn small", onclick: () => fi.click() }, T("Dosya seç…")),
-    h("span", { class: "muted" }, w.fname || T("Dosya seçilmedi")), fi));
+    h("span", { class: "muted" }, w.fname || T("Dosya seçilmedi")), fi),
+    h("div", { class: "row", style: { marginTop: "8px" } }, h("button", { class: "btn small", id: "wizshared", disabled: w.sharedBusy ? "" : null, onclick: wizShared }, T("Ortak klasörden al")),
+      h("span", { class: "hint keep" }, w.sharedBusy ? T("Kontrol ediliyor…") : sharedFolderVal() || T("Klasörün bu bilgisayardaki yolu Ayarlar'da yazılır"))),
+    w.sharedErr ? h("div", { class: "note warn" }, w.sharedErr) : "");
   if (w.bundle) {
     const b = w.bundle;
-    imp.append(h("p", { class: "hint" }, w.fname + (b.host ? `: ${b.host} · ${(b.date || "").replace("T", " ")}` : "")));
+    imp.append(h("p", { class: "hint" }, (w.fname || T("ortak klasör")) + (b.host ? `: ${b.host} · ${(b.date || "").replace("T", " ")}` : "")));
     for (const c of b.computers) {
       imp.append(h("div", { class: "card", style: { margin: "8px 0", padding: "10px" } },
         h("div", { class: "row" }, h("span", { class: "keycap", style: { background: ccolor(c.channel) } }, c.channel || "?"),
@@ -6665,6 +6739,7 @@ async function init() {
   else autoFillSerials();
   arrivedAfterUpdate();
   setInterval(heartbeat, 20000);
+  setInterval(watchDesk, 1500);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { heartbeat(); refreshDesk(3000); } });
 }
 // Uygulama kapandıysa (bilgisayar yeniden başladı, başka sekmeden Kapat) kullanıcı yenilemeden önce bilsin

@@ -540,7 +540,11 @@ If the computers have a shared folder set, the config can be carried over withou
 - When kovmate is opened on the other computer it shows **New config available**. **See the differences and take** lists what will change; nothing
   changes until you press **Take**. The previous config stays in the config history.
 - If the config was changed on both computers, you choose which one stays.
-- The shared config is carried over; app settings (language, updates, the path of the shared folder) are not. Each computer's own file (zones, fine tuning) is in the folder only as a backup.
+- App settings (language, updates, the path of the shared folder) are not carried over. Each computer's own file (zones, fine tuning) is in the folder as a backup.
+- **If you prepared the other computer's file here** (e.g. for Linux on Windows), it is sent too when the folder does not have one; a file that computer sent
+  itself is not overwritten. There you see **A config has been prepared for this computer**: look at the differences and take it, or choose **Keep the one
+  here**. The **Files** list shows which files will be sent.
+- **On a newly installed computer**, **Take from the shared folder** on the Set up my desk screen brings in the config from the folder.
 
 <a id="servis"></a>
 
