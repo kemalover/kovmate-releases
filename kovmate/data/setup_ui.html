@@ -258,8 +258,10 @@ svg text { font-family: var(--font); }
 .scr:hover .handle, .handle:focus { opacity: 1; }
 .handle:hover circle, .handle:hover rect { filter: brightness(1.15); }
 .zoneshape { cursor: pointer; }
+.cable { cursor: pointer; } .cable:hover path:first-child { stroke-width: 5; } .desktabs { margin-bottom: 6px; } .desktabs .tabs { margin: 0; }
+.conn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 10px; } .conn > .chip { flex: 1 0 100%; border: 0; padding: 0; background: none; justify-content: flex-start; }
 .linkhandle { cursor: crosshair; } .linkhandle:hover circle { stroke-width: 3; }
-.linkok > rect.cardbg, .linkok > rect:nth-child(3) { stroke: var(--accent) !important; stroke-width: 3 !important; } .linkhandle.linkok { filter: drop-shadow(0 0 4px var(--accent)); }
+.linkok > rect:first-child { stroke: var(--accent) !important; stroke-width: 3 !important; } .linkhandle.linkok { filter: drop-shadow(0 0 4px var(--accent)); }
 /* 2.1-rc38: Sistem → Renk teması */
 input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .subframes { display: grid; grid-auto-flow: row dense; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
@@ -768,7 +770,6 @@ function buildTexts() {
   // 2026-12-25: uçan pano kendi sayfasında (Geçmiş + Ayarlar); menüdeki yeri ve adı yalnız bu satır
   ["clipboard", T("Uçan pano"), "simple"],
   ["head", T("Masam"), "desk"],
-  ["overview", T("Bilgisayarlar ve Monitörler"), "advanced"],
   ["settings", T("Davranış"), "advanced"],
   ["save", T("Dosyalar ve Aktarma"), "simple"],
   ["head", T("Geçiş tetikleyicileri"), "triggers"],
@@ -792,7 +793,6 @@ const ICONS = {
   laytable: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 14.75h18M10 4v16"/>',
   mouse: '<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 3v6"/>',
   keys: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
-  overview: '<rect x="2" y="3" width="9" height="7" rx="1.5"/><rect x="13" y="3" width="9" height="7" rx="1.5"/><path d="M6.5 10v4M17.5 10v4M4 21h5l-1-4H5zM15 21h5l-1-4h-3z"/>',
   layouts: '<rect x="3" y="4" width="8" height="6" rx="1"/><rect x="13" y="4" width="8" height="6" rx="1"/><rect x="3" y="14" width="8" height="6" rx="1"/><rect x="13" y="14" width="8" height="6" rx="1"/>',
   zones: '<path d="M4 4l7 16 2-7 7-2z"/>',
   hotkeys: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
@@ -1077,6 +1077,7 @@ function schedulePreview() { clearTimeout(pvTimer); pvTimer = setTimeout(runPrev
 // dosyalarından biri (common_config.toml ya da bir bilgisayarın config_<Ad>.toml'u) kayıtlı hâlinden farklıysa.
 function markChanged() { chSeq++; S.pending = true; schedulePreview(); }
 function computeDirty() {
+  if (S.autoSnap && S.autoSnap === S.snap) return false;   // yalnız ekran yerleşimi kendiliğinden yenilendi
   if (S.forceDirty) return true;                      // config yok ya da tek dosya düzeni: kaydedince yazılır
   if (!S.preview || S.preview._err || !S.shared) return true;
   if (S.shared.unsaved) return true;
@@ -1108,7 +1109,7 @@ function fixError(ch, e) {
   go(e.page);
   const f = e.field || null;
   if (e.sel) S.sel = e.sel;
-  if (e.page === "overview") S.overTab = "desk";
+  if (e.page === "quick") openTab("quickTab", "desk");
   if (f && f.t === "zone") {
     const cs = [comp(ch), ...comps()].filter(Boolean);
     for (const c of cs) { const i = (c.zones || []).findIndex((z) => z.name === f.name); if (i >= 0) { S.zoneCh = c.channel; S.zoneSel = i; break; } }
@@ -1431,12 +1432,12 @@ function renderPage() {
   main.innerHTML = "";
   const fn = { home: pageHome, service: pageService, diag: pageDiag,
     prefs: pagePrefs, logs: pageLogs, about: pageAbout,
-    overview: pageOverview, zones: pageZones, keys: pageKeys,
+    zones: pageZones, keys: pageKeys,
     settings: pageSettings, save: pageSave, clipboard: pageClipboard, wizard: pageWizard, quick: pageQuick }[S.page] || pageHome;
   const an = activationNote(); if (an) main.append(an);
   for (const w of S.warnings || []) main.append(h("div", { class: "note warn" }, "⚠ " + w,
     h("div", { class: "hint", style: { marginTop: "4px" } }, T("Önceki hâller: kovmate history · geri almak için: kovmate restore <no>"))));
-  if (S.notes.length && S.page === "overview") main.append(h("div", { class: "note info" }, S.notes.join(" · ")));
+  if (S.notes.length && S.page === "quick") main.append(h("div", { class: "note info" }, S.notes.join(" · ")));
   const content = fn();
   const g = hwNote(S.page);
   if (g) { main.append(g.el); if (g.off) content.classList.add("hwoff"); }
@@ -1540,10 +1541,10 @@ function go(id, fromPop) {
   const hist = id === "history"; if (hist) id = "save";     // 2.1-rc31: sekme sayfa değişince "files"e dönmesin
   if (id === "devices" || id === "monitors") id = "diag";   // 2.1-rc10: komut sayfaları Ana sayfa ve Tanılama'ya dağıldı
   if (id === "quickkeys" || id === "hotkeys" || id === "mouse") { openTab("keysTab", id); id = "keys"; }   // 2.1-rc22/24: tek "Klavye ve Fare" sayfası; rc30: sekme
+  if (id === "overview" || id === "layouts") { openTab("quickTab", id === "layouts" ? "layouts" : "desk"); id = "quick"; }   // 26.12: eski sayfalar
   if (id === "quick" && !comps().length) id = "wizard";     // 26.12: hiç ayar yokken kurulumun başlangıç ekranı
   if (id === "system") id = "about";                        // 2.1-rc39: Sistem bir menü grubu
-  if (id === "layouts") { id = "overview"; openTab("overTab", "layouts"); }   // 2.1-rc22: Bilgisayarlar ve Monitörler'de bölüm
-  else if (hist) openTab("saveView", "history");
+  if (hist) openTab("saveView", "history");
   else if (id === "save" && S.page !== "save") S.saveView = "files";
   if (id !== S.page && S.actN === 0) S.actN = null;          // "Tümü" sayfadan çıkınca kalkar; seçilen satır sayısı kalır
   if (id !== S.page) S.ioTab = null;            // Profil hep durumuna uygun sekmeyle açılır
@@ -1932,6 +1933,8 @@ function pageHeader(id, lead) {
     h("button", { class: p === id ? "on" : "", "data-page": p, onclick: () => go(p) }, l))), h("p", { class: "lead" }, lead)];
 }
 // Basit'te ayrıntı sayfası yerine Masamı düzenle'deki bölümü
+// Masamı düzenle'nin çizimi, istenen monitör ya da bilgisayar seçili
+function goDesk(sel) { openTab("quickTab", "desk"); go("quick"); S.sel = sel; render(); }
 function goDetail(page, tab) { if (adv()) go(page); else { openTab("quickTab", tab); go("quick"); } }
 function dirtyBtn(cls) {
   return adv() ? h("button", { class: cls, onclick: () => go("save") }, T("Dosyalar ve Aktarma")) : h("button", { class: cls, onclick: () => saveThis() }, T("Kaydet"));
@@ -1971,7 +1974,7 @@ function modelFacts(m, now) {       // now: bilgisayar adları bu modelden (adı
       [T("Hedef")]: z.target == null ? "" : pc(z.target), [T("Ne geçsin")]: what(z), [T("Bekleme süresi (ms)")]: z.dwell_ms == null ? "" : String(z.dwell_ms), [T("Hedefte ekran yoksa")]: noScr(z) });
   }
   for (const x of m.monitors || []) add(T("Monitörler"), x.name, x.name, Object.assign({ [T("Ad")]: x.name, [T("Seri no")]: x.match,
-    [T("Monitör komutunu girişi okumadan her seferinde gönder")]: x.force == null ? "" : val(x.force), [T("Masadaki yeri")]: x.desk ? `${x.desk.x}, ${x.desk.y} · ${x.desk.w}×${x.desk.h}` : "" },
+    [T("Monitör komutunu girişi okumadan her seferinde gönder")]: x.force == null ? "" : val(x.force) },
     Object.fromEntries(Object.entries(x.inputs || {}).map(([ch, i]) => [T("{0} girişi", pc(ch)), i ? inputLabel(i) : ""]))));
   for (const [ch, o] of Object.entries(m.quick_switch || {})) {
     const f = { [T("Ne geçsin")]: what(o), [T("Tekrar basınca")]: o.repeat_skip ? T("Bir şey yapma") : o.repeat_layout || (o.repeat_displays || []).join(", ") };
@@ -2348,7 +2351,7 @@ function monitorNow(m) {
 // diğerine, daha çoğunda hedef listesi). Klavye ve fare bağlantı gibi bağlı olduğu bilgisayarı gösterir;
 // yalnız bu bilgisayara bağlıyken buradan geçirilebilir (alıcı / Bluetooth burada).
 function deskMons() {
-  return M().monitors.filter((m) => m.match && !unusedOf(comp(S.thisCh)).includes(m.name)).slice().sort((a, b) => ((a.desk || {}).x || 0) - ((b.desk || {}).x || 0));
+  return M().monitors.filter((m) => m.match && !unusedOf(comp(S.thisCh)).includes(m.name)).sort(byPlace());
 }
 function deskAfter() { return () => setTimeout(() => loadHw(false), 800); }
 // Bu monitör c'ye geçince bu bilgisayarda gösterilen monitör kalmıyorsa klavye ve fare de gitmeli
@@ -2396,25 +2399,35 @@ document.addEventListener("click", (e) => { if (S.deskPick && !e.target.closest(
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && S.deskPick) { S.deskPick = null; renderPage(); } });
 // Masam çizimi (kullanıcı: "masam su an ve masami duzenle sayfalarimiz isletim sisteminin display settingsi gibi olmali"):
 // c bilgisayarının işletim sistemindeki ekranları; bu bilgisayarda o anki yerleşim (S.osLive), diğerlerinde kayıtlı [[screen]].
-// Orada görünmeyen monitör, masadaki yönüne göre kenarda durur. Çoğaltılan monitörler tek kutudur ("1 | 2").
-function osScreens(c) {
-  if (c && c.channel === S.thisCh && S.osLive) return S.osLive;
-  return ((c || {}).screens || []).map((q) => ({ x: q.x, y: q.y, w: q.w, h: q.h, primary: q.primary, mons: scrMons(q) }));
-}
+// O an görünmeyen monitör, o bilgisayarın onu son gördüğü yerde (kayıtlı ekranlar) kesik çizgiyle durur; hiç görmediyse sağda
+// "yeri bilinmiyor". Çoğaltılan monitörler tek kutudur ("1 | 2"). Yer elle verilmez (kullanıcı: "Isletim sisteminin destek
+// vermedigi bir duzen anlamini yitirir"); ortak "desk" yalnız hiçbir ekranı bilinmeyen bilgisayarda ilk çizim içindir.
+const savedScreens = (c) => ((c || {}).screens || []).map((q) => ({ x: q.x, y: q.y, w: q.w, h: q.h, primary: q.primary, mons: scrMons(q) }));
+const osScreens = (c) => (c && c.channel === S.thisCh && S.osLive ? S.osLive : savedScreens(c));
 function deskBoxes(c, extra) {
   const all = M().monitors, by = (n) => all.find((m) => m.name === n);
   const boxes = osScreens(c).map((q) => ({ x: q.x, y: q.y, w: q.w, h: q.h, primary: q.primary, mons: q.mons.map(by).filter(Boolean) }));
   const used = new Set(boxes.flatMap((b) => b.mons)), rest = all.filter((m) => !used.has(m));
   if (!boxes.length) return [...rest.map((m) => ({ ...m.desk, mons: [m] })), ...addBoxes(rest.map((m) => m.desk), extra)];
-  const seen = [...used].map((m) => m.desk.x), mid = seen.length ? Math.min(...seen) : 0;
-  const H = Math.max(...boxes.map((b) => b.h)), y = Math.min(...boxes.map((b) => b.y)), w = Math.round(H * 1.4), hh = Math.round(H * 0.8), gap = Math.round(H * 0.12);
-  let l = Math.min(...boxes.map((b) => b.x)), r = Math.max(...boxes.map((b) => b.x + b.w));
-  for (const m of rest.slice().sort((a, b) => a.desk.x - b.desk.x)) {
-    const left = m.desk.x < mid; if (left) l -= w + gap;
-    boxes.push({ x: left ? l : r + gap, y: y + (H - hh) / 2, w, h: hh, mons: [m], out: true }); if (!left) r += w + gap;
+  const was = savedScreens(c), at = (m) => was.find((q) => q.mons.includes(m.name));
+  // kayıtlı yerleşim ile şimdikinin ortak bir monitörü varsa eski yer ona göre kaydırılır
+  const live = boxes.find((b) => b.mons.some(at)), old = live && at(live.mons.find(at)), dx = old ? live.x - old.x : 0, dy = old ? live.y - old.y : 0;
+  const hit = (r) => boxes.some((b) => r.x < b.x + b.w && b.x < r.x + r.w && r.y < b.y + b.h && b.y < r.y + r.h);
+  for (const m of rest) {
+    const q = at(m), r = q && { x: q.x + dx, y: q.y + dy, w: q.w, h: q.h };
+    if (r && !hit(r)) { boxes.push({ ...r, mons: [m], out: "seen" }); continue; }
+    const H = Math.max(...boxes.map((b) => b.h)), y = Math.min(...boxes.map((b) => b.y)), w = Math.round(H * 1.4), h0 = Math.round(H * 0.8), gap = Math.round(H * 0.12);
+    const left = r && live && r.x < live.x;
+    boxes.push({ x: left ? Math.min(...boxes.map((b) => b.x)) - w - gap : Math.max(...boxes.map((b) => b.x + b.w)) + gap, y: y + (H - h0) / 2, w, h: h0, mons: [m], out: q ? "seen" : "unknown" });
   }
   return [...boxes, ...addBoxes(boxes, extra)];
 }
+// Her monitörün çizimdeki dikdörtgeni; çoğaltmada kutu eşit bölünür
+function deskCells(c) {
+  return deskBoxes(c).flatMap((b) => (b.mons.length ? b.mons : [null]).map((m, i) => { const w = b.w / Math.max(1, b.mons.length); return { m, x: b.x + i * w, y: b.y, w, h: b.h, out: b.out, box: b }; }));
+}
+const monCells = (c) => deskCells(c || comp(S.thisCh) || comps()[0]).filter((q) => q.m);
+const byPlace = () => { const l = monCells().sort((a, b) => a.x - b.x || a.y - b.y).map((q) => q.m); return (a, b) => l.indexOf(a) - l.indexOf(b); };
 function addBoxes(l, n) {
   const w = 1920, h0 = 1080, x = l.length ? Math.max(...l.map((b) => b.x + b.w)) : 0, y = l.length ? Math.min(...l.map((b) => b.y)) : 0;
   return Array.from({ length: n || 0 }, (_, i) => ({ x: x + 130 + i * (w + 130), y, w, h: h0, mons: [], add: true }));
@@ -2441,9 +2454,9 @@ function deskCard() {
   const cell = (m) => {
     // 2.1-rc46 (kullanıcı: "Monıtor yerinin oldugu alana tıklandıgında oraya monıtor eklensin"): en az iki monitör yeri
     if (!m) return h("button", { class: "hmon ghost add", title: T("Tıklayın: buraya monitör ekle"),
-      onclick: () => { addMonitor(); S.sel = null; openTab("quickTab", "monitors"); go("quick"); toast(T("Monitör eklendi: girişlerini seçin ve kaydedin."), 5000); } },
+      onclick: () => { addMonitor(); goDesk(S.sel); toast(T("Monitör eklendi: girişlerini seçin ve kaydedin."), 5000); } },
       h("div", { class: "scr" }, h("b", {}, "+"), h("small", {}, T("Monitör ekle"))));
-    const edit = () => { openTab("quickTab", "monitors"); go("quick"); }, lb = h("span", { class: "lb" }, m.name + (adv() && m.match ? " · " + m.match : ""));
+    const edit = () => goDesk({ t: "mon", name: m.name }), lb = h("span", { class: "lb" }, m.name + (adv() && m.match ? " · " + m.match : ""));
     if (unusedOf(here).includes(m.name)) return h("button", { class: "hmon ghost unused", title: T("Bu bilgisayarın geçişlerinde kullanılmıyor. Tıklayın: Masamı düzenle"), onclick: edit },
       h("div", { class: "scr" }, lb, h("small", {}, T("bu bilgisayarda kullanılmıyor"))));
     if (!m.match) return h("button", { class: "hmon ghost", title: T("Seri numarası henüz yok: monitörün bağlı olduğu bilgisayarda uygulama açılınca yazılır. Tıklayın: Masamı düzenle"), onclick: edit },
@@ -2472,13 +2485,13 @@ function deskCard() {
     const c = comp(ch);
     if (c && c.enabled) {
       const here = ch === S.thisCh;
-      pcrow.append(h("button", { class: "hpc", style: { "--cc": ccolor(ch) }, title: T("Tıklayın: Bilgisayarlar ve Monitörler"),
-        onclick: () => { openTab("overTab", "desk"); go("overview"); S.sel = { t: "comp", ch }; render(); } },
+      pcrow.append(h("button", { class: "hpc", style: { "--cc": ccolor(ch) }, title: T("Tıklayın: Masamı düzenle"),
+        onclick: () => goDesk({ t: "comp", ch }) },
         h("span", { class: "pcic" }, icon(c.form_factor === "laptop" ? "laptop" : "computer", 26)),
         h("span", { class: "pct" }, h("b", {}, c.name), h("small", {}, T("kanal {0}", ch) + (here ? " · " + T("bu bilgisayar") : "")))));
     } else if (!c) {
       pcrow.append(h("button", { class: "hpc ghost", title: T("Tıklayın: buraya bilgisayar ekle (Hızlı Geçiş {0} tuşu)", ch),
-        onclick: () => { addComputer(); S.sel = null; openTab("quickTab", "others"); go("quick"); toast(T("Bilgisayar eklendi: adını ve monitör girişlerini seçin, sonra kaydedin."), 5000); } },
+        onclick: () => { addComputer(); goDesk(S.sel); toast(T("Bilgisayar eklendi: adını ve monitör girişlerini seçin, sonra kaydedin."), 5000); } },
         h("span", { class: "pcic" }, "+"), h("span", { class: "pct" }, h("b", {}, T("Bilgisayar yeri")), h("small", {}, T("kanal {0}", ch)))));
     }
   }
@@ -3925,26 +3938,7 @@ function uninstall() {
   } });
 }
 
-// ---------- sürükleme ----------
-function dragger(svgEl, scale, onMove, onEnd) {
-  return (ev) => {
-    ev.preventDefault(); ev.stopPropagation();
-    const pt = svgEl.createSVGPoint();
-    const toSvg = (e) => { pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svgEl.getScreenCTM().inverse()); };
-    const start = toSvg(ev); let moved = false;
-    const mv = (e) => { const p = toSvg(e); const dx = (p.x - start.x) / scale, dy = (p.y - start.y) / scale;
-      if (Math.abs(dx) + Math.abs(dy) > 3 / scale) moved = true; if (moved) onMove(dx, dy); };
-    const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); onEnd(moved); };
-    window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
-  };
-}
-function snap(v, others, tol) {
-  let best = Math.round(v / 10) * 10, bd = tol;
-  for (const o of others) { const d = Math.abs(v - o); if (d < bd) { bd = d; best = o; } }
-  return best;
-}
-
-// ---------- 1. Bilgisayarlar ve Monitörler ----------
+// ---------- 1. Masamı düzenle: çizim ----------
 // Hat çekerek bağlama (2.1-rc18, kullanıcı: "bilgisayardan monitor bir hat cekerek birakilabilmeli
 // (yada tersi) bu durumda bir popup ile hangi portuna bagli oldugunu kullanici oradan secebilmeli",
 // "Ayni gecisi klavye ve fare uzerindeki portlardan da yapabilmeli"). Uçlar data-link özniteliği taşır:
@@ -3956,11 +3950,11 @@ function linkDrag(svgEl, from, x0, y0) {
     const toSvg = (e) => { pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svgEl.getScreenCTM().inverse()); };
     const line = s("path", { class: "linkdrag", fill: "none", stroke: "var(--accent)", "stroke-width": 2.5, "stroke-dasharray": "6 4", "pointer-events": "none" });
     svgEl.append(line);
-    let hover = null;
+    let hover = null; S.linking = true;
     const find = (e) => { const el = document.elementFromPoint(e.clientX, e.clientY); const t = el && el.closest && el.closest("[data-link]"); return t && t.getAttribute("data-link") !== from && linkKind(from, t.getAttribute("data-link")) ? t : null; };
     const mv = (e) => { const p = toSvg(e); line.setAttribute("d", `M${x0} ${y0} L${p.x} ${p.y}`);
       const t = find(e); if (t !== hover) { if (hover) hover.classList.remove("linkok"); hover = t; if (t) t.classList.add("linkok"); } };
-    const up = (e) => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); line.remove();
+    const up = (e) => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); line.remove(); S.linking = false;
       if (hover) hover.classList.remove("linkok");
       const t = find(e); if (t) linkDrop(from, t.getAttribute("data-link")); };
     window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
@@ -4014,190 +4008,124 @@ function setComputerChannel(c, n) {
   changed();
   toast(other ? T("{0} artık kanal {1}, {2} kanal {3} · geri almak için Ctrl+Z", c.name, n, other.name, a) : T("{0} artık kanal {1} · geri almak için Ctrl+Z", c.name, n), 4000);
 }
-function pageOverview() {
-  const m = M();
-  const wrap = h("div");
-  wrap.append(backLink(), h("h1", {}, T("Bilgisayarlar ve Monitörler")),
-    h("p", { class: "lead" }, T("Masanızdaki düzen: hangi monitör hangi bilgisayara hangi kabloyla bağlı ve klavyedeki Hızlı Geçiş tuşları hangi bilgisayarı seçiyor. Monitörleri sürükleyerek masadaki yerlerine koyun; bir monitöre ya da bilgisayara tıklayınca sağda ayrıntıları açılır. Bağlamak için yuvarlak uçtan hat çekin: monitörden bilgisayara (ya da tersi) çekince giriş sorulur, klavye ya da fare tuşundan bilgisayara çekince o tuş o bilgisayarı seçer.")));
-  const tb = h("div", { class: "toolbar" },
-    h("button", { class: "btn", onclick: addMonitor }, T("+ Monitör")),
-    comps().length < 3 ? h("button", { class: "btn", onclick: addComputer }, T("+ Bilgisayar")) : null,
-    h("button", { class: "btn", onclick: runDetect }, T("Bu bilgisayardaki monitörleri algıla")));
-  const grid = h("div", { class: "grid2" });
-  const left = h("div", { class: "card" }, layoutNote(), tb, deskSvg());
-  grid.append(left, h("div", {}, overviewPanel()));
-  const desk = () => h("div", {}, grid, S.detect ? detectCard() : null);
-  // 2.1-rc22: eski "Yerleşimler" sayfası (kullanıcı: "Ne yapilacak ise o sayfada yapilsin"); Gelişmiş'te
-  if (adv() && m.monitors.length) wrap.append(sections("overTab", [["desk", T("Masam"), desk], ["layouts", T("Hazır monitör düzenleri") + (m.layouts.length ? ` (${m.layouts.length})` : ""), pageLayouts]], { frame: "plain" }));
-  else wrap.append(desk());
-  return wrap;
+// Masam bölümü (kullanıcı: "Gorsel agirli bir konfigurasyon menusu olsun istiyorum", "gorsel yapilandirma her zaman daha cabuk
+// algi yaratir"): üstte monitörler işletim sistemindeki yerleşimle, altta bilgisayarlar, klavye ve fare; aralarında kablolar.
+// Bağlantılar burada çekilir, tıklanan öğenin seçenekleri yanda açılır.
+function qsDesk() {
+  const cs = comps(), box = h("div", { class: "qsbody", id: "qsdesk" });
+  if (!comp(S.thisCh)) box.append(h("p", { class: "hint" }, T("Bu bilgisayar seçilmedi."), " ", h("button", { class: "btn small", onclick: askThisComputer }, T("Bu bilgisayar hangisi?"))));
+  const c = comp(S.deskTab) || comp(S.thisCh) || cs[0], mine = c.channel === S.thisCh;
+  const left = h("div", {},
+    h("p", { class: "hint keep", style: { marginTop: 0 } }, T("Bağlamak için + işaretinden kablo çekin: monitörden bilgisayara ya da tersi. Klavyedeki 1, 2, 3 tuşu da bilgisayara böyle bağlanır. Kabloya tıklayınca girişi değişir ya da bağlantı kalkar.")),
+    cs.length > 1 && M().monitors.length ? h("div", { class: "row desktabs" }, h("span", { class: "hint", style: { margin: 0 } }, T("Monitör yerleri:")),
+      h("div", { class: "tabs" }, cs.map((x) => h("button", { class: x === c ? "on" : "", onclick: () => { S.deskTab = x.channel; renderPage(); } }, qsKey(x.channel), " ", x.name)))) : null,
+    deskSvg(c),
+    M().monitors.length ? h("p", { class: "hint keep" }, mine ? T("Yerler bu bilgisayarın ekran ayarlarından gelir; orada değişince burada da değişir.")
+      : savedScreens(c).length ? T("{0} bilgisayarında en son kaydedilen yerler.", c.name) : T("{0} bilgisayarındaki yerler, kovmate orada açılıp kaydedilince görünür.", c.name)) : null,
+    h("div", { class: "row" },
+      h("button", { class: "btn small", onclick: addMonitor }, T("+ Monitör")),
+      cs.length < 3 ? h("button", { class: "btn small", onclick: addComputer }, T("+ Bilgisayar")) : null,
+      h("button", { class: "btn small", title: T("Bu bilgisayara bağlı monitörleri bulur; yeni olanları ve bu bilgisayarın girişini ekler"), onclick: qsScan }, T("Yeniden tara")),
+      M().monitors.length ? displaySettingsBtn() : null));
+  box.append(h("div", { class: "grid2" }, left, h("div", {}, deskPanel())), S.detect ? detectCard() : "");
+  return box;
 }
-function deskSvg() {
-  const svgEl = s("svg", { viewBox: "0 0 1000 600", class: "canvas" });
-  fillDesk(svgEl, null); return svgEl;
+function deskSvg(c) {
+  const svgEl = s("svg", { class: "canvas", id: "deskcanvas" });
+  fillDesk(svgEl, c); return svgEl;
 }
 function fillDesk(svgEl, view) {
-  const m = M(); const W = 1000, H = 600;
-  svgEl.innerHTML = "";
+  const W = 1000, cells = deskCells(view), cs = comps(), unused = unusedOf(view), top = 14;
   svgEl.append(s("defs", {}, s("linearGradient", { id: "scrg", x1: 0, y1: 0, x2: 1, y2: 1 },
     s("stop", { offset: "0", "stop-color": "var(--screen)" }), s("stop", { offset: "1", "stop-color": "var(--screen2)" }))));
-  const mons = m.monitors;
-  // monitör alanı
-  let scale = 0.1, ox = 0, oy = 30;
-  if (mons.length) {
-    const x0 = Math.min(...mons.map((d) => d.desk.x)), y0 = Math.min(...mons.map((d) => d.desk.y));
-    const x1 = Math.max(...mons.map((d) => d.desk.x + d.desk.w)), y1 = Math.max(...mons.map((d) => d.desk.y + d.desk.h));
-    scale = Math.min((W - 120) / (x1 - x0), 250 / (y1 - y0), 190 / Math.max(...mons.map((d) => d.desk.h)), 0.15);
-    ox = (W - (x1 - x0) * scale) / 2 - x0 * scale; oy = 24 - y0 * scale;
-    if (view) ({ scale, ox, oy } = view);
-  } else {
-    svgEl.append(s("text", { x: W / 2, y: 120, "text-anchor": "middle", fill: "var(--muted)", "font-size": 15 },
-      T("Henüz monitör yok. “+ Monitör” ya da “algıla” ile ekleyin.")));
-  }
-  const cs = comps();
-  const cardW = 180, cardH = 92, cy = 380;
-  const gap = cs.length ? Math.min(60, (W - cs.length * cardW) / (cs.length + 1)) : 0;
-  const totalW = cs.length * cardW + (cs.length - 1) * gap;
-  const cardX = (i) => (W - totalW) / 2 + i * (cardW + gap);
-  const compPos = {}; cs.forEach((c, i) => { compPos[c.channel] = { x: cardX(i), y: cy, i }; });
-  const lines = s("g"), front = s("g");
-  // kablolar
-  const portCount = {};
-  mons.forEach((mon) => {
-    const mx = ox + mon.desk.x * scale, my = oy + mon.desk.y * scale, mw = mon.desk.w * scale, mh = mon.desk.h * scale;
-    const ins = Object.entries(mon.inputs).sort((a, b) => Number(a[0]) - Number(b[0]));
-    const under = mons.some((o) => o !== mon && o.desk.y >= mon.desk.y + mon.desk.h / 2 && o.desk.x < mon.desk.x + mon.desk.w && o.desk.x + o.desk.w > mon.desk.x);
-    ins.forEach(([ch, inp], k) => {
-      const c = comp(ch); if (!c) return;
-      // altında başka monitör varsa etiketler onun üstüne düşmesin: kendi ekranının altında
-      const px = mx + mw * (k + 1) / (ins.length + 1), py = my + mh + (under ? -20 : 46);
-      portCount[ch] = (portCount[ch] || 0) + 1;
-      const cp = compPos[ch]; const tx = cp.x + cardW / 2 + (portCount[ch] - 1.5) * 16, ty = cp.y;
-      lines.append(s("path", { d: `M${px} ${py + 11} C${px} ${py + 90}, ${tx} ${ty - 90}, ${tx} ${ty}`, fill: "none",
-        stroke: ccolor(ch), "stroke-width": 2.5, opacity: c.enabled ? 0.9 : 0.35, "stroke-linecap": "round" }));
-      lines.append(s("circle", { cx: tx, cy: ty, r: 3.5, fill: ccolor(ch) }));
-      const label = inputLabel(inp);
-      const short = label.replace("DisplayPort", "DP"), tw = short.length * 6.2 + 12;
-      const chip = s("g", { class: "zoneshape", onclick: () => { S.sel = { t: "mon", name: mon.name }; render(); } },
-        s("rect", { x: px - tw / 2, y: py - 11, width: tw, height: 22, rx: 11, fill: ccolor(ch) }),
-        s("text", { x: px, y: py + 4, "text-anchor": "middle", fill: "#fff", "font-size": 11, "font-weight": 600 }, short),
-        s("title", {}, T(`{0}: {1} girişi → {2}`, mon.name, label, c.name)));
-      front.append(chip);
-      if (!under) front.append(s("line", { x1: px, y1: my + mh + 14, x2: px, y2: py - 11, stroke: ccolor(ch), "stroke-width": 2, "stroke-dasharray": "2 3" }));
-    });
-  });
+  let deskH = 150;
+  if (cells.length) {
+    const x0 = Math.min(...cells.map((q) => q.x)), y0 = Math.min(...cells.map((q) => q.y));
+    const dw = Math.max(...cells.map((q) => q.x + q.w)) - x0, dh = Math.max(...cells.map((q) => q.y + q.h)) - y0;
+    const k = Math.min((W - 60) / dw, 200 / Math.max(...cells.map((q) => q.h)), 380 / dh), ox = (W - dw * k) / 2;
+    for (const q of cells) Object.assign(q, { px: ox + (q.x - x0) * k + 2, py: top + (q.y - y0) * k + 2, pw: q.w * k - 4, ph: q.h * k - 4 });
+    deskH = dh * k;
+  } else svgEl.append(s("text", { x: W / 2, y: top + 80, "text-anchor": "middle", fill: "var(--muted)", "font-size": 16 }, T("Henüz monitör yok. “+ Monitör” ya da “Yeniden tara” ile ekleyin.")));
+  const cardW = 220, cardH = 76, cy = top + deskH + 110, ky = cy + cardH + 70;
+  svgEl.setAttribute("viewBox", `0 0 ${W} ${ky + 84}`);
+  const gap = Math.min(90, (W - cs.length * cardW) / (cs.length + 1)), x00 = (W - cs.length * cardW - (cs.length - 1) * gap) / 2;
+  const compX = {}; cs.forEach((c, i) => { compX[c.channel] = x00 + i * (cardW + gap); });
+  const lines = s("g"), front = s("g"), select = (sel) => () => { S.sel = sel; render(); };
+  const cable = (from, to, ch, o) => {      // çizgi + tıklanabilen geniş görünmez yol
+    const [x1, y1] = from, [x2, y2] = to, b = Math.max(28, Math.abs(y2 - y1) * 0.45), d = `M${x1} ${y1} C${x1} ${y1 + b}, ${x2} ${y2 - b}, ${x2} ${y2}`;
+    lines.append(s("g", Object.assign({ class: "cable" }, o.attrs), s("path", { d, fill: "none", stroke: ccolor(ch), "stroke-width": 3, "stroke-linecap": "round", opacity: o.dim ? 0.35 : 1 }),
+      s("path", { d, fill: "none", stroke: "transparent", "stroke-width": 18, "pointer-events": "stroke" }), s("title", {}, o.title)));
+  };
+  // uçlar bilgisayarın üstünde soldan sağa dizilir; ortası + işaretine kalır
+  const ports = {}; for (const c of cs) ports[c.channel] = cells.filter((q) => q.m && comp(c.channel) && q.m.inputs[String(c.channel)]).sort((a, b) => a.px - b.px);
+  const portX = (ch, q) => { const l = ports[ch], i = l.indexOf(q), step = Math.min(26, (cardW - 40) / Math.max(1, l.length)); const x = (i - (l.length - 1) / 2) * step; return compX[ch] + cardW / 2 + x + (l.length % 2 ? (i * 2 >= l.length - 1 ? 20 : -20) : Math.sign(x) * 10); };
+  const plus = (x, y, link, tip) => {
+    const g = s("g", { class: "linkhandle", "data-link": link }, s("circle", { cx: x, cy: y, r: 13, fill: "var(--panel)", stroke: "var(--accent)", "stroke-width": 2, "stroke-dasharray": "4 3" }),
+      s("path", { d: `M${x - 6} ${y}h12M${x} ${y - 6}v12`, stroke: "var(--accent)", "stroke-width": 2.4, "stroke-linecap": "round" }), s("title", {}, tip));
+    g.addEventListener("pointerdown", linkDrag(svgEl, link, x, y)); return g;
+  };
   svgEl.append(lines);
   // monitörler
-  mons.forEach((mon) => {
-    const x = ox + mon.desk.x * scale, y = oy + mon.desk.y * scale, w = mon.desk.w * scale, hh = mon.desk.h * scale;
-    const sel = S.sel && S.sel.t === "mon" && S.sel.name === mon.name;
-    const g = s("g", { class: "drag", "data-link": "mon:" + mon.name });
-    g.append(s("rect", { x: x + w / 2 - 8, y: y + hh, width: 16, height: 10, fill: "var(--bezel)", opacity: 0.7 }),
-      s("rect", { x: x + w / 2 - 28, y: y + hh + 9, width: 56, height: 5, rx: 2.5, fill: "var(--bezel)", opacity: 0.7 }),
-      s("rect", { x, y, width: w, height: hh, rx: 7, fill: "var(--bezel)", stroke: sel ? "var(--accent)" : "none", "stroke-width": 3 }),
-      s("rect", { x: x + 5, y: y + 5, width: w - 10, height: hh - 14, rx: 3, fill: "url(#scrg)" }),
-      s("text", { x: x + w / 2, y: y + hh / 2 - 2, "text-anchor": "middle", "font-size": 18, "font-weight": 600, fill: "var(--text)" }, mon.name),
-      s("text", { x: x + w / 2, y: y + hh / 2 + 17, "text-anchor": "middle", "font-size": 11.5, fill: "var(--muted)" },
-        mon.match ? mon.match + (mon.model ? " · " + mon.model : "") : T("seri numarası yok")));
-    const others = mons.filter((o) => o !== mon);
-    const sx = others.flatMap((o) => [o.desk.x - mon.desk.w, o.desk.x + o.desk.w, o.desk.x]);
-    const sy = others.flatMap((o) => [o.desk.y, o.desk.y - mon.desk.h, o.desk.y + o.desk.h]);
-    const x0 = mon.desk.x, y0 = mon.desk.y;
-    const v = { scale, ox, oy };
-    g.addEventListener("pointerdown", dragger(svgEl, scale, (dx, dy) => {
-      mon.desk.x = snap(x0 + dx, sx, 120); mon.desk.y = snap(y0 + dy, sy, 120);
-      fillDesk(svgEl, v);
-    }, (moved) => { S.sel = { t: "mon", name: mon.name }; if (moved) changed(); else render(); }));
-    svgEl.append(g);
-    // bağlama ucu: monitörün sağ alt köşesi
-    const hx = x + w - 12, hy = y + hh - 4;
-    const hd = s("g", { class: "linkhandle", "data-link": "mon:" + mon.name },
-      s("circle", { cx: hx, cy: hy, r: 8, fill: "var(--panel)", stroke: "var(--accent)", "stroke-width": 2 }),
-      s("path", { d: `M${hx - 4} ${hy}h8M${hx} ${hy - 4}v8`, stroke: "var(--accent)", "stroke-width": 2, "stroke-linecap": "round" }),
-      s("title", {}, T("Bir bilgisayara sürükleyin: bağlantı girişi sorulur")));
-    hd.addEventListener("pointerdown", linkDrag(svgEl, "mon:" + mon.name, hx, hy));
-    svgEl.append(hd);
-  });
+  for (const q of cells) {
+    const m = q.m, { px: x, py: y, pw: w, ph: hh } = q, mid = x + w / 2;
+    if (!m) { svgEl.append(s("rect", { x, y, width: w, height: hh, rx: 8, fill: "none", stroke: "var(--line2)", "stroke-width": 2 }), s("text", { x: mid, y: y + hh / 2 + 5, "text-anchor": "middle", "font-size": 14, fill: "var(--muted)" }, T("Bu bilgisayarın kendi ekranı"))); continue; }
+    const off = unused.includes(m.name), ghost = off || q.out, sel = S.sel && S.sel.t === "mon" && S.sel.name === m.name;
+    const note = off ? T("bu bilgisayarda kullanılmıyor") : q.out === "unknown" ? T("yeri bilinmiyor") : q.out ? T("şu an görünmüyor") : !m.match ? T("seri no bekleniyor") : hh > 110 ? m.model || "" : "";
+    const fit = (t, px, size) => (t.length * size * 0.56 > px ? t.slice(0, Math.max(3, Math.floor(px / (size * 0.56)) - 1)) + "…" : t);
+    svgEl.append(s("g", { class: "zoneshape deskmon", "data-link": "mon:" + m.name, onclick: select({ t: "mon", name: m.name }) },
+      s("rect", { x, y, width: w, height: hh, rx: 8, fill: ghost ? "var(--panel)" : "var(--bezel)", stroke: sel ? "var(--accent)" : ghost ? "var(--line2)" : "none", "stroke-width": sel ? 4 : 2, "stroke-dasharray": ghost && !sel ? "7 5" : null }),
+      ghost ? null : s("rect", { x: x + 5, y: y + 5, width: w - 10, height: hh - 10, rx: 4, fill: "url(#scrg)" }),
+      s("text", { x: mid, y: y + hh / 2 - 14, "text-anchor": "middle", "font-size": 21, "font-weight": 600, fill: ghost ? "var(--muted)" : "var(--text)" }, fit(m.name, w - 16, 21)),
+      note ? s("text", { x: mid, y: y + hh / 2 + 7, "text-anchor": "middle", "font-size": 15, fill: "var(--muted)" }, fit(note, w - 14, 15)) : null,
+      s("title", {}, [m.name, m.model, m.match].filter(Boolean).join(" · "))));
+    // kabloların ucu: giriş adları ekranın altında; boş bilgisayar kaldıysa sonda +
+    const ins = cs.filter((c) => m.inputs[String(c.channel)]), free = ins.length < cs.length, step = Math.min(82, (w - 14) / (ins.length + (free ? 0.55 : 0))), by = y + hh - 24;
+    let bx = mid - step * (ins.length + (free ? 0.55 : 0)) / 2;
+    for (const c of ins) {
+      const label = inputLabel(m.inputs[String(c.channel)]), short = label.replace("DisplayPort", "DP"), cw = step - 5, cx = bx + step / 2; bx += step;
+      const open = (e) => { e.stopPropagation(); pickInput(m, c); }, title = T("{0}: {1} girişi → {2}", m.name, label, c.name), id = `${m.name}|${c.channel}`;
+      cable([cx, by + 13], [portX(c.channel, q), cy], c.channel, { dim: off || !c.enabled, title, attrs: { "data-cable": id, onclick: open } });
+      front.append(s("g", { class: "zoneshape", "data-chip": id, onclick: open }, s("rect", { x: cx - cw / 2, y: by - 13, width: cw, height: 26, rx: 7, fill: ccolor(c.channel) }),
+        s("text", { x: cx, y: by + 4.5, "text-anchor": "middle", fill: "#fff", "font-size": 14.5, "font-weight": 600 }, fit(short, cw - 2, 13.5)), s("title", {}, title)));
+    }
+    if (free) front.append(plus(bx + step * 0.275, by, "mon:" + m.name, T("Bir bilgisayara sürükleyin: bağlantı girişi sorulur")));
+  }
   svgEl.append(front);
   // bilgisayarlar
-  cs.forEach((c) => {
-    const { x, y } = compPos[c.channel];
-    const sel = S.sel && S.sel.t === "comp" && S.sel.ch === c.channel;
-    const col = ccolor(c.channel);
-    const g = s("g", { class: "zoneshape", "data-link": "comp:" + c.channel, opacity: c.enabled ? 1 : 0.5, onclick: () => { S.sel = { t: "comp", ch: c.channel }; render(); } });
-    // config dosyası bilgisayarın üzerine sürüklenip bırakılabilir
+  for (const c of cs) {
+    const x = compX[c.channel], y = cy, col = ccolor(c.channel), sel = S.sel && S.sel.t === "comp" && S.sel.ch === c.channel;
+    const g = s("g", { class: "zoneshape", "data-link": "comp:" + c.channel, opacity: c.enabled ? 1 : 0.5, onclick: select({ t: "comp", ch: c.channel }) },
+      s("rect", { class: "cardbg", x, y, width: cardW, height: cardH, rx: 12, fill: "var(--panel)", stroke: sel ? "var(--accent)" : col, "stroke-width": sel ? 4 : 2.5 }),
+      s("text", { x: x + cardW / 2, y: y + 38, "text-anchor": "middle", "font-size": 19, "font-weight": 600, fill: "var(--text)" }, c.name.length > 19 ? c.name.slice(0, 18) + "…" : c.name),
+      s("text", { x: x + cardW / 2, y: y + 58, "text-anchor": "middle", "font-size": 15, fill: "var(--muted)" },
+        T("kanal {0}", c.channel) + (c.channel === S.thisCh ? " · " + T("bu bilgisayar") : c.enabled ? "" : T(" (kullanılmıyor)"))), s("title", {}, c.name));
+    // yapılandırma dosyası bilgisayarın üzerine sürüklenip bırakılabilir
     g.addEventListener("dragover", (e) => { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = "copy"; g.classList.add("dropok"); });
     g.addEventListener("dragleave", () => g.classList.remove("dropok"));
     g.addEventListener("drop", (e) => { e.preventDefault(); e.stopPropagation(); g.classList.remove("dropok");
       const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) { S.sel = { t: "comp", ch: c.channel }; importToComputer(f, c); } });
-    g.append(s("rect", { class: "cardbg", x, y, width: cardW, height: cardH, rx: 12, fill: "var(--panel)", stroke: sel ? "var(--accent)" : "var(--line2)", "stroke-width": sel ? 2.5 : 1.2 }),
-      s("rect", { x, y, width: 6, height: cardH, rx: 3, fill: col }),
-      // bilgisayar simgesi: kasa (monitör çiziminden ayrı dursun)
-      s("rect", { x: x + 22, y: y + 12, width: 24, height: 42, rx: 3.5, fill: "none", stroke: col, "stroke-width": 2.2 }),
-      s("path", { d: `M${x + 27} ${y + 19}h14M${x + 27} ${y + 25}h14`, stroke: col, "stroke-width": 2, "stroke-linecap": "round" }),
-      s("circle", { cx: x + 34, cy: y + 44, r: 3, fill: "none", stroke: col, "stroke-width": 2 }),
-      s("text", { x: x + 64, y: y + 32, "font-size": 15, "font-weight": 600, fill: "var(--text)" }, c.name.length > 13 ? c.name.slice(0, 12) + "…" : c.name),
-      s("text", { x: x + 64, y: y + 50, "font-size": 12, fill: "var(--muted)" },
-        ({ windows: "Windows", linux: "Linux", unknown: T("işletim sistemi ?") })[c.os] || c.os),
-      s("rect", { x: x + 18, y: y + 62, width: 62, height: 20, rx: 10, fill: col }),
-      s("text", { x: x + 49, y: y + 76, "text-anchor": "middle", "font-size": 11.5, "font-weight": 600, fill: "#fff" }, T("Kanal ") + c.channel));
-    if (c.channel === S.thisCh) g.append(s("text", { x: x + 90, y: y + 76, "font-size": 11.5, fill: "var(--accent)", "font-weight": 600 }, T("● bu bilgisayar")));
-    else if (!c.enabled) g.append(s("text", { x: x + 90, y: y + 76, "font-size": 11.5, fill: "var(--muted)" }, T("kullanılmıyor")));
-    svgEl.append(g);
-    // bağlama ucu: kartın sağ üst köşesinde (monitöre ya da klavye/fare tuşuna çekilir)
-    const hx = x + cardW, hy = y;
-    const hd = s("g", { class: "linkhandle", "data-link": "comp:" + c.channel },
-      s("circle", { cx: hx, cy: hy, r: 8, fill: "var(--panel)", stroke: col, "stroke-width": 2 }),
-      s("path", { d: `M${hx - 4} ${hy}h8M${hx} ${hy - 4}v8`, stroke: col, "stroke-width": 2, "stroke-linecap": "round" }),
-      s("title", {}, T("Bir monitöre ya da klavye/fare tuşuna sürükleyin")));
-    hd.addEventListener("pointerdown", linkDrag(svgEl, "comp:" + c.channel, hx, hy));
-    svgEl.append(hd);
-  });
-  // klavye ve fare
-  const ky = 510, kx = W / 2 - 210;
-  const kb = s("g");
-  kb.append(s("rect", { x: kx, y: ky, width: 300, height: 70, rx: 12, fill: "var(--panel2)", stroke: "var(--line2)" }));
-  for (let r = 0; r < 3; r++) for (let k = 0; k < 13; k++) {
-    if (r === 0 && k < 3) continue;
-    kb.append(s("rect", { x: kx + 12 + k * 21.5, y: ky + 10 + r * 18, width: 17, height: 13, rx: 2.5, fill: "var(--line)" }));
+    svgEl.append(g, plus(x + cardW / 2, y, "comp:" + c.channel, T("Bir monitöre ya da klavye tuşuna sürükleyin")));
   }
-  const fkeys = [];
+  // klavye (Hızlı Geçiş tuşları) ve fare
+  const kx = W / 2 - 150, kb = s("g", {}, s("rect", { x: kx, y: ky, width: 230, height: 68, rx: 12, fill: "var(--panel2)", stroke: "var(--line2)", "stroke-width": 1.5 }));
   for (let n = 1; n <= 3; n++) {
-    const c = comp(n); const col = c && c.enabled ? ccolor(n) : "var(--c0)";
-    const bx = kx + 12 + (n - 1) * 21.5, by = ky + 10;
-    const key = s("g", { class: "linkhandle", "data-link": "key:" + n },
-      s("rect", { x: bx, y: by, width: 17, height: 13, rx: 2.5, fill: col }),
-      s("text", { x: bx + 8.5, y: by + 10.5, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "#fff" }, n),
+    const c = comp(n), bx = kx + 20 + (n - 1) * 68, by = ky + 12, used = c && c.enabled;
+    const key = s("g", { class: "linkhandle", "data-link": "key:" + n }, s("rect", { x: bx, y: by, width: 54, height: 44, rx: 8, fill: used ? ccolor(n) : "var(--panel)", stroke: used ? "none" : "var(--line2)" }),
+      s("text", { x: bx + 27, y: by + 29, "text-anchor": "middle", "font-size": 19, "font-weight": 700, fill: used ? "#fff" : "var(--muted)" }, n),
       s("title", {}, T("Hızlı Geçiş {0}: bir bilgisayara sürükleyin, bu tuş o bilgisayarı seçsin", n)));
-    key.addEventListener("pointerdown", linkDrag(svgEl, "key:" + n, bx + 8.5, by));
+    key.addEventListener("pointerdown", linkDrag(svgEl, "key:" + n, bx + 27, by));
     kb.append(key);
-    // farede de aynı kanallar (Hızlı Geçiş düğmesi)
-    const fx = kx + 330 + 23 + (n - 2) * 13, fy = ky + 50;
-    const fk = s("g", { class: "linkhandle", "data-link": "key:" + n },
-      s("circle", { cx: fx, cy: fy, r: 5.5, fill: col }),
-      s("text", { x: fx, y: fy + 3.5, "text-anchor": "middle", "font-size": 8, "font-weight": 700, fill: "#fff" }, n),
-      s("title", {}, T("Hızlı Geçiş {0}: bir bilgisayara sürükleyin, bu tuş o bilgisayarı seçsin", n)));
-    fk.addEventListener("pointerdown", linkDrag(svgEl, "key:" + n, fx, fy));
-    fkeys.push(fk);
-    if (c) {
-      const cp = compPos[n];
-      lines.append(s("path", { d: `M${bx + 8.5} ${by} C${bx + 8.5} ${by - 40}, ${cp.x + cardW / 2} ${cp.y + cardH + 40}, ${cp.x + cardW / 2} ${cp.y + cardH}`,
-        fill: "none", stroke: col, "stroke-width": 1.6, "stroke-dasharray": "4 4", opacity: c.enabled ? 0.8 : 0.3 }));
-    }
+    if (c) cable([compX[n] + cardW / 2, cy + cardH], [bx + 27, by], n, { dim: !c.enabled, title: T("{0} tuşu → {1}", n, c.name), attrs: { onclick: select({ t: "comp", ch: n }) } });
   }
-  const mxp = kx + 330;
-  kb.append(s("rect", { x: mxp, y: ky + 4, width: 46, height: 66, rx: 23, fill: "var(--panel2)", stroke: "var(--line2)" }),
-    s("line", { x1: mxp + 23, y1: ky + 6, x2: mxp + 23, y2: ky + 30, stroke: "var(--line2)" }),
-    s("text", { x: kx + 395, y: ky + 30, "font-size": 12.5, fill: "var(--text)", "font-weight": 600 }, T("Klavye ve fare")),
-    s("text", { x: kx + 395, y: ky + 48, "font-size": 11.5, fill: "var(--muted)" }, T("Hızlı Geçiş 1/2/3 →")),
-    s("text", { x: kx + 395, y: ky + 63, "font-size": 11.5, fill: "var(--muted)" }, T("kanal = bilgisayar")), ...fkeys);
+  kb.append(s("rect", { x: kx + 248, y: ky + 2, width: 42, height: 64, rx: 21, fill: "var(--panel2)", stroke: "var(--line2)", "stroke-width": 1.5 }),
+    s("line", { x1: kx + 269, y1: ky + 8, x2: kx + 269, y2: ky + 26, stroke: "var(--line2)", "stroke-width": 2 }), s("title", {}, T("Klavye ve fare")));
   svgEl.append(kb);
 }
-function overviewPanel() {
+function deskPanel() {
   const sel = S.sel;
   if (sel && sel.t === "mon") { const mon = M().monitors.find((x) => x.name === sel.name); if (mon) return monitorPanel(mon); }
   if (sel && sel.t === "comp") { const c = comp(sel.ch); if (c) return computerPanel(c); }
-  const box = h("div", { class: "card" }, h("h2", {}, T("Özet")));
+  const box = h("div", { class: "card" }, h("h2", {}, T("Bilgisayarlar")));
   for (const c of comps()) {
     const ins = M().monitors.filter((m) => m.inputs[String(c.channel)]).map((m) => `${m.name} (${inputLabel(m.inputs[String(c.channel)])})`);
     box.append(h("div", { class: "list-item", onclick: () => { S.sel = { t: "comp", ch: c.channel }; render(); } },
@@ -4206,7 +4134,7 @@ function overviewPanel() {
         h("div", { class: "sub" }, ins.length ? T("Monitörler: ") + ins.join(", ") : T("Bağlı monitör yok")))));
   }
   if (!M().monitors.length) box.append(h("p", { class: "hint" }, T("Monitör geçişi isteğe bağlıdır. Yalnız klavye/fare geçişi kullanacaksanız monitör eklemenize gerek yok.")));
-  box.append(h("p", { class: "hint" }, T("Bir bilgisayar kanal numarasıyla tanımlanır: klavyede 1 tuşu kanal 1'deki bilgisayarı seçer.")));
+  box.append(h("p", { class: "hint keep" }, T("Çizimde bir monitöre ya da bilgisayara tıklayınca adı ve seçenekleri burada açılır.")));
   return box;
 }
 // algılanan bilgisayar türü ayardakinden farklıysa öneri (2.1-rc8; pil / kasa türü)
@@ -4230,22 +4158,24 @@ function computerPanel(c) {
   box.append(h("div", { class: "sectiontitle" }, h("h2", {}, c.name), h("span", { class: "chip" }, h("span", { class: "dot", style: { background: ccolor(c.channel) } }), T("Kanal ") + c.channel)));
   box.append(h("div", { class: "field" }, h("label", {}, T("Ad")),
     h("input", { type: "text", value: c.name, onchange: (e) => { c.name = e.target.value.trim() || c.name; changed(); } })));
+  box.append(h("div", { class: "field" }, h("label", {}, T("Klavyede hangi tuş?")),
+    h("select", { onchange: (e) => setComputerChannel(c, Number(e.target.value)) }, [1, 2, 3].map((n) => h("option", { value: n, selected: n === c.channel ? "" : null }, comp(n) && n !== c.channel ? T("{0} ({1} ile yer değişir)", n, comp(n).name) : n)))));
   box.append(h("div", { class: "field" }, h("label", {}, T("İşletim sistemi")),
     h("select", { onchange: (e) => { c.os = e.target.value; changed(); } },
-      ["windows", "linux", "unknown"].map((o) => h("option", { value: o, selected: c.os === o ? "" : null }, ({ windows: "Windows", linux: "Linux", unknown: "Bilinmiyor" })[o])))));
+      ["windows", "linux", "unknown"].map((o) => h("option", { value: o, selected: c.os === o ? "" : null }, ({ windows: "Windows", linux: "Linux", unknown: T("Bilinmiyor") })[o])))));
   box.append(h("div", { class: "field" }, h("label", {}, T("Tür")),
     h("select", { onchange: (e) => { c.form_factor = e.target.value; changed(); } },
       ["desktop", "laptop"].map((o) => h("option", { value: o, selected: (c.form_factor || "desktop") === o ? "" : null }, o === "laptop" ? T("Dizüstü") : T("Masaüstü")))),
-    h("div", { class: "hint" }, T("Dizüstü seçilirse yapılandırma, harici monitör çıkarılıp yalnız kendi ekranı kaldığında ve alıcı takılı değilken de denetlenir; sorunlu bölge ve seçimler önizlemede uyarı olarak görünür. Ekran düzeninde dizüstünün kendi ekranına monitör seçmeyin.")),
+    adv() ? h("div", { class: "hint" }, T("Dizüstü seçilirse yapılandırma, harici monitör çıkarılıp yalnız kendi ekranı kaldığında ve alıcı takılı değilken de denetlenir; sorunlu bölge ve seçimler önizlemede uyarı olarak görünür.")) : null,
     ffSuggest(c)));
-  box.append(h("div", { class: "field" }, h("label", {}, T("Kullanım")),
+  if (adv() || !c.enabled) box.append(h("div", { class: "field" }, h("label", {}, T("Kullanım")),
     h("label", { class: "chk" }, h("input", { type: "checkbox", checked: c.enabled, disabled: c.channel === S.thisCh ? "" : null,
       onchange: (e) => { c.enabled = e.target.checked; changed(); } }), T("Bu bilgisayar kullanılıyor")),
     h("div", { class: "hint" }, T("Kapatılınca bu kanala giden bölge, kısayol ve tuşlar devre dışı kalır ama silinmez (ör. bilgisayar geçici olarak yoksa)."))));
   const st = c.stamp, file = (S.preview[String(c.channel)] || {}).file || "config_<Ad>.toml";
   const fin = h("input", { type: "file", accept: ".toml,.txt,text/plain", style: { display: "none" } });
   fin.addEventListener("change", async (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) await importToComputer(f, c); });
-  box.append(h("div", { class: "field" }, h("label", {}, T("Yapılandırma dosyası")),
+  if (adv()) box.append(h("div", { class: "field" }, h("label", {}, T("Yapılandırma dosyası")),
     h("div", { class: "hint" }, st ? T("Okunan dosya: rev {0} · {1} · yazan {2}", st.rev, (st.date || "").slice(0, 16).replace("T", " "), st.writer || "?")
       : c.base_hash ? T("Okunan dosya damgasız (elle yazılmış ya da eski sürüm).")
       : c.channel === S.thisCh ? T("{0} henüz yok.", file) : T("{0} henüz içe aktarılmadı.", file)),
@@ -4289,33 +4219,43 @@ function monitorPanel(mon) {
       const n = e.target.value.trim(); if (!n || n === mon.name) return;
       if (monitorNames().includes(n)) { toast(T("Bu ad zaten kullanılıyor")); render(); return; }
       renameMonitor(mon.name, n); S.sel = { t: "mon", name: n }; changed(); } })));
-  box.append(h("div", { class: "field", "data-ef": `mon:${mon.name}:match` }, h("label", {}, T("Seri numarası (eşleşme)")),
-    h("input", { type: "text", class: "mono", value: mon.match, placeholder: T("ör. SERIAL-LEFT"), onchange: (e) => { mon.match = e.target.value.trim(); changed(); } }),
-    h("div", { class: "hint" }, T("Aynı model monitörleri ayırmak için seri numarası kullanın. “Algıla” ile otomatik doldurulur."))));
   const conns = h("div", { "data-ef": `mon:${mon.name}:inputs` });
   box.append(h("div", { class: "lbl", style: { marginBottom: "6px" } }, T("Bağlantılar: hangi bilgisayar bu monitörün hangi girişine bağlı?")), conns);
   for (const c of comps()) {
     const k = String(c.channel); const cur = mon.inputs[k] || "";
     const custom = cur && !INPUT_NAME[cur];
-    const sel = h("select", { onchange: (e) => {
+    const sel = h("select", { "aria-label": c.name, onchange: (e) => {
       const v = e.target.value;
-      if (v === "") setMonInput(mon, k, "");
-      else if (v === "_custom") { const t = prompt(T("Giriş değeri (ör. 0x11 ya da hdmi1):"), cur || "0x"); if (!t) { render(); return; } setMonInput(mon, k, t.trim()); }
+      if (v === "_custom") { const t = prompt(T("Giriş değeri (ör. 0x11 ya da hdmi1):"), cur || "0x"); if (!t) { render(); return; } setMonInput(mon, k, t.trim()); }
       else setMonInput(mon, k, v);
       changed(); } },
       h("option", { value: "" }, T("— bağlı değil")),
       INPUTS.map(([v, n]) => h("option", { value: v, selected: cur === v ? "" : null }, n)),
       h("option", { value: "_custom", selected: custom ? "" : null }, custom ? T("Özel: ") + cur : T("Özel değer…")));
-    conns.append(h("div", { class: "row", style: { marginBottom: "8px" }, "data-ef": `mon:${mon.name}:inputs:${c.channel}` },
-      h("span", { class: "chip", style: { minWidth: "120px" } }, h("span", { class: "dot", style: { background: ccolor(c.channel) } }), c.name), sel));
+    // yalnız o bilgisayarın geçişlerinde kullanılmaması (kullanıcı: "Bunu ben sadece windowsta yapmak istersem")
+    const shown = cur || unusedOf(c).includes(mon.name) || savedScreens(c).some((q) => q.mons.includes(mon.name));
+    conns.append(h("div", { class: "conn", "data-ef": `mon:${mon.name}:inputs:${c.channel}` },
+      h("span", { class: "chip" }, h("span", { class: "dot", style: { background: ccolor(c.channel) } }), c.name), sel,
+      shown ? h("label", { class: "chk", title: T("{0} geçişlerinde kullan", c.name) }, h("input", { type: "checkbox", "data-used": k, checked: !unusedOf(c).includes(mon.name),
+        onchange: (e) => { setUsed(c, mon.name, e.target.checked); changed(); } }), T("geçişlerde kullan")) : null));
   }
-  box.append(h("div", { class: "field", style: { marginTop: "12px" }, "data-ef": `mon:${mon.name}:force` }, h("label", {}, T("Komut gönderme")),
+  if (comps().some((c) => unusedOf(c).includes(mon.name))) box.append(h("div", { class: "hint keep" }, T("İşaretsiz bilgisayardaki kenarlar, tuşlar ve düğmeler bu monitörü geçirmez; ona bağlı tetikleyiciler bekler.")));
+  const isDef = shared().manual_switch_display === mon.name;
+  box.append(h("div", { class: "field", style: { marginTop: "12px" } }, h("label", { class: "chk" }, h("input", { type: "checkbox", id: "mondef", checked: isDef,
+    onchange: (e) => { if (e.target.checked) shared().manual_switch_display = mon.name; else delete shared().manual_switch_display; changed(); } }), T("Varsayılan monitör")),
+    h("div", { class: "hint" }, T("Hedefte ekran yoksa bu geçer. Hiçbiri seçilmezse hedefe bağlı ilk monitör geçer."))));
+  box.append(h("div", { class: "field", "data-ef": `mon:${mon.name}:match` }, h("label", {}, T("Seri no")),
+    h("input", { type: "text", class: "mono w100", value: mon.match || "", placeholder: T("ör. SERIAL-LEFT"), onchange: (e) => { const v = e.target.value.trim();
+      if (v && M().monitors.some((q) => q !== mon && q.match === v)) { toast(T("Bu seri numarası başka monitörde")); renderPage(); return; }
+      mon.match = v; changed(); } }),
+    h("div", { class: "hint" }, T("Boş kalırsa, monitörün bağlı olduğu bilgisayarda kovmate uygulaması açılınca taranıp yazılır; o zamana kadar o monitör geçmez."))));
+  if (adv() || mon.force != null) box.append(h("div", { class: "field", "data-ef": `mon:${mon.name}:force` }, h("label", {}, T("Komut gönderme")),
     // genel ayara (Davranış) eşit olan seçenek "(varsayılan)" ile işaretli; seçilince monitöre özel ayar silinir
     h("select", { onchange: (e) => { mon.force = e.target.value === "" ? null : e.target.value === "1"; changed(); } },
       [["0", T("Önce girişini oku; zaten doğruysa gönderme")], ["1", T("Okumadan her seferinde gönder")]].map(([v, l]) => {
-        const isDef = (v === "1") === !!M().display_force;
+        const def = (v === "1") === !!M().display_force;
         const eff = mon.force == null ? !!M().display_force : mon.force;
-        return h("option", { value: isDef ? "" : v, selected: (v === "1") === eff ? "" : null }, l + (isDef ? " " + T("(varsayılan)") : ""));
+        return h("option", { value: def ? "" : v, selected: (v === "1") === eff ? "" : null }, l + (def ? " " + T("(varsayılan)") : ""));
       })),
     h("div", { class: "hint" }, T("“Okumadan her seferinde gönder” yalnız girişini yanlış bildiren monitörler için gerekir."))));
   if (S.detect) {
@@ -4334,8 +4274,10 @@ function freeDesk(p, mons) {
   }
   return r;
 }
+// Monitör adı yere bağlı değildir; yeni monitör boştaki ilk numarayı alır, kullanıcı değiştirebilir
+function newMonName() { for (let i = 1; ; i++) { const n = T("Monitör {0}", i); if (!monitorNames().includes(n)) return n; } }
 function addMonitor() {
-  const m = M(); const name = uniqueName(T("monitör"), monitorNames());
+  const m = M(); const name = newMonName();
   m.monitors.push({ name, match: "", model: "", inputs: {}, force: null, desk: freeDesk(null, m.monitors) });
   S.sel = { t: "mon", name }; changed();
 }
@@ -4346,12 +4288,6 @@ function addComputer() {
   M().computers.push({ channel: ch, name: T("Bilgisayar ") + ch, os: "unknown", form_factor: "desktop", enabled: true, screens: [], zones: [], general: {}, devices: {}, extra: {}, local_hotkeys: [], stamp: null, base_hash: null, export_stamp: null });
   M().computers.sort((a, b) => a.channel - b.channel);
   S.sel = { t: "comp", ch }; changed();
-}
-async function runDetect() {
-  toast(T("Monitörler taranıyor… (birkaç saniye sürebilir)"), 6000);
-  try { S.detect = await api("/api/detect", {}); toast(T("Tarama bitti")); }
-  catch (e) { toast(T("Tarama başarısız: ") + e.message, 5000); return; }
-  render();
 }
 // 2.1-rc45 (kullanıcı: "display diag ile bakının ne olduğunu daha net anlatalım"): monitör bulunamayınca ne yapılacağı
 function ddcHelp(d) {
@@ -4366,15 +4302,15 @@ function ddcHelp(d) {
 }
 function detectCard() {
   const d = S.detect; const card = h("div", { class: "card" });
-  card.append(h("div", { class: "sectiontitle" }, h("h2", {}, T("Bu bilgisayarda algılananlar")), h("button", { class: "btn small", onclick: () => { S.detect = null; render(); } }, "Gizle")));
+  card.append(h("div", { class: "sectiontitle" }, h("h2", {}, T("Bu bilgisayarda algılananlar")), h("button", { class: "btn small", onclick: () => { S.detect = null; render(); } }, T("Gizle"))));
   for (const e of d.errors || []) card.append(h("div", { class: "note warn" }, e));
   card.append(ddcHelp(d));
   for (const g of d.mirror || []) {
     const names = g.map((k) => { const m = M().monitors.find((x) => x.match && x.match === k); return m ? m.name : k; });
     // çoğaltma kullanıcının seçimi olabilir: uyarı değil bilgi (kullanıcı: "Eger oyle ise onu acik yazsak daha mi iyi olur?")
     card.append(h("div", { class: "note mirrornote" }, T("Çoğaltma açık: {0} aynı görüntüyü gösteriyor. Bu yüzden kenar ve köşelerde tek ekran sayılırlar. Geçişte yalnız yapılandırmada yazan monitör geçer, diğeri bu bilgisayarın görüntüsünde kalır.", names.join(", ")), " ",
-      S.os === "windows" ? T("Ayrı ekran olarak kullanmak isterseniz Win+P tuşlarına basıp Genişlet'i seçin, sonra yeniden algılatın.")
-        : T("Ayrı ekran olarak kullanmak isterseniz sistemin Ekranlar ayarında Ekranları Birleştir'i seçin, sonra yeniden algılatın.")));
+      S.os === "windows" ? T("Ayrı ekran olarak kullanmak isterseniz Win+P tuşlarına basıp Genişlet'i seçin, sonra yeniden tarayın.")
+        : T("Ayrı ekran olarak kullanmak isterseniz sistemin Ekranlar ayarında Ekranları Birleştir'i seçin, sonra yeniden tarayın.")));
   }
   if (d.monitors.length) {
     const tb = h("table", { class: "t" }, h("tr", {}, h("th", {}, T("Monitör")), h("th", {}, T("Seri numarası")), h("th", {}, T("Şu an gösterdiği giriş")), h("th", {}, "")));
@@ -4382,42 +4318,29 @@ function detectCard() {
       const known = M().monitors.find((m) => m.match && m.match === x.serial);
       tb.append(h("tr", {}, h("td", {}, `${x.mfg || ""} ${x.model || ""}`.trim() || "?"), h("td", { class: "mono" }, x.serial || "—"),
         h("td", {}, x.current_name || T("okunamadı")),
-        h("td", {}, known ? h("span", { class: "muted" }, T("eşleşti: ") + known.name) :
-          h("button", { class: "btn small", onclick: () => {
-            const m = M(); const name = uniqueName(T("monitör"), monitorNames());
-            m.monitors.push({ name, match: x.serial || "", model: x.model || "", inputs: {}, force: null,
-              desk: freeDesk(x.position, m.monitors) });
-            S.sel = { t: "mon", name }; changed(); } }, T("Ekle")))));
+        h("td", {}, known ? h("span", { class: "muted" }, T("eşleşti: ") + known.name) : "")));
     }
-    card.append(tb, h("p", { class: "hint" }, T("“Şu an gösterdiği giriş” monitörün o anki kaynağıdır; bu bilgisayarın bağlı olduğu giriş olmayabilir. Bağlantıları monitörün panelinden seçin.")));
+    card.append(tb, h("p", { class: "hint" }, T("“Şu an gösterdiği giriş” monitörün o anki kaynağıdır; bu bilgisayarın bağlı olduğu giriş olmayabilir. Bağlantıları çizimden seçin.")));
   }
   if (d.screens && d.screens.length && S.thisCh && comp(S.thisCh)) {
     card.append(h("div", { class: "row", style: { marginTop: "10px" } },
       h("span", { class: "deskline" }, ((l) => l.length === 1 ? T("Masaüstü tek ekran: {0}.", l[0]) : T("Masaüstü {0} ekrandan oluşuyor: {1}.", l.length, l.join(", ")))(
-        d.screens.map((q) => `${q[2]}×${q[3]}`).map((s, i) => d.screens.length > 1 && i === d.primary ? T("{0} (ana ekran)", s) : s))),
-      h("button", { class: "btn small", onclick: () => { applyDetectedScreens(); } }, T("Kenar ve köşeler sayfasına uygula"))));
+        d.screens.map((q) => `${q[2]}×${q[3]}`).map((s, i) => d.screens.length > 1 && i === d.primary ? T("{0} (ana ekran)", s) : s)))));
   }
   return card;
 }
-function applyDetectedScreens(stay) {
-  const c = comp(S.thisCh); const d = S.detect; if (!c || !d) return;
-  const old = c.screens;
-  const used = new Set();
-  const screens = d.screens.map((q, i) => {
-    let mon = null;
-    const oldHere = old.find((sc) => sc.x === q[0] && sc.y === q[1] && sc.monitor);
-    // Windows'ta monitörün masaüstündeki yeri bilinir; Çoğalt modunda birden çok monitör aynı
-    // yerdedir: önceki atama korunur, ötekiler mirror'a yazılır
-    const here = d.monitors.filter((x) => x.position && x.position[0] === q[0] && x.position[1] === q[1])
-      .map((x) => M().monitors.find((m) => m.match && m.match === x.serial)).filter(Boolean).map((m) => m.name);
-    if (here.length === 1) mon = here[0];
-    else if (here.length > 1 && oldHere && here.includes(oldHere.monitor)) mon = oldHere.monitor;
-    else if (here.length > 1) mon = here[0];
-    else if (!here.length && oldHere) mon = oldHere.monitor;
+// İşletim sistemindeki ekranlar bu bilgisayarın yapılandırmasına: list = [{x, y, w, h, primary, mons: [ad]}]; monitörü okunamayan
+// ekranda önceki eşleşme korunur, çoğaltmada öteki adlar mirror'a yazılır. Ekranı kalmayan bölgelerin adlarını döndürür
+function takeScreens(list) {
+  const c = comp(S.thisCh); if (!c || !list || !list.length) return [];
+  const old = c.screens || [], used = new Set();
+  const screens = list.map((q) => {
+    const was = old.find((o) => o.x === q.x && o.y === q.y && o.monitor);
+    let mon = q.mons.length > 1 && was && q.mons.includes(was.monitor) ? was.monitor : q.mons[0] || (was || {}).monitor || null;
     if (mon && used.has(mon)) mon = null;
     if (mon) used.add(mon);
-    const r = { monitor: mon, x: q[0], y: q[1], w: q[2], h: q[3], primary: i === d.primary };
-    if (here.length > 1) r.mirror = here.filter((n) => n !== mon);      // çoğaltma: aynı görüntüyü gösteren diğerleri
+    const r = { monitor: mon, x: q.x, y: q.y, w: q.w, h: q.h, primary: !!q.primary };
+    if (q.mons.length > 1) r.mirror = q.mons.filter((n) => n !== mon);
     return r;
   });
   // bölgeleri yeni ekranlara taşı: aynı monitör ya da aynı konum/boyut; bulunamazsa bölge
@@ -4440,16 +4363,10 @@ function applyDetectedScreens(stay) {
   });
   c.screens = screens;
   c.screens_guess = false;
-  if (!stay) {
-    if (S.page !== "wizard") S.page = "zones";      // kurulumda sayfa değişmez
-    S.zoneCh = c.channel; S.sel = null; S.zoneSel = null; changed();
-  }
-  if (lost.length) modal(T("Ekran düzeni uygulandı"), h("div", {},
-    h("p", {}, T(`Bu bilgisayar şu an {0} ekran bildiriyor. Şu bölgelerin ekranı artık yok; eski koordinatlarıyla serbest alan olarak bırakıldı:`, screens.length)),
-    h("ul", {}, lost.map((n) => h("li", {}, n))),
-    h("p", { class: "hint" }, T("Windows'ta “Çoğalt” modunda iki monitör tek ekran sayılır. Bu bölgeler yalnız “Genişlet” modunda çalışır; gerekmiyorsa silebilirsiniz."))));
-  else if (!stay && S.page !== "wizard") toast(T("Ekran düzeni uygulandı; bölgeleri kontrol edin"));
+  return lost;
 }
+const detectedScreens = (d) => (d.screens || []).map((q, i) => ({ x: q[0], y: q[1], w: q[2], h: q[3], primary: i === d.primary,
+  mons: d.monitors.filter((x) => x.position && x.position[0] === q[0] && x.position[1] === q[1]).map((x) => M().monitors.find((m) => m.match && m.match === x.serial)).filter(Boolean).map((m) => m.name) }));
 
 // ---------- 2. Yerleşimler ----------
 function pageLayouts() {
@@ -4480,15 +4397,15 @@ function layoutCard(lay) {
       if (m.layouts.some((l) => l.name === n)) { toast(T("Bu ad zaten kullanılıyor")); render(); return; }
       renameLayout(lay.name, n); lay.name = n; changed(); } }),
     h("button", { class: "btn small danger", onclick: async () => { if (await askConfirm(T(`“{0}” silinecektir. Yalnız bu hazır monitör düzenini uygulayan kısayol ve bölgeler de silinir.`, lay.name))) { deleteLayout(lay.name); changed(); } } }, T("Sil"))));
-  const W = 280, H = 110; const mons = m.monitors;
-  const x0 = Math.min(...mons.map((d) => d.desk.x)), y0 = Math.min(...mons.map((d) => d.desk.y));
-  const x1 = Math.max(...mons.map((d) => d.desk.x + d.desk.w)), y1 = Math.max(...mons.map((d) => d.desk.y + d.desk.h));
+  const W = 280, H = 110; const cells = monCells();
+  const x0 = Math.min(...cells.map((d) => d.x)), y0 = Math.min(...cells.map((d) => d.y));
+  const x1 = Math.max(...cells.map((d) => d.x + d.w)), y1 = Math.max(...cells.map((d) => d.y + d.h));
   const sc = Math.min((W - 10) / (x1 - x0), (H - 10) / (y1 - y0));
   const ox = (W - (x1 - x0) * sc) / 2 - x0 * sc, oy = (H - (y1 - y0) * sc) / 2 - y0 * sc;
   const svgEl = s("svg", { viewBox: `0 0 ${W} ${H}`, class: "canvas" });
-  for (const mon of mons) {
-    const ch = lay.displays[mon.name];
-    const x = ox + mon.desk.x * sc + 3, y = oy + mon.desk.y * sc + 3, w = mon.desk.w * sc - 6, hh = mon.desk.h * sc - 6;
+  for (const q of cells) {
+    const mon = q.m, ch = lay.displays[mon.name];
+    const x = ox + q.x * sc + 3, y = oy + q.y * sc + 3, w = q.w * sc - 6, hh = q.h * sc - 6;
     const opts = [null, ...Object.keys(mon.inputs).map(Number).sort()];
     const g = s("g", { class: "zoneshape", onclick: () => {
       const i = opts.indexOf(ch == null ? null : ch); const nx = opts[(i + 1) % opts.length];
@@ -4524,7 +4441,7 @@ function displayPicker(obj, keyD, keyL, targetCh, opts) {
   const set = (md) => {
     if (md === "none") { obj[keyD] = []; obj[keyL] = null; }
     if (md === "displays") { obj[keyL] = null; if (!obj[keyD] || !obj[keyD].length) obj[keyD] = m.monitors.filter((x) => targetCh && x.inputs[String(targetCh)]).slice(0, 1).map((x) => x.name); }
-    if (md === "layout") { obj[keyD] = []; obj[keyL] = m.layouts.length ? m.layouts[0].name : null; if (!obj[keyL]) toast(T("Önce “Bilgisayarlar ve Monitörler” sayfasının altında bir hazır monitör düzeni oluşturun")); }
+    if (md === "layout") { obj[keyD] = []; obj[keyL] = m.layouts.length ? m.layouts[0].name : null; if (!obj[keyL]) toast(T("Önce “Masamı düzenle” sayfasında bir hazır monitör düzeni oluşturun")); }
     changed();
   };
   const choices = [["none", opts.noneLabel || T("Monitörlere dokunma")]];
@@ -4557,7 +4474,7 @@ function displayPicker(obj, keyD, keyL, targetCh, opts) {
 // dokunmadığı monitör kesik çizgili. Düzen verilmezse (genel seçenek) iki bilgisayara dağılmış iki monitör
 function layIcon(l) {
   const mons = l ? M().monitors : [], H = 18, chans = comps().map((c) => c.channel);
-  const items = mons.length ? mons.map((m) => ({ ...m.desk, ch: (l.displays || {})[m.name] }))
+  const items = mons.length ? monCells().map((q) => ({ x: q.x, y: q.y, w: q.w, h: q.h, ch: (l.displays || {})[q.m.name] }))
     : [0, 1].map((i) => ({ x: i * 16, y: 0, w: 16, h: 10, ch: chans[i] || i + 1 }));
   const x0 = Math.min(...items.map((d) => d.x)), y0 = Math.min(...items.map((d) => d.y));
   const dw = Math.max(...items.map((d) => d.x + d.w)) - x0, dh = Math.max(...items.map((d) => d.y + d.h)) - y0;
@@ -4592,23 +4509,17 @@ function pageZones() {
   const pv = S.preview[String(c.channel)];
   const grid = h("div", { class: "grid2" });
   const left = h("div", { class: "card" });
-  left.append(h("div", { class: "toolbar" },
-    osFixed(c) ? null : h("button", { class: "btn", onclick: () => addScreen(c) }, T("+ Ekran")),
-    c.channel === S.thisCh ? h("button", { class: "btn", onclick: async () => { await runDetect(); if (S.detect && S.detect.screens.length) applyDetectedScreens(); } }, T("Ekran düzenini bu bilgisayardan al")) : null,
-    c.channel === S.thisCh ? layoutNote() : null,
-    osFixed(c) ? displaySettingsBtn() : null,
-    h("span", { class: "hint" }, osFixed(c) ? T("Yerleşim bu bilgisayarın ekran ayarlarından gelir.") : T("Ekranları sürükleyerek işletim sistemindeki yerleşime uydurun."))));
+  left.append(h("div", { class: "toolbar" }, h("span", { class: "hint" }, c.channel === S.thisCh ? T("Yerleşim bu bilgisayarın ekran ayarlarından gelir.")
+    : T("{0} bilgisayarında en son kaydedilen yerleşim. Orada değişince kovmate açılıp kaydedildiğinde yenilenir.", c.name)), c.channel === S.thisCh ? displaySettingsBtn() : null));
   if (!c.screens.length) {
     const mons = monitorsOf(c);
     left.append(h("div", { class: "empty" },
       h("p", { style: { marginTop: 0 } }, T(`{0} için ekran düzeni tanımlı değil.`, c.name)),
-      mons.length ? h("p", {}, T(`Bu bilgisayara bağlı monitörler: {0}. Masadaki yerleşimlerinden bir ekran düzeni oluşturulabilir.`, mons.map((m) => m.name).join(", "))) : h("p", {}, T("Bu bilgisayara bağlı monitör tanımlı değil; “+ Ekran” ile ekleyin.")),
+      h("p", {}, c.channel === S.thisCh ? T("Ekranlar okununca burada görünür.") : T("Bu bilgisayarda kovmate açılıp kaydedilince gerçek yerleşimi gelir. Beklemeden başlamak için bağlı monitörlerden bir taslak oluşturabilirsiniz.")),
       h("div", { class: "row", style: { justifyContent: "center" } },
-        mons.length ? h("button", { class: "btn primary", onclick: () => { c.screens = screensFromMonitors(c); c.screens_guess = true; S.sel = null; changed(); } }, T("Monitörlerden oluştur")) : null,
-        c.channel === S.thisCh ? h("button", { class: "btn", onclick: async () => { await runDetect(); if (S.detect && S.detect.screens.length) applyDetectedScreens(); } }, T("Bu bilgisayardan algıla")) : null)));
+        mons.length && c.channel !== S.thisCh ? h("button", { class: "btn primary", onclick: () => { c.screens = screensFromMonitors(c); c.screens_guess = true; S.sel = null; changed(); } }, T("Taslak oluştur")) : null)));
   } else {
-    if (c.screens_guess) left.append(h("div", { class: "note info" }, T("Ekran düzeni monitör tanımlarından tahmin edildi. Konumları ve çözünürlükleri işletim sisteminin ekran ayarlarıyla karşılaştırın") + (c.channel === S.thisCh ? T(" ya da “Ekran düzenini bu bilgisayardan al”ı kullanın.") : T(" (o bilgisayarda kovmate uygulamasını açıp “Ekran düzenini bu bilgisayardan al” en doğrusunu verir).")),
-      h("button", { class: "btn small", style: { marginLeft: "8px" }, onclick: () => { c.screens_guess = false; changed(); } }, T("Doğru, uyarıyı kaldır"))));
+    if (c.screens_guess) left.append(h("div", { class: "note info" }, T("Bu bir taslak: gerçek yerleşim, o bilgisayarda kovmate açılıp kaydedilince gelir. Masaüstüne bağlı kenarlar yerleşim değişse de çalışır.")));
     left.append(zonesSvg(c));
   }
   if (pv && pv.notes && pv.notes.length) for (const n of pv.notes) left.append(h("div", { class: "note info", style: { marginTop: "10px", marginBottom: 0 } }, n));
@@ -4625,59 +4536,37 @@ function pageZones() {
   wrap.append(grid);
   return wrap;
 }
-// bu bilgisayarın yerleşimi işletim sisteminden okunuyorsa ekranlar burada sürüklenmez
-const osFixed = (c) => c.channel === S.thisCh && !!S.osLive && c.screens.length > 0;
 function monitorsOf(c) {
-  return M().monitors.filter((m) => m.inputs[String(c.channel)])
-    .sort((a, b) => (a.desk.x - b.desk.x) || (a.desk.y - b.desk.y));
+  return M().monitors.filter((m) => m.inputs[String(c.channel)]).sort(byPlace());
 }
 function screensFromMonitors(c) {
   const mons = monitorsOf(c); if (!mons.length) return [];
-  const x0 = Math.min(...mons.map((m) => m.desk.x)), y0 = Math.min(...mons.map((m) => m.desk.y));
-  return mons.map((m, i) => ({ monitor: m.name, x: m.desk.x - x0, y: m.desk.y - y0, w: m.desk.w || 1920, h: m.desk.h || 1080, primary: i === 0 }));
-}
-function addScreen(c) {
-  const right = c.screens.length ? Math.max(...c.screens.map((q) => q.x + q.w)) : 0;
-  const usedMon = c.screens.map((q) => q.monitor);
-  const mon = M().monitors.find((m) => m.inputs[String(c.channel)] && !usedMon.includes(m.name));
-  c.screens.push({ monitor: mon ? mon.name : null, x: right, y: 0, w: 1920, h: 1080, primary: !c.screens.length });
-  S.sel = { t: "screen", i: c.screens.length - 1 }; S.zoneSel = null; changed();
+  return mons.map((m, i) => ({ monitor: m.name, x: i * 1920, y: 0, w: 1920, h: 1080, primary: i === 0 }));
 }
 function zonesSvg(c) {
   const svgEl = s("svg", { viewBox: "0 0 1000 430", class: "canvas", id: "zonecanvas" });
-  fillZones(svgEl, c, null); return svgEl;
+  fillZones(svgEl, c); return svgEl;
 }
-function fillZones(svgEl, c, view) {
+function fillZones(svgEl, c) {
   const W = 1000, H = 430, pad = 46;
   svgEl.innerHTML = "";
   const scr = c.screens;
   const x0 = Math.min(...scr.map((q) => q.x)), y0 = Math.min(...scr.map((q) => q.y));
   const x1 = Math.max(...scr.map((q) => q.x + q.w)), y1 = Math.max(...scr.map((q) => q.y + q.h));
-  let sc = Math.min((W - 2 * pad) / (x1 - x0), (H - 2 * pad) / (y1 - y0));
-  let ox = (W - (x1 - x0) * sc) / 2 - x0 * sc, oy = (H - (y1 - y0) * sc) / 2 - y0 * sc;
-  if (view) ({ sc, ox, oy } = view);
+  const sc = Math.min((W - 2 * pad) / (x1 - x0), (H - 2 * pad) / (y1 - y0));
+  const ox = (W - (x1 - x0) * sc) / 2 - x0 * sc, oy = (H - (y1 - y0) * sc) / 2 - y0 * sc;
   const X = (v) => ox + v * sc, Y = (v) => oy + v * sc;
-  const curView = { sc, ox, oy };
   svgEl.append(s("defs", {}, s("pattern", { id: "hatch", width: 8, height: 8, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" },
     s("rect", { width: 8, height: 8, fill: "transparent" }), s("line", { x1: 0, y1: 0, x2: 0, y2: 8, stroke: "currentColor", "stroke-width": 3, opacity: 0.35 }))));
   const zoneLayer = s("g"); const handleLayer = s("g");
   scr.forEach((q, i) => {
-    const sel = S.sel && S.sel.t === "screen" && S.sel.i === i;
     const off = scrOff(c, q);
     const g = s("g", { class: "scr" });
-    const body = s("g", { class: "drag" },
-      s("rect", { x: X(q.x) + 2, y: Y(q.y) + 2, width: q.w * sc - 4, height: q.h * sc - 4, rx: 6, fill: off ? "transparent" : "var(--screen)", stroke: sel ? "var(--accent)" : "var(--line2)", "stroke-width": sel ? 3 : 1.5, "stroke-dasharray": off ? "7 5" : null }),
+    const body = s("g", {},
+      s("rect", { x: X(q.x) + 2, y: Y(q.y) + 2, width: q.w * sc - 4, height: q.h * sc - 4, rx: 6, fill: off ? "transparent" : "var(--screen)", stroke: "var(--line2)", "stroke-width": 1.5, "stroke-dasharray": off ? "7 5" : null }),
       s("text", { x: X(q.x + q.w / 2), y: Y(q.y + q.h / 2) - 6, "text-anchor": "middle", "font-size": 20, "font-weight": 600, fill: off ? "var(--muted)" : "var(--text)" }, scrMons(q).join(" | ") || T("Ekran ") + (i + 1)),
       s("text", { x: X(q.x + q.w / 2), y: Y(q.y + q.h / 2) + 14, "text-anchor": "middle", "font-size": 12, fill: "var(--muted)" },
         off ? T("kullanılmıyor") : `${q.w}×${q.h} · ${q.x},${q.y}` + (q.primary ? T(" · birincil") : "")));
-    const others = scr.filter((o) => o !== q);
-    const sx = others.flatMap((o) => [o.x - q.w, o.x + o.w, o.x]);
-    const sy = others.flatMap((o) => [o.y, o.y - q.h, o.y + o.h]);
-    const bx = q.x, by = q.y;
-    body.addEventListener("pointerdown", dragger(svgEl, sc, (dx, dy) => {
-      if (osFixed(c)) return;
-      q.x = snap(bx + dx, sx, 160); q.y = snap(by + dy, sy, 160); fillZones(svgEl, c, curView);
-    }, (moved) => { S.sel = { t: "screen", i }; S.zoneSel = null; if (moved && !osFixed(c)) { c.screens_guess = false; changed(); } else render(); }));
     g.append(body);
     // + işaretleri
     const hs = [];
@@ -4740,13 +4629,11 @@ function addZone(c, screenIdx, p) {
   c.zones.push(z); S.zoneSel = c.zones.length - 1; S.sel = null; changed();
 }
 function zonePanel(c) {
-  if (S.sel && S.sel.t === "screen" && c.screens[S.sel.i]) return screenPanel(c, S.sel.i);
   const z = c.zones[S.zoneSel];
   if (!z) {
     return h("div", { class: "card" }, h("h2", {}, T("Nasıl çalışır?")),
       h("p", { class: "hint" }, T("Renkli alanlar bölgelerdir; rengi, geçilecek bilgisayarın rengidir. Taralı alanlar yalnız monitör değiştiren bölgelerdir (klavye/fare yerinde kalır).")),
-      h("p", { class: "hint" }, T("İki monitörün birleştiği kenarda imleç durmaz, diğer monitöre geçer. Böyle yerlerde ekranın dış kenarlarını ya da “ekranın tamamı” bölgesini kullanın.")),
-      h("p", { class: "hint" }, T("Bir ekrana tıklayınca çözünürlüğünü ve hangi monitör olduğunu ayarlayabilirsiniz.")));
+      h("p", { class: "hint" }, T("İki monitörün birleştiği kenarda imleç durmaz, diğer monitöre geçer. Böyle yerlerde ekranın dış kenarlarını ya da “ekranın tamamı” bölgesini kullanın.")));
   }
   const box = h("div", { class: "card" });
   const moves = z.target != null && z.target !== c.channel;
@@ -4846,35 +4733,6 @@ function zonePanel(c) {
     h("input", { type: "number", min: 0, max: 5000, step: 50, value: z.dwell_ms == null ? "" : z.dwell_ms, placeholder: String(generalOf(c).dwell_ms ?? 250),
       onchange: (e) => { z.dwell_ms = e.target.value === "" ? null : Math.max(0, Number(e.target.value)); changed(); } }), h("span", { class: "muted" }, "ms")),
     h("div", { class: "hint" }, T("İmleç bölgede bu kadar kalınca geçiş olur. Boş bırakılırsa genel değer kullanılır."))));
-  return box;
-}
-function screenPanel(c, i) {
-  const q = c.screens[i];
-  const box = h("div", { class: "card" });
-  box.append(h("div", { class: "sectiontitle" }, h("h2", {}, T("Ekran ") + (i + 1)),
-    h("button", { class: "btn small danger", onclick: () => {
-      const used = c.zones.filter((z) => z.screen === i && z.kind !== "rect").length;
-      if (used && !confirm(T(`Bu ekrandaki {0} bölge serbest alana dönüştürülecek. Devam edilsin mi?`, used))) return;
-      for (const z of c.zones) {
-        if (z.screen === i && z.kind !== "rect") { z.rect = zoneRect(z, c.screens); z.kind = "rect"; z.screen = null; }
-        else if (z.screen != null && z.screen > i) z.screen -= 1;
-      }
-      c.screens.splice(i, 1); S.sel = null; changed(); } }, T("Sil"))));
-  box.append(h("div", { class: "field" }, h("label", {}, T("Hangi monitör?")),
-    h("select", { onchange: (e) => { q.monitor = e.target.value || null; changed(); } },
-      h("option", { value: "" }, T("— belirtilmemiş")),
-      M().monitors.map((m) => h("option", { value: m.name, selected: q.monitor === m.name ? "" : null }, m.name + (m.inputs[String(c.channel)] ? "" : T(" (bu bilgisayara bağlı değil)")))))));
-  if (scrMons(q).length) box.append(h("div", { class: "field" }, h("label", {}, T("{0} geçişlerinde kullan", c.name)), h("div", { class: "row" }, ...usedChecks(c, scrMons(q))),
-    scrOff(c, q) ? h("div", { class: "hint" }, T("Kullanılmayan monitörü bu bilgisayardaki kenarlar, tuşlar ve düğmeler geçirmez; ona bağlı tetikleyiciler bekler. Diğer bilgisayarlar etkilenmez.")) : null));
-  box.append(h("div", { class: "field" }, h("label", {}, T("Konum ve çözünürlük (işletim sisteminin ekran ayarlarındaki gibi)")),
-    h("div", { class: "row" }, [["x", "x"], ["y", "y"], ["w", T("genişlik")], ["h", T("yükseklik")]].map(([k, l]) => h("label", { class: "row" }, h("span", { class: "lbl" }, l),
-      // 2.1-rc28 (kullanıcı: "genislik ve yukseklik ayarlari degistirildiginde hemen degisiklik yansimiyor"): yazarken çizim
-      // hemen güncellenir (odak kaybolmasın diye yalnız çizim), alandan çıkınca değişiklik kaydedilir (geri al adımı)
-      h("input", { type: "number", value: q[k], style: { width: "84px" },
-        oninput: (e) => { const v = Number(e.target.value); if (e.target.value !== "" && Number.isFinite(v) && (v > 0 || (k !== "w" && k !== "h"))) { q[k] = v; const cv = document.getElementById("zonecanvas"); if (cv) fillZones(cv, c, null); } },
-        onchange: (e) => { q[k] = Number(e.target.value) || (k === "w" || k === "h" ? 1 : 0); changed(); } }))))));
-  box.append(h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!q.primary, onchange: (e) => { c.screens.forEach((o) => { o.primary = false; }); q.primary = e.target.checked; changed(); } }), T("Birincil ekran")));
-  box.append(h("p", { class: "hint" }, T("Ölçeklendirme kullanılıyorsa (ör. %125) koordinatlar ölçekli değerlerdir. Bu bilgisayarda “Ekran düzenini bu bilgisayardan al” en doğru değerleri verir.")));
   return box;
 }
 function generalOf(c) { return Object.assign({}, DEFAULTS_GENERAL, c.general || {}, shared()); }
@@ -5885,7 +5743,7 @@ function ioCard() {
       adv() ? exportBtn("layout", T("Düzeni dışa aktar (.json)"), () => exportOut("kovmate-layout.json", JSON.stringify(M(), null, 1), "application/json")) : null,
       !adv() ? null : exportBtn("zip", T("Tüm yapılandırma dosyalarını dışa aktar (zip)"), exportZip, { disabled: S.dirty, tip: S.dirty ? T("Önce kaydedin: dosyalar kaydedilmiş hâli yansıtır.") : T("common_config.toml ve tüm config_<Ad>.toml dosyaları tek zip'te; diğer bilgisayarda İçe aktar ile seçilir") })),
     h("details", { style: { marginTop: "8px" } }, h("summary", { class: "hint", style: { cursor: "pointer" } }, T("Ne alınır, ne verilir?")),
-      h("p", { class: "hint" }, T("Başka bilgisayardan dosya alın: o bilgisayarın config_<Ad>.toml'u (bölgeleri ve ince ayarları), common_config.toml (ortak yapılandırma dosyadakiyle değiştirilir) düzen dosyası (.json) ya da “Tüm yapılandırma dosyalarını dışa aktar” ile alınan zip (içindeki tüm yapılandırmalar birlikte alınır). Bir bilgisayarın yapılandırması “Bilgisayarlar ve Monitörler” sayfasında bilgisayarın üzerine sürüklenerek de alınır.")),
+      h("p", { class: "hint" }, T("Başka bilgisayardan dosya alın: o bilgisayarın config_<Ad>.toml'u (bölgeleri ve ince ayarları), common_config.toml (ortak yapılandırma dosyadakiyle değiştirilir) düzen dosyası (.json) ya da “Tüm yapılandırma dosyalarını dışa aktar” ile alınan zip (içindeki tüm yapılandırmalar birlikte alınır). Bir bilgisayarın yapılandırması “Masamı düzenle” sayfasında bilgisayarın üzerine sürüklenerek de alınır.")),
       h("p", { class: "hint" }, T("Uygulamanın tüm düzeni (bilgisayarlar, monitörler, bölgeler, çizim bilgileri) tek dosyada; başka bilgisayardaki uygulamaya içe aktarılabilir."))),
     h("details", { id: "onebyone", open: S.oneByOne ? "" : null, ontoggle: (e) => { S.oneByOne = e.target.open; }, style: { marginTop: "8px" } },
       h("summary", { class: "hint", style: { cursor: "pointer" } }, T("Diğer bilgisayarların dosyalarını tek tek indir")), othersPart())];
@@ -5948,7 +5806,7 @@ function filesView() {
     } else {
       const c = comp(S.saveTab); const p = c && S.preview[String(c.channel)];
       if (c && p && p.skipped) {
-        fileCard.append(h("div", { class: "empty" }, T(`{0} kullanılmıyor; yapılandırma üretilmez. “Bilgisayarlar ve Monitörler” sayfasında açabilirsiniz.`, c.name)));
+        fileCard.append(h("div", { class: "empty" }, T(`{0} kullanılmıyor; yapılandırma üretilmez. “Masamı düzenle” sayfasında açabilirsiniz.`, c.name)));
       } else if (c && p) {
         if (p.known === false) fileCard.append(h("div", { class: "note info" }, T("{0} bilgisayarının yapılandırması henüz okunmadı. Oradaki bölgeler ve ince ayarlar bilinmediği için dosyası yazılmaz ve indirilmez (yerine geçip onları silerdi). O bilgisayarın {1} dosyasını “İçe/dışa aktar” bölümünden ya da bilgisayarın üzerine sürükleyerek alın.", c.name, p.file)));
         if (!p.ok) fileCard.append(errorNote(c.channel));
@@ -5968,7 +5826,7 @@ function filesView() {
   const me = S.thisCh && comp(S.thisCh);
   const savePart = () => {
     const rc = h("div");
-    if (!me) rc.append(h("div", { class: "note warn" }, T("Bu bilgisayarın hangisi olduğu seçilmedi. “Bilgisayarlar ve Monitörler” sayfasında bir bilgisayara tıklayıp “Bu bilgisayar bu”yu seçin.")));
+    if (!me) rc.append(h("div", { class: "note warn" }, T("Bu bilgisayarın hangisi olduğu seçilmedi. “Masamı düzenle” sayfasında bir bilgisayara tıklayıp “Bu bilgisayar bu”yu seçin.")));
     else {
       if (!S.split) rc.append(h("div", { class: "note info" }, T("Şu an tek dosya düzeni kullanılıyor. Kaydedince yapılandırma common_config.toml ve config_<Ad>.toml olarak ikiye ayrılır; eski dosya geçmişte saklanır.")));
       const mine = (S.preview[String(me.channel)] || {}).file;
@@ -6245,7 +6103,7 @@ async function importFile(e) {
 }
 async function saveThis() {
   if (S.saving) return;
-  if (!S.thisCh) { toast(T("Önce bu bilgisayarı seçin")); S.page = "overview"; render(); return; }
+  if (!S.thisCh) { toast(T("Önce bu bilgisayarı seçin")); go("quick"); return; }
   S.saving = true; render();
   try {
     const first = !S.cfgExists;
@@ -6526,21 +6384,19 @@ function wizCreate() {
   m.monitors = []; m.layouts = []; m.hotkeys = []; m.quick_switch = {};
   if (!m.shared_general) m.shared_general = {};
   const mons = (d.monitors || []).filter((x) => x.serial && !x.internal).slice().sort((a, b) => ((a.position || [0])[0]) - ((b.position || [0])[0]));
-  mons.forEach((x, i) => {
+  mons.forEach((x) => {
     const inputs = {}; if (x.current) inputs[String(ch)] = x.current;
-    m.monitors.push({ name: mons.length === 1 ? T("monitör") : T("monitör {0}", i + 1), match: x.serial, model: x.model || "", inputs, force: null,
+    m.monitors.push({ name: newMonName(), match: x.serial, model: x.model || "", inputs, force: null,
       desk: freeDesk(x.position, m.monitors) });
   });
-  S.thisCh = ch; S.detect = d;
-  if (!(d.mirror || []).length) applyPlaceNames();
-  if (d.screens && d.screens.length) applyDetectedScreens();
-  // 2.1-rc41: ikinci bölümle sürer (diğer bilgisayarlar, monitörler, nasıl geçilsin, dene ve kaydet)
+  S.thisCh = ch; takeScreens(detectedScreens(d));
+  // Masam bölümüyle sürer (kablolar, sonra nasıl geçilsin, dene ve kaydet)
   const c = comp(ch), scr = c ? c.screens || [] : [];
   if (c && scr.length && others.length) {          // en kolay deneme yolu: en sağdaki ekranın sağ kenarı → ilk diğer bilgisayar
     const i = scr.reduce((b, q, k) => (q.x + q.w > scr[b].x + scr[b].w ? k : b), 0);
     c.zones = []; addZone(c, i, { kind: "edge", edge: "right", desktop: true }); c.zones[0].target = others[0];
   }
-  S.detect = null; S.wiz = null; openTab("quickTab", "others"); S.page = "quick"; S.sel = null; S.zoneSel = null; changed();
+  S.detect = null; S.wiz = null; openTab("quickTab", "desk"); S.page = "quick"; S.sel = null; S.zoneSel = null; changed();
 }
 function pageWizard() {
   if (!S.wiz) S.wiz = { ch: (S.prefs && S.prefs.channel) || null, name: S.hostname || "", laptop: false };
@@ -6631,7 +6487,7 @@ function pageWizard() {
   }
   if (S.cfgExists) wrap.append(nw); else { grid.append(nw, imp); wrap.append(grid); }
   if (!S.cfgExists) wrap.append(h("p", { class: "hint" }, T("Elle başlamak isterseniz: "),
-    h("button", { class: "btn small", onclick: () => { S.page = "overview"; render(); askThisComputer(); } }, T("Boş yapılandırmayla başla"))));
+    h("button", { class: "btn small", onclick: () => { S.page = "quick"; render(); askThisComputer(); } }, T("Boş yapılandırmayla başla"))));
   return wrap;
 }
 
@@ -6640,40 +6496,7 @@ function pageWizard() {
 // ayarların yapılmasını sağlayabilir miyiz? Ya da wizard ile?" "bilgisayar ve/veya monitor eklemesi de yapabilecek mi?",
 // "sihirbaz ile hızlı ayar kısmını birleştirip onlarıda sekmel - tek sayfa ile mi belirlesek". İlk kurulumda aynı bölümler
 // adım adım (İleri / Geri), sonra Sekmeli ya da Tek sayfa; ayrıntılar kendi sayfalarında kalır.
-const QS_STEPS = () => [T("Bu bilgisayar"), T("Diğer bilgisayarlar"), T("Monitörler"), T("Nasıl geçilsin?"), T("Dene ve kaydet")];
 const qsKey = (n) => h("span", { class: "keycap qskey", style: { background: ccolor(n) } }, n);
-function qsThis() {
-  const c = comp(S.thisCh); const box = h("div", { class: "qsbody" });
-  if (!c) { box.append(h("p", { class: "hint" }, T("Bu bilgisayar seçilmedi.")), h("button", { class: "btn small", onclick: askThisComputer }, T("Bu bilgisayar hangisi?"))); return box; }
-  const name = h("input", { type: "text", value: c.name, style: { width: "240px" }, onchange: (e) => { const v = e.target.value.trim(); if (v) { c.name = v; changed(); } } });
-  box.append(h("div", { class: "row" }, h("span", { class: "qslbl" }, T("Klavyede bu bilgisayarın tuşu")), qsKey(c.channel)),
-    h("div", { class: "row" }, h("span", { class: "qslbl" }, T("Bu bilgisayarın adı")), name),
-    h("div", { class: "row" }, h("span", { class: "qslbl" }), h("label", { class: "chk" }, h("input", { type: "checkbox", checked: c.form_factor === "laptop",
-      onchange: (e) => { c.form_factor = e.target.checked ? "laptop" : "desktop"; changed(); } }), T("Bu bir dizüstü bilgisayar"))));
-  return box;
-}
-function qsOthers() {
-  const box = h("div", { class: "qsbody" });
-  const others = comps().filter((c) => c.channel !== S.thisCh);
-  const tb = h("table", { class: "t" }, h("tr", {}, h("th", {}, T("Tuş")), h("th", {}, T("Ad")), h("th", {}, T("İşletim sistemi")), h("th", {}, T("Dizüstü")), h("th", {}, "")));
-  for (const c of others) {
-    tb.append(h("tr", {}, h("td", {}, qsKey(c.channel)),
-      h("td", {}, h("input", { type: "text", value: c.name, style: { width: "220px" }, onchange: (e) => { const v = e.target.value.trim(); if (v) { c.name = v; changed(); } } })),
-      h("td", {}, h("select", { onchange: (e) => { c.os = e.target.value; changed(); } },
-        ["windows", "linux", "unknown"].map((o) => h("option", { value: o, selected: c.os === o ? "" : null }, ({ windows: "Windows", linux: "Linux", unknown: T("Bilinmiyor") })[o])))),
-      h("td", {}, h("input", { type: "checkbox", "aria-label": T("Dizüstü") + ": " + c.name, checked: c.form_factor === "laptop",
-        onchange: (e) => { c.form_factor = e.target.checked ? "laptop" : "desktop"; changed(); } })),
-      h("td", {}, h("button", { class: "btn small", title: T("Sil"), onclick: async () => {
-        if (await askConfirm(T(`{0} silinecektir. Ona giden bölgeler, kısayollar ve monitör bağlantıları da silinir.`, c.name))) { deleteComputer(c.channel); S.sel = null; changed(); } } }, "🗑"))));
-  }
-  if (!others.length) tb.append(h("tr", {}, h("td", { colspan: 5, class: "hint" }, T("Henüz diğer bilgisayar yok."))));
-  box.append(tb);
-  const free = [1, 2, 3].filter((n) => !comp(n));
-  box.append(h("div", { class: "row", style: { marginTop: "8px" } }, free.length
-    ? h("button", { class: "btn small", onclick: () => { addComputer(); S.sel = null; } }, T("+ Bilgisayar ekle"))
-    : h("span", { class: "hint" }, T("Klavyede 3 Hızlı Geçiş tuşu olduğu için en fazla 3 bilgisayar eklenebilir."))));
-  return box;
-}
 // seri numarası boş monitörler (2.1-rc43, kullanıcı: "Seri no girebilecekleri bir alan da olsun. Girmezler ise servis
 // çalıştıgında otomatik tarama yapıp değiştirileceği belrtilebilir"): bu bilgisayarda bulunan, config'te olmayan monitörün
 // seri numarası boş monitöre yazılır; önce bu bilgisayarın girişi aynı olan, yoksa tek boş monitör ve tek yeni monitör
@@ -6704,149 +6527,40 @@ async function qsScan() {
   for (const x of (d.monitors || []).filter((q) => q.serial && !q.internal)) {
     let mon = m.monitors.find((q) => q.match && q.match === x.serial);
     if (!mon) {
-      mon = { name: uniqueName(T("monitör"), monitorNames()), match: x.serial, model: x.model || "", inputs: {}, force: null,
+      mon = { name: newMonName(), match: x.serial, model: x.model || "", inputs: {}, force: null,
         desk: freeDesk(x.position, m.monitors) };
       m.monitors.push(mon); added++;
     }
     if (S.thisCh && x.current && !mon.inputs[String(S.thisCh)]) setMonInput(mon, S.thisCh, x.current);
   }
-  if (added && !(d.mirror || []).length) applyPlaceNames();
+  S.detect = d; takeScreens(detectedScreens(d));
   toast(added ? T("{0} yeni monitör eklendi", added) : filled ? T("{0} monitörün seri numarası tarandı", filled) : T("Yeni monitör bulunamadı"), 4000);
   changed();
 }
-// Listedeki sıra = masadaki sıra (soldan sağa; alt altaysa üstten alta). ↑ ↓ iki monitörün çizimdeki yerini değiş tokuş eder.
-function monsInOrder() { return M().monitors.slice().sort((a, b) => (a.desk.x - b.desk.x) || (a.desk.y - b.desk.y)); }
-function swapMonitors(i, j) {
-  const l = monsInOrder(), [a, b] = [l[Math.min(i, j)].desk, l[Math.max(i, j)].desk];
-  for (const [p, s] of [["x", "w"], ["y", "h"]]) {
-    const [f, n] = a[p] <= b[p] ? [a, b] : [b, a], f0 = f[p], n0 = n[p];
-    n[p] = f0; f[p] = n0 >= f0 + f[s] ? n0 + n[s] - f[s] : n0;      // yan yana duranlar farklı boyda olsa da bitişik kalır
-  }
-  M().monitors = monsInOrder(); applyPlaceNames(); changed();
-}
-// Monitör adı = masadaki yeri (kullanıcı: "Hangi monitor hangi tarafta olduguna bagli olarak ... isimlendirme"): iki monitörde sol, sağ;
-// üçte sol, orta, sağ; alt alta üst, alt; daha çoğunda soldan sağa numara. Kullanıcının verdiği ada dokunulmaz.
-const AUTO_NAME = /^(moni(tör|tor)( \d+)?|sol|orta|sağ|üst|alt|left|middle|right|top|bottom)$/;
-function placeNames(mons) {
-  const line = (p, s, names) => {      // üst üste binmeden tek sırada mı
-    const l = mons.slice().sort((a, b) => a.desk[p] - b.desk[p]);
-    if (!l.every((m, i) => !i || l[i - 1].desk[p] + l[i - 1].desk[s] <= m.desk[p] + m.desk[s] / 4)) return null;
-    return new Map(l.map((m, i) => [m, l.length === 2 ? names[i * 2] : names[i]]));
-  };
-  if (mons.length === 1) return new Map([[mons[0], T("monitör")]]);
-  return (mons.length <= 3 && (line("x", "w", [T("sol"), T("orta"), T("sağ")]) || line("y", "h", [T("üst"), T("orta"), T("alt")])))
-    || new Map(mons.slice().sort((a, b) => (a.desk.x - b.desk.x) || (a.desk.y - b.desk.y)).map((m, i) => [m, T("monitör {0}", i + 1)]));
-}
-function applyPlaceNames() {
-  const mons = M().monitors; if (!mons.length) return;
-  const want = placeNames(mons), auto = mons.filter((m) => AUTO_NAME.test(m.name) && want.get(m) !== m.name);
-  auto.forEach((m, i) => renameMonitor(m.name, "\u0001" + i));          // yer değiştiren adlar birbirine karışmasın
-  for (const m of auto) renameMonitor(m.name, uniqueName(want.get(m), monitorNames()));
-}
-// "Yerleşimi bu bilgisayardan al": işletim sistemindeki düzen çizime, sıraya, adlara ve bu bilgisayarın ekranlarına işlenir
-// Masam ve Kenar ve köşeler açıkken işletim sistemindeki yerleşime bakılır (kullanıcı: "masam kismida oradan almayacak mi?"):
-// farklıysa sayfa söyler, tek tıkla alınır; kendiliğinden değiştirmez, çünkü geçici olabilir ve kaydedilmesi gerekir
-const LAYOUT_PAGES = ["zones", "overview", "quick", "home"];
+// Yer yalnız işletim sisteminden gelir (kullanıcı: "Biz hic elle degistirmesek mi? sadece isletim sisteminden monitor duzenini
+// alsak"): Masam ve Kenar ve köşeler açıkken yerleşime bakılır, değiştiyse kendiliğinden alınır. Kullanıcı bir şey yapmadığı için
+// kaydedilmemiş değişiklik sayılmaz (S.autoSnap), sonraki kaydetmeyle yazılır; servis zaten o anki yerleşimle çalışır
+const LAYOUT_PAGES = ["zones", "quick", "home"];
 async function watchLayout(now) {
-  const c = S.thisCh && !fresh() && S.booted ? comp(S.thisCh) : null;
+  const c = S.thisCh && S.booted ? comp(S.thisCh) : null;
   if (!c || S.layBusy || S.moving || document.hidden || S.closed || !LAYOUT_PAGES.includes(S.page)) return;
   if (!now && S.layPage === S.page && Date.now() - (S.layAt || 0) < 12000) return;
   S.layBusy = true; S.layAt = Date.now(); S.layPage = S.page;
   let r = null; try { r = await api("/api/layout", { model: S.model, channel: S.thisCh }); } catch (e) { /* sonraki turda */ }
   S.layBusy = false; if (!r) return;
-  if (JSON.stringify([r.changed || null, r.live || null]) === JSON.stringify([S.layNew || null, S.osLive || null])) return;
-  S.layNew = r.changed || null; S.osLive = r.live || null;
-  if (!document.querySelector(".modal, .popmenu") && !S.deskPick && !S.favEdit) renderPage();
+  const lay = r.changed ? r.screens : null, was = JSON.stringify(S.osLive || null);
+  S.osLive = r.live || null;
+  if (lay && S.snap === snapshot()) {
+    const clean = !S.dirty && !S.pending, lost = takeScreens(lay);
+    if (lost.length) { changed(); toast(T("Ekran yerleşimi değişti. Şu bölgelerin ekranı artık yok, serbest alan olarak bırakıldı: {0}", lost.join(", ")), 8000); return; }
+    S.snap = snapshot(); if (clean) S.autoSnap = S.savedSnap = S.snap;
+    markChanged();
+  } else if (was === JSON.stringify(S.osLive)) return;
+  if (!document.querySelector(".modal, .popmenu") && !S.deskPick && !S.favEdit && !S.linking) renderPage();
 }
-function layoutNote() {
-  return S.layNew && !fresh() ? h("div", { class: "note info", id: "layoutnote" }, T("Bu bilgisayarın ekran yerleşimi değişmiş. Şimdi soldan sağa: {0}.", S.layNew.join(", ")), " ",
-    h("button", { class: "btn small", onclick: takeLayout }, T("Yerleşimi güncelle"))) : null;
-}
-async function takeLayout() {
-  await runDetect(); const d = S.detect, m = M(); if (!d) return;
-  if ((d.mirror || []).length) {      // çoğaltmada yer bilinmez: masadaki diziliş ve adlar değişmez, yalnız bu bilgisayarın ekranları alınır
-    if (d.screens && d.screens.length) applyDetectedScreens(true);
-    S.layNew = null; S.layAt = Date.now(); changed();
-    toast(T("Yerleşim alındı. Çoğaltılan monitörler tek ekran olarak görünür; genişletilince yerleri de alınır."), 6000); return;
-  }
-  const seen = d.monitors.map((x) => [m.monitors.find((q) => q.match && q.match === x.serial), x.position]).filter(([q, p]) => q && p);
-  if (!seen.length) { toast(T("Bu bilgisayarda listedeki monitörler algılanmadı. Önce Yeniden tara'ya basın."), 6000); return; }
-  // yalnız başka bilgisayara bağlı monitörler yerinde kalır: düzen, görülenlerin eski yerinden başlar
-  const least = (f) => Math.min(...seen.map(f)), dx = least(([q]) => q.desk.x) - least(([, p]) => p[0]), dy = least(([q]) => q.desk.y) - least(([, p]) => p[1]);
-  for (const [q, p] of seen) q.desk = { x: p[0] + dx, y: p[1] + dy, w: p[2], h: p[3] };
-  const placed = seen.map(([q]) => q);
-  for (const q of monsInOrder().filter((q) => !placed.includes(q))) { q.desk = freeDesk([q.desk.x, q.desk.y, q.desk.w, q.desk.h], placed); placed.push(q); }
-  if (d.screens && d.screens.length) applyDetectedScreens(true);
-  m.monitors = monsInOrder(); applyPlaceNames(); S.layNew = null; S.layAt = Date.now(); changed();
-  toast(T("Yerleşim alındı: {0}", monsInOrder().map((q) => q.name).join(", ")), 5000);
-}
-// Masamı düzenle'deki çizim: her bilgisayarın ekranları kendi sekmesinde, işletim sisteminin ekran ayarlarındaki gibi. Yer oradan gelir,
-// burada yalnız "bu bilgisayarda kullan" seçilir (kullanıcı: "Bunu ben sadece windowsta yapmak istersem yapamayacagim oyle mi?")
 function displaySettingsBtn() {
   return h("button", { class: "btn small", onclick: async () => { let r = null; try { r = await api("/api/display_settings", {}); } catch (e) { /* aşağıda söylenir */ }
     if (!r || !r.ok) toast(T("Ekran ayarları açılamadı. Sistem ayarlarından Ekranlar bölümünü açın."), 6000); } }, T("Ekran ayarlarını aç"));
-}
-function usedChecks(c, names) {
-  return names.map((n) => h("label", { class: "chk" }, h("input", { type: "checkbox", "data-used": n, checked: !unusedOf(c).includes(n),
-    onchange: (e) => { setUsed(c, n, e.target.checked); changed(); } }), n));
-}
-function qsDesk() {
-  const cs = comps(), c = comp(S.deskTab) || comp(S.thisCh) || cs[0]; if (!c || !M().monitors.length) return null;
-  const mine = c.channel === S.thisCh, known = osScreens(c).length > 0;
-  const pic = osDesk(c, (m, b) => { const off = unusedOf(c).includes(m.name);
-    return h("div", { class: "hmon own" + (off ? " ghost unused" : ""), "data-mon": m.name }, h("div", { class: "scr" }, h("b", {}, m.name), h("small", {}, off ? T("kullanılmıyor") : b.out ? T("ekranlar arasında yok") : m.model || ""))); });
-  const names = M().monitors.filter((m) => m.inputs[String(c.channel)] || osScreens(c).some((q) => q.mons.includes(m.name))).map((m) => m.name);
-  return h("div", { class: "subframe", id: "qsdesk" },
-    cs.length > 1 ? h("div", { class: "tabs" }, cs.map((x) => h("button", { class: x === c ? "on" : "", onclick: () => { S.deskTab = x.channel; renderPage(); } }, qsKey(x.channel), " ", x.name))) : null,
-    pic, h("div", { class: "row" }, h("span", { class: "hint", style: { margin: 0 } }, mine ? T("Yerleşim bu bilgisayarın ekran ayarlarından gelir.")
-      : known ? T("O bilgisayarda en son kaydedilen yerleşim.") : T("O bilgisayarda kovmate açılıp kaydedilince yerleşimi burada görünür; şimdilik masadaki diziliş.")), mine ? displaySettingsBtn() : null),
-    names.length ? h("div", { class: "row", style: { marginTop: "8px" } }, h("span", {}, T("{0} geçişlerinde kullanılan monitörler:", c.name)), ...usedChecks(c, names)) : null,
-    unusedOf(c).length ? h("div", { class: "hint" }, T("Kullanılmayan monitörü bu bilgisayardaki kenarlar, tuşlar ve düğmeler geçirmez; ona bağlı tetikleyiciler bekler. Diğer bilgisayarlar etkilenmez.")) : null);
-}
-function qsMonitors() {
-  const box = h("div", { class: "qsbody" }); const cs = comps();
-  box.append(layoutNote() || "", qsDesk() || "", h("p", { class: "hint" }, T("Bilgisayarlar monitörlerin hangi girişine bağlı? Bu bilgisayarın girişi taramada okunur; diğerlerini siz seçin.")));
-  const tb = h("table", { class: "t" }, h("tr", {}, h("th", {}, T("Monitör")), // 2.1-rc43 (kullanıcı: "seçim listesindeki portların Monitor portları olduğunu şık ve sade bir şekilde belirtelim")
-    ...cs.map((c) => h("th", {}, qsKey(c.channel), " ", c.name, h("div", { class: "thsub" }, T("Monitörlere ait girişler")))), h("th", {}, "")));
-  const order = monsInOrder();
-  // yer işletim sisteminden biliniyorsa sıra elle verilmez
-  const placed = !!S.osLive && S.osLive.every((q) => q.mons.length < 2) && order.every((m) => S.osLive.some((q) => q.mons.includes(m.name)));
-  for (const [i, mon] of order.entries()) {
-    const nm = h("input", { type: "text", value: mon.name, style: { width: "150px" }, onchange: (e) => {
-      const v = e.target.value.trim(); if (!v || v === mon.name) return;
-      if (monitorNames().includes(v)) { toast(T("Bu ad kullanılıyor")); renderPage(); return; }
-      renameMonitor(mon.name, v); changed(); } });
-    const sn = h("input", { type: "text", class: "mono qssn", value: mon.match || "", placeholder: T("Seri no"),
-      onchange: (e) => { const v = e.target.value.trim();
-        if (v && M().monitors.some((q) => q !== mon && q.match === v)) { toast(T("Bu seri numarası başka monitörde")); renderPage(); return; }
-        mon.match = v; changed(); } });
-    tb.append(h("tr", {}, h("td", {}, h("div", { class: "qsmon" }, nm, sn)),
-      ...cs.map((c) => h("td", {}, h("select", { onchange: (e) => { setMonInput(mon, c.channel, e.target.value); changed(); } },
-        h("option", { value: "" }, T("Bağlı değil")),
-        INPUTS.map(([k, l]) => h("option", { value: k, selected: inputCode(mon.inputs[String(c.channel)]) === inputCode(k) ? "" : null }, l))))),
-      h("td", {}, h("div", { class: "row", style: { flexWrap: "nowrap", gap: "4px" } },
-        order.length > 1 && !placed ? [["↑", T("Yukarı"), i - 1, !i], ["↓", T("Aşağı"), i + 1, i === order.length - 1]].map(([s, t, to, off]) =>
-          h("button", { class: "btn small monmove", title: t, "aria-label": t + ": " + mon.name, disabled: off ? "" : null, onclick: () => swapMonitors(i, to) }, s)) : null,
-        h("button", { class: "btn small", title: T("Sil"), onclick: async () => {
-        if (await askConfirm(T(`“{0}” silinecektir.`, mon.name))) { deleteMonitor(mon.name); changed(); } } }, "🗑")))));
-  }
-  if (!M().monitors.length) tb.append(h("tr", {}, h("td", { colspan: cs.length + 2, class: "hint" }, T("Henüz monitör yok. Tarayın ya da elle ekleyin."))));
-  box.append(tb, order.length > 1 && !placed ? h("p", { class: "hint" }, T("Sıra, monitörlerin masada soldan sağa dizilişidir; ↑ ↓ çizimdeki yerlerini de değiştirir.")) : null,
-    h("div", { class: "row", style: { marginTop: "8px" } },
-    h("button", { class: "btn small", onclick: qsScan }, T("Yeniden tara")),
-    M().monitors.length > 1 ? h("button", { class: "btn small", onclick: takeLayout }, T("Yerleşimi bu bilgisayardan al")) : null,
-    h("button", { class: "btn small", onclick: () => { addMonitor(); S.sel = null; } }, T("+ Monitör ekle")),
-    h("span", { class: "hint" }, T("Yalnız diğer bilgisayara bağlı, burada görünmeyen monitörü elle ekleyin."))),
-    h("p", { class: "hint" }, T("Seri no boş kalırsa, monitörün bağlı olduğu bilgisayarda kovmate uygulaması açılınca taranıp yazılır; o zamana kadar o monitör geçmez.")));
-  if (M().monitors.length) {
-    const cur = shared().manual_switch_display || "";
-    box.append(h("div", { class: "row", style: { marginTop: "10px" } }, h("span", { class: "qslbl" }, T("Varsayılan monitör")),
-      h("select", { onchange: (e) => { if (e.target.value) shared().manual_switch_display = e.target.value; else delete shared().manual_switch_display; changed(); } },
-        h("option", { value: "" }, T("Hedefe bağlı ilk monitör")),
-        M().monitors.map((x) => h("option", { value: x.name, selected: cur === x.name ? "" : null }, x.name))),
-      h("span", { class: "hint" }, T("Hedefte ekran yoksa bu geçer."))));
-  }
-  return box;
 }
 const QS_EDGES = () => [["edge:right", T("Sağ kenar")], ["edge:left", T("Sol kenar")], ["corner:top-right", T("Sağ üst köşe")], ["corner:top-left", T("Sol üst köşe")]];
 function qsSetEdge(c, z, v) {
@@ -6936,19 +6650,21 @@ function qsTry() {
     h("button", { class: "btn small", disabled: S.cfgExists ? null : "", onclick: exportAll }, T("Yapılandırmayı yedekle"))));
   return box;
 }
-// 26.12 (kullanıcı: "ayarlar kendi sayfalarında basit menüde görünmüyor. Yanlış yönlendirme oluyor"): sekme ilgili ayrıntı sayfasını açar;
+// 26.12 (kullanıcı: "ayarlar kendi sayfalarında basit menüde görünmüyor. Yanlış yönlendirme oluyor"): ayrıntı sayfalarına bağlantı;
 // görünüm değişmez, "← Masamı düzenle" ile dönülür. İlk kurulumda yok
-function qsMore(id) {
-  const to = { this: ["overview"], others: ["overview"], monitors: ["overview"], triggers: ["zones", "keys"] }[id];
-  if (!to || fresh()) return null;
-  return h("p", { class: "hint qsmore" }, T("Ayrıntılı yapılandırma:"), to.map((p) => [" ", h("a", { href: "#" + p, onclick: (e) => { e.preventDefault(); go(p); } }, pageTitle(p) + " →")]));
+function qsMore() {
+  return fresh() ? null : h("p", { class: "hint qsmore" }, T("Ayrıntılı yapılandırma:"), ["zones", "keys"].map((p) => [" ", h("a", { href: "#" + p, onclick: (e) => { e.preventDefault(); go(p); } }, pageTitle(p) + " →")]));
 }
 function pageQuick() {
-  const names = QS_STEPS(), parts = [qsThis, qsOthers, qsMonitors, qsTriggers, qsTry];
+  const n = M().layouts.length;
+  const list = [["desk", T("Masam"), qsDesk], ["triggers", T("Nasıl geçilsin?"), () => h("div", {}, qsTriggers(), qsMore())],
+    // 2.1-rc22: hazır düzenler (kullanıcı: "Ne yapilacak ise o sayfada yapilsin"); Gelişmiş'te
+    adv() && !fresh() && M().monitors.length ? ["layouts", T("Hazır monitör düzenleri") + (n ? ` (${n})` : ""), pageLayouts] : null,
+    ["try", T("Dene ve kaydet"), qsTry]].filter(Boolean);
   return menuPage({ id: "quick", key: "quickTab",
-    lead: fresh() ? T("{0} adımda hazır; son adımda kaydedilir. Seçtiklerinizi sonra da değiştirebilirsiniz.", names.length)
-      : T("Masanızın temel yapılandırması."),
-    sections: ["this", "others", "monitors", "triggers", "try"].map((id, k) => [id, names[k], () => h("div", { class: "card" }, h("h2", {}, names[k]), parts[k](), qsMore(id))]),
+    lead: fresh() ? T("{0} adımda hazır; son adımda kaydedilir. Seçtiklerinizi sonra da değiştirebilirsiniz.", list.length)
+      : T("Masanızdaki bilgisayarlar, monitörler ve aralarındaki bağlantılar."),
+    sections: list.map(([id, name, body]) => [id, name, () => h("div", { class: "card" }, h("h2", {}, name), body())]),
     after: fresh() ? null : h("div", { class: "row", id: "qsredo", style: { marginTop: "14px" } }, h("button", { class: "btn small", onclick: () => go("wizard") }, pageTitle("wizard")),
       h("span", { class: "hint" }, T("Baştan başlamak için; kaydedene kadar mevcut yapılandırmanız değişmez."))),
     finish: !fresh() ? null : () => h("button", { class: "btn primary", id: "wizdone", disabled: S.saving ? "" : null, onclick: async () => {

@@ -38,7 +38,6 @@
    "Aktar ortak klasör olmadan da çalışır (yer sorulur ya da iner); hazır monitör düzenlerinin simgeleri renkli",
    "Kurulum internete çıkmaz: Python kurulum paketinin içinde, kapalı ağdaki bilgisayara da kurulur",
    "Aynı konumda algılanan monitörler çizimde üst üste binmez, yan yana durur",
-   "Masamı düzenle › Monitörler'de ↑ ↓ ile monitörlerin sırası ve çizimdeki yeri değişir",
    "Algılananlar kartı çoğaltma modunu açıkça yazar ve nasıl genişletileceğini söyler",
    "Ana sayfa açıkken klavye, fare ya da monitör geçince masa kendiliğinden yenilenir",
    "Diğer bilgisayar için hazırladığınız yapılandırma da ortak klasörle gönderilir; o bilgisayar almadan önce sorar",
@@ -52,12 +51,12 @@
    "Linux'ta oturum açılırken servisin bir kez hata verip kapanması düzeldi",
    "Linux'ta ağ paylaşımıyla uçan pano hızlandı: kopyalama, yapıştırma ve geçmiş daha az bekletir",
    "Ortak klasör Gözat ile seçilebilir; yapıştırılan yol hemen denenebilir",
-   "Monitörler masadaki yerine göre adlanır (sol, orta, sağ); yerleşim tek düğmeyle bilgisayarın ekran düzeninden alınır",
    "Kenar ve köşeler masaüstüne ya da bir monitöre bağlanabilir; masaüstününki, monitör geçince kendiliğinden taşınır",
-   "Ekran yerleşimi değişince sayfa söyler, tek tıkla güncellenir",
+   "Ekran yerleşimi değişince masanızın çizimi kendiliğinden güncellenir; monitör yeri elle ayarlanmaz",
    "Hızlı Geçiş testi, tuşları yakalanamayan klavyelerde bildirim gelip gelmediğini dinler",
    "Masam artık bilgisayarın ekran ayarlarındaki yerleşimle çizilir; çoğaltılan monitörler tek kutuda yan yana görünür",
-   "Bir monitör yalnız bir bilgisayarda geçişlerin dışında bırakılabilir (Masamı düzenle › Monitörler)"
+   "Bir monitör yalnız bir bilgisayarda geçişlerin dışında bırakılabilir (Masamı düzenle'de monitöre tıklayın)",
+   "Masamı düzenle artık görsel: + işaretinden kablo çekerek bağlayın, monitöre ya da bilgisayara tıklayıp seçeneklerini yanda açın (Bilgisayarlar ve Monitörler sayfasının yerine)"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -97,7 +96,6 @@
    "Export also works without a shared folder (asks where to save, or downloads); monitor presets have coloured icons",
    "Setup never connects to the internet: Python is in the setup package, so it also installs on a computer in a closed network",
    "Monitors detected at the same position no longer overlap in the drawing; they are placed side by side",
-   "Arrange my desk › Monitors: ↑ ↓ change the order of the monitors and their place in the drawing",
    "The detected card says clearly when duplicate mode is on and how to extend the desktop",
    "With Home open, the desk refreshes by itself when the keyboard, mouse or a monitor switches",
    "A config you prepared for the other computer is sent through the shared folder too; that computer asks before taking it",
@@ -111,12 +109,12 @@
    "On Linux the service no longer fails once while you are logging in",
    "The flying clipboard is faster on Linux with a network share: copying, pasting and the history wait less",
    "The shared folder can be chosen with Browse; a pasted path can be tested right away",
-   "Monitors are named by their place on the desk (left, middle, right); one button takes the layout from the computer's display settings",
    "Edges and corners can be bound to the desktop or to a monitor; the desktop's move by themselves when a monitor switches",
-   "The page tells you when the screen arrangement changes and updates it with one click",
+   "When the screen arrangement changes, the drawing of your desk updates by itself; monitor places are no longer set by hand",
    "The Quick Switch test listens for notifications on keyboards whose keys cannot be captured",
    "My desk is now drawn with the layout from the computer's display settings; mirrored monitors appear side by side in one box",
-   "A monitor can be left out of switching on a single computer (Arrange my desk › Monitors)"
+   "A monitor can be left out of switching on a single computer (click the monitor in Arrange my desk)",
+   "Arrange my desk is now visual: pull cables from a + mark to connect, click a monitor or a computer to open its options on the side (replaces the Computers and Monitors page)"
   ]
  }
 }

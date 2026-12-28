@@ -1136,8 +1136,8 @@ def check_text(text, shared=None, here=True):
 # --- hata yeri (2.1-rc21, kullanıcı: "Bu mesaj tiklanabilir olsun ve confige gidip hatali yeri
 # gostersin ... Hatalar kirmizi ile highlight edebiliriz") ---
 _ERR_SECTIONS = [  # (ileti başı, tablo, ad anahtarı, sayfa, seçim türü)
-    (r"\[\[display\]\] '(.+?)':", "display", "name", "overview", "mon"),
-    (r"(?:monitör|monitor) '(.+?)':", "display", "name", "overview", "mon"),
+    (r"\[\[display\]\] '(.+?)':", "display", "name", "quick", "mon"),
+    (r"(?:monitör|monitor) '(.+?)':", "display", "name", "quick", "mon"),
     (r"\[\[layout\]\] '(.+?)':", "layout", "name", "layouts", None),
     (r"\[\[zone\]\] '(.+?)':", "zone", "name", "zones", None),
     (r"(?:bölge|zone) '(.+?)':", "zone", "name", "zones", None),
@@ -1300,7 +1300,7 @@ def serial_warnings(model):
     """Seri numarası boş monitörler (2.1-rc43): hata değil, uyarı; "Düzelt" alanı kırmızı çerçeveyle gösterir."""
     return [{"zone": None, "message": T("Monitör “{0}”: seri numarası yok. Bağlı olduğu bilgisayarda uygulama açılınca "
                                         "taranır; o zamana kadar bu monitör geçmez.").format(m.get("name")),
-             "fix": {"page": "overview", "sel": {"t": "mon", "name": m.get("name")},
+             "fix": {"page": "quick", "sel": {"t": "mon", "name": m.get("name")},
                      "field": {"t": "display", "name": m.get("name"), "f": "match", "level": "warn"}}}
             for m in model.get("monitors", []) if not str(m.get("match") or "").strip()]
 
@@ -1452,13 +1452,13 @@ def open_display_settings():
 
 
 def layout_change(model, channel, live):
-    """İşletim sistemindeki ekran yerleşimi yapılandırmadakinden farklıysa soldan sağa monitör adları, değilse None.
+    """İşletim sistemindeki ekran yerleşimi yapılandırmadakinden farklıysa (ya da orada hiç yoksa) soldan sağa monitör adları, değilse None.
     Çoğaltılan monitörler tek ekrandır ("sol | sağ"), aralarındaki yer bilinmez. Ekranı eksik
     (o an diğer bilgisayarı gösterdiği için düşmüş olabilir) düzen değişiklik sayılmaz."""
     comp = find_computer(model, channel)
-    if not live or not comp or not comp.get("screens"):
+    if not live or not comp:
         return None
-    screens, saved = live["screens"], screen_tuples(comp)
+    screens, saved = live["screens"], screen_tuples(comp) if comp.get("screens") else []
     if not screens or len(screens) < len(saved):
         return None
     names = live_names(model, live)
@@ -1471,13 +1471,9 @@ def layout_change(model, channel, live):
         x0, y0 = min(r[0] for r in rects), min(r[1] for r in rects)
         return sorted((r[0] - x0, r[1] - y0, r[2], r[3], name_of(i), i == primary) for i, r in enumerate(rects))
     now = norm(screens, lambda i: group([n for n, r in names.items() if r == tuple(screens[i])]), live.get("primary", 0))
-    was = norm(saved, lambda i: group([comp["screens"][i].get("monitor")] + (comp["screens"][i].get("mirror") or [])), primary_index(comp))
+    was = [] if not saved else norm(saved, lambda i: group([comp["screens"][i].get("monitor")] + (comp["screens"][i].get("mirror") or [])), primary_index(comp))
     same = len(now) == len(was) and all(a[:4] == b[:4] and a[5] == b[5] and (not a[4] or a[4] == b[4]) for a, b in zip(now, was))
-    desk = {m["name"]: m.get("desk") or {} for m in model.get("monitors", [])}
-    line = sorted(names, key=lambda n: names[n][:2])
-    if same and (live.get("mirror") or line == sorted(names, key=lambda n: (desk[n].get("x", 0), desk[n].get("y", 0)))):
-        return None
-    return [r[4] or f"{r[2]}×{r[3]}" for r in now]
+    return None if same else [r[4] or f"{r[2]}×{r[3]}" for r in now]
 
 
 def live_warnings(model, channel, live):
@@ -1770,7 +1766,7 @@ def pref_text(k, v, old=None):
         return T("pencere ve panel boyutları varsayılana döndü")
     if k == "page_layout":
         kind = {"tabs": T("Sekmeli"), "page": T("Tek sayfa")}
-        pages = {"quick": T("Masamı düzenle"), "clipboard": T("Uçan pano"), "overview": T("Bilgisayarlar ve Monitörler"), "settings": T("Davranış"),
+        pages = {"quick": T("Masamı düzenle"), "clipboard": T("Uçan pano"), "settings": T("Davranış"),
                  "save": T("Dosyalar ve Aktarma"), "zones": T("Kenar ve köşeler"), "keys": T("Klavye ve Fare"), "service": T("Servis ve Tanılama"),
                  "prefs": T("Ayarlar"), "about": T("Hakkında")}
         old = old if isinstance(old, dict) else {}
@@ -3382,7 +3378,9 @@ class SetupServer:
             cfg = core.load_config(self.cfg_path) if os.path.exists(self.cfg_path) \
                 else dict(core.DEFAULTS)
             live = live_desktop(cfg)
-            return {"changed": layout_change(req["model"], req.get("channel"), live), "live": live_layout(req["model"], live)}
+            lay = live_layout(req["model"], live)
+            raw = [dict(zip(("x", "y", "w", "h"), q), primary=i == live.get("primary", 0), mons=[]) for i, q in enumerate(live["screens"])] if live else None
+            return {"changed": layout_change(req["model"], req.get("channel"), live), "live": lay, "screens": lay or raw}
         if path == "/api/display_settings":   # işletim sisteminin ekran ayarları
             return {"ok": open_display_settings()}
         if path == "/api/detect":
