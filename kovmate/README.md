@@ -10,9 +10,6 @@ Kanal geçişi yapabilen klavye ve fareyi, her bilgisayardaki **USB alıcısı**
 **Bluetooth** bağlantısı (karışık da olur) üzerinden kanallar (1–3) arasında geçirir; isterseniz **monitörlerin girişini** de aynı anda
 değiştirir. Bilgisayarların birbirini görmesine gerek yoktur.
 
-> Programın eski adı **mx-edge-switch** idi. Yeni sürümü kurmak yeterli: eski
-> servis kaldırılır, yapılandırma yeni klasöre taşınır (`~/.config/kovmate`, `%LOCALAPPDATA%\kovmate`).
-
 | Ne yapar | Nasıl tetiklenir |
 |---|---|
 | Klavye ve fareyi başka bilgisayara geçirir | Ekran kenarı / köşesi, kısayol tuşu, klavyedeki Hızlı Geçiş tuşları |
@@ -388,7 +385,7 @@ açılıp kapanır; menü, altındaki « düğmesiyle gizlenir.
 
 | Menü | Sayfa | Ne yapılır |
 |---|---|---|
-| | Ana sayfa | **Başlarken** (Basit görünümde, ilk kullanımda adım adım: bu bilgisayarı seç, monitörleri algıla, ilk kenarı ekle, kaydet), uyarılar (servis çalışmıyor, yapılandırma hatası, kaydedilmemiş değişiklik), **Masam şu an** ve yanında **Sık kullanılanlar** (dar pencerede alt alta) (masa çizimi: her monitör gösterdiği bilgisayarın rengiyle, adı ve kanal numarasıyla; monitöre tıklayınca diğer bilgisayara geçer, üç ve daha çok bilgisayarda hedef seçilir; klavye ve fare bağlantı gibi bağlı oldukları bilgisayarı gösterir, bu bilgisayardaysa tıklayınca birlikte geçer; ayrı ayrı yalnız Gelişmiş görünümde), **Sık kullanılanlar** (tek tıklık düğmeler: “Her şey → X”, “Klavye ve fare → X”, monitörler, hazır monitör ayarları; **+ Ekle** ile listeden eklenir, **Düzenle** ile sıralanır ve çıkarılır, **Varsayılan düzen** ilk hâline döndürür; şu anki durum ✓ ile; Gelişmiş görünümde ▾ ile bu seferlik yalnız klavye ya da yalnız fare), altta yan yana bu bilgisayardaki tetikleyicilerin özeti ve servis |
+| | Ana sayfa | **Başlarken** (Basit görünümde, ilk kullanımda adım adım: bu bilgisayarı seç, monitörleri algıla, ilk kenarı ekle, kaydet), uyarılar (servis çalışmıyor, yapılandırma hatası, kaydedilmemiş değişiklik), **Masam şu an** ve yanında **Sık kullanılanlar** (dar pencerede alt alta) (masa çizimi: yerleşim bu bilgisayarın ekran ayarlarındaki gibidir, orada görünmeyen monitör kenarda durur, çoğaltılan monitörler tek kutuda yan yana görünür; her monitör gösterdiği bilgisayarın rengiyle, adı ve kanal numarasıyla; monitöre tıklayınca diğer bilgisayara geçer, üç ve daha çok bilgisayarda hedef seçilir; klavye ve fare bağlantı gibi bağlı oldukları bilgisayarı gösterir, bu bilgisayardaysa tıklayınca birlikte geçer; ayrı ayrı yalnız Gelişmiş görünümde), **Sık kullanılanlar** (tek tıklık düğmeler: “Her şey → X”, “Klavye ve fare → X”, monitörler, hazır monitör ayarları; **+ Ekle** ile listeden eklenir, **Düzenle** ile sıralanır ve çıkarılır, **Varsayılan düzen** ilk hâline döndürür; şu anki durum ✓ ile; Gelişmiş görünümde ▾ ile bu seferlik yalnız klavye ya da yalnız fare), altta yan yana bu bilgisayardaki tetikleyicilerin özeti ve servis |
 | | Masamı düzenle | Masanızın temel ayarları; ilk kurulumda adı **Masamı kur**'dur ve adım adım ilerler, sonra sekmeli ya da tek sayfadır: bilgisayarlar (ekle/sil), monitörler (tara, elle ekle, seri no), monitörlerin hangi girişine hangi bilgisayarın bağlı olduğu, varsayılan monitör, nasıl geçileceği (kenar/köşe, Hızlı Geçiş tuşları, fare takibi). Sekmelerin altındaki **Ayrıntılı ayarlar** bağlantıları ilgili sayfayı açar; bkz. [Yeni bilgisayar](#yeni-bilgisayar) |
 | Masam (Gelişmiş) | Bilgisayarlar ve Monitörler, Davranış, Dosyalar ve Aktarma | Aşağıdaki ayar sayfaları |
 | Geçiş tetikleyicileri (Gelişmiş) | Kenar ve köşeler, Klavye ve Fare | Aşağıdaki ayar sayfaları |
@@ -489,7 +486,7 @@ Nasıl çalışır:
 İki bilgisayar aynı ağda olmasa bile, ikisinin de erişebildiği bir klasör (ağ paylaşımı ya da eşitlenen bir klasör)
 varsa kopyaladığınız metin o klasör üzerinden diğer bilgisayara taşınır. Önce her
 bilgisayarda **Sistem → Ayarlar → Ortak klasör**'de klasörün o bilgisayardaki yolunu yazıp (`\\sunucu\pay\klasör`, `smb://sunucu/pay/klasör` ya da
-`/mnt/pay/klasör`) **Klasörü dene**'ye basın. Yol hemen kaydedilir, başka
+`/mnt/pay/klasör`) ya da **Gözat…** ile seçip **Klasörü dene**'ye basın. Yol hemen kaydedilir, başka
 bilgisayara taşınmaz. **Bu bilgisayarda ortak klasörü kullan** kutusunu kaldırınca yazılan yol silinmez. En az iki bilgisayar klasörü görünce sol menüde
 **Uçan pano** çıkar; orada **Ayarlar** sekmesinde her bilgisayarı açın.
 
@@ -719,7 +716,7 @@ uygulama o düzen varmış gibi çalışıyordu). Yapılandırma yoksa uygulama 
 
 **Kurulum adımları ve Masamı düzenle:** yeni yapılandırma oluşturulunca kurulum beş adımla sürer:
 1. Bu bilgisayar, 2. Diğer bilgisayarlar (ekle / sil, en fazla 3), 3. Monitörler (yeniden tara, elle
-monitör ekle, her bilgisayarın girişi, ↑ ↓ ile masadaki sırası, varsayılan monitör), 4. Nasıl geçilsin? (ekran kenarı, Hızlı Geçiş
+monitör ekle, her bilgisayarın girişi, ↑ ↓ ya da **Yerleşimi bu bilgisayardan al** ile masadaki sırası, varsayılan monitör), 4. Nasıl geçilsin? (ekran kenarı, Hızlı Geçiş
 tuşlarında ne geçsin, fare takibi), 5. Dene ve kaydet. İçe aktarınca doğrudan **Dene ve kaydet** bölümüne gelinir. Aynı
 ayarlar sonradan **Masamı düzenle** sayfasında (menüde Ana sayfa'nın altında), sekmelerde ya da tek sayfada düzenlenir.
 
@@ -848,11 +845,11 @@ Yapılandırmadaki her `[[zone]]` bir tetik bölgesidir:
 ```toml
 [[zone]]
 name = "Sağ kenar orta"
-type = "edge"            # edge | corner | rect
+type = "edge"            # edge | corner | area | rect
 edge = "right"           # left | right | top | bottom
 span = [0.25, 0.75]      # kenarın yalnızca %25–%75 arası
 thickness = 2            # piksel
-monitor = "rightmost"    # desktop | rightmost | leftmost | topmost | bottommost | primary | 0 | 1 ...
+monitor = "desktop"      # desktop | monitör adı ([[display]] name) | rightmost | leftmost | topmost | bottommost | primary | 0 | 1 ...
 target_channel = 1
 dwell_ms = 300           # isteğe bağlı, bölgeye özel bekleme
 devices = ["keyboard", "mouse"]   # isteğe bağlı: yalnız ["mouse"] da olabilir
@@ -864,9 +861,16 @@ no_screen = "display"    # monitör seçilmemişse, hedefte ekran yoksa: "displa
 name = "Sağ üst köşe"
 type = "corner"
 corner = "top-right"
-monitor = "rightmost"
+monitor = "sol"          # bu monitörde kalır
 size = 8
 target_channel = 1
+
+[[zone]]
+name = "Sağ monitörü bu bilgisayara al"
+type = "area"            # monitörün bütün alanı
+monitor = "sag"
+target_channel = 2       # bu bilgisayarın kendi kanalı: yalnız monitör geçer
+displays = ["sag"]
 
 [[zone]]
 name = "Özel alan"
@@ -879,6 +883,22 @@ target_channel = 1
 ```
 
 - Koordinatları bulmak için `where` komutunu çalıştırıp imleci istediğiniz yere götürün.
+- `monitor = "desktop"` masaüstünün dış kenarıdır: o anda **bu bilgisayarı gösteren** monitörlere göre hesaplanır.
+  Kenar, o yanında başka monitör olmayan her monitör kenarıdır (`span` her monitör için ayrı uygulanır): sol, orta, sağ ve
+  ortanın altında bir monitör varsa alt kenar sol, sağ ve alttaki monitörün altıdır, ortanınki değildir. İmleç kenardan bu
+  bilgisayarı göstermeyen bir monitöre geçip orada kalırsa da sayılır; o monitörü buraya alan bir `area` bölgesi varsa o çalışır.
+  Monitörlerden biri başka bilgisayara geçince kenar ve köşe kalan monitöre taşınır, dönünce geri gider. Girişi
+  okunamayan monitör bu bilgisayarı gösteriyor sayılır. Monitör kendi düğmesiyle değiştirilirse yeni durum, klavye ya da
+  fare bu bilgisayara bir sonraki gelişinde ya da ekran düzeni değişince görülür.
+- `monitor = "<ad>"` o monitöre bağlıdır: monitör başka bilgisayarı gösterse de, işletim sistemi onu masaüstünde
+  tuttuğu sürece çalışır; masaüstünden çıkarsa bekler, dönünce kendiliğinden çalışır.
+- İkisi aynı yere düşerse monitöre bağlı olan çalışır. Çoğalt modunda iki monitör tek ekrandır: ana ekranınki çalışır,
+  `type = "area"` bekler.
+- Uygulamada: Kenar ve köşeler → **Bağlı olduğu yer** (Masaüstü | Monitör).
+- Bir monitör yalnız bu bilgisayarda geçişlerin dışında kalsın isterseniz `config_<Ad>.toml`'un `[general]` bölümüne
+  `unused_displays = ["sol"]` yazın (uygulamada: Masamı düzenle → Monitörler → **geçişlerinde kullanılan monitörler**).
+  Kenarlar, tuşlar ve düğmeler onu bu bilgisayardan geçirmez, masaüstünün kenarı onsuz hesaplanır, ona bağlı
+  tetikleyiciler bekler. Diğer bilgisayarlar etkilenmez.
 - Birden çok monitörde numara (`0`, `1`) yerine `rightmost` / `leftmost` kullanın; GNOME
   monitör numaralarını oturumdan oturuma değiştirebilir.
 - Bir kenar veya köşe iki monitörün birleştiği yere düşerse imleç orada durmaz. `where`

@@ -4,7 +4,7 @@ Klavye ve fareyi, istenirse monitör girişleriyle birlikte, bilgisayarlar aras�
 
 - **İndirme:** https://kemalover.github.io/kovmate-releases/
 - **Kurulum ve kullanım:** [kovmate/README.md](kovmate/README.md)
-- **Uygulamadan güncelleme:** Sistem → Hakkında → Güncelle. 2.1-rc50'de önce kaynak olarak `https://kemalover.github.io/kovmate-releases/` yazın.
+- **Uygulamadan güncelleme:** Sistem → Hakkında → Güncelle.
 
 ## English
 

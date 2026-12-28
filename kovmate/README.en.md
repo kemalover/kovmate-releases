@@ -10,10 +10,6 @@ Moves a keyboard and mouse that can switch channels between channels 1–3 throu
 **USB receiver** or **Bluetooth** connection (mixed works too) on each computer; optionally it switches the **monitor
 inputs** at the same time. The computers do not need to see each other.
 
-> The program used to be called **mx-edge-switch**. Installing the new version is
-> enough: the old service is removed and the config is moved to the new folder (`~/.config/kovmate`,
-> `%LOCALAPPDATA%\kovmate`).
-
 | What it does | How it is triggered |
 |---|---|
 | Moves the keyboard and mouse to another computer | Screen edge / corner, hotkey, Quick Switch keys on the keyboard |
@@ -400,7 +396,7 @@ with ▸/▾; the « button below the menu hides it.
 
 | Menu | Page | What you do there |
 |---|---|---|
-| | Home | **Getting started** (in the Simple view, step by step on first use: choose this computer, detect the monitors, add the first edge, save), warnings (service not running, config error, unsaved changes), **My desk now** with **Favorites** next to it (stacked in a narrow window) (a desk drawing: each monitor in the colour of the computer it shows, with its name and channel number; click a monitor to switch it to the other computer, with three or more computers you pick the target; the keyboard and mouse show, like links, the computer they are connected to and switch together when clicked if they are on this computer; separately only in the Advanced view), **Favorites** (one-click buttons: “Everything → X”, “Keyboard and mouse → X”, monitors, monitor presets; add from the list with **+ Add**, reorder and remove with **Edit**, **Default layout** brings back the original; the current state is marked ✓; in the Advanced view ▾ switches only the keyboard or only the mouse this time), at the bottom side by side a summary of the triggers on this computer and the service |
+| | Home | **Getting started** (in the Simple view, step by step on first use: choose this computer, detect the monitors, add the first edge, save), warnings (service not running, config error, unsaved changes), **My desk now** with **Favorites** next to it (stacked in a narrow window) (a desk drawing: the layout is the one in this computer's display settings, a monitor not seen there stands at the side, mirrored monitors share one box; each monitor in the colour of the computer it shows, with its name and channel number; click a monitor to switch it to the other computer, with three or more computers you pick the target; the keyboard and mouse show, like links, the computer they are connected to and switch together when clicked if they are on this computer; separately only in the Advanced view), **Favorites** (one-click buttons: “Everything → X”, “Keyboard and mouse → X”, monitors, monitor presets; add from the list with **+ Add**, reorder and remove with **Edit**, **Default layout** brings back the original; the current state is marked ✓; in the Advanced view ▾ switches only the keyboard or only the mouse this time), at the bottom side by side a summary of the triggers on this computer and the service |
 | | Arrange my desk | The basic settings of your desk; on first setup it is called **Set up my desk** and goes step by step, later it is shown in tabs or on a single page: computers (add/remove), monitors (scan, add by hand, serial number), which computer is connected to which monitor input, the default monitor, how to switch (edge/corner, Quick Switch keys, mouse follow); see [New computer](#yeni-bilgisayar) |
 | My desk (Advanced) | Computers and Monitors, Behavior, Files and Transfer | The settings pages below |
 | Switch triggers (Advanced) | Edges and corners, Keyboard and Mouse | The settings pages below |
@@ -501,7 +497,7 @@ How it works:
 
 Even if the two computers are not on the same network, text you copy is carried to the other computer through a
 folder both can reach (a network share or a synced folder). First, on each computer, enter the
-folder's path on that computer in **System → Settings → Shared folder** (`\\server\share\folder`, `smb://server/share/folder` or `/mnt/share/folder`) and press
+folder's path on that computer in **System → Settings → Shared folder** (`\\server\share\folder`, `smb://server/share/folder` or `/mnt/share/folder`) or pick it with **Browse…**, and press
 **Test the folder**. The path is saved right away and is not carried to other computers. Clearing **Use the shared folder on this
 computer** keeps the path. Once at least two computers see the folder, **Flying clipboard** appears in
 the left menu; turn each computer on in its **Settings** tab.
@@ -732,7 +728,7 @@ the app behaved as if that setup existed). Without a config the app opens with t
 
 **Setup steps and Arrange my desk:** after creating a new config the setup continues in five
 steps: 1. This computer, 2. Other computers (add / delete, at most 3), 3. Monitors (rescan, add a
-monitor by hand, each computer's input, order on the desk with ↑ ↓, default monitor), 4. How to switch? (screen edge, what the
+monitor by hand, each computer's input, order on the desk with ↑ ↓ or **Take the layout from this computer**, default monitor), 4. How to switch? (screen edge, what the
 Quick Switch keys move, mouse following), 5. Try and save. After an import it goes straight to **Try and save**.
 The same settings can later be edited on the **Arrange my desk** page (right below Home in the menu), in tabs or on a single page.
 
@@ -862,11 +858,11 @@ Each `[[zone]]` in the config is a trigger zone:
 ```toml
 [[zone]]
 name = "Right edge middle"
-type = "edge"            # edge | corner | rect
+type = "edge"            # edge | corner | area | rect
 edge = "right"           # left | right | top | bottom
 span = [0.25, 0.75]      # only 25%–75% of the edge
 thickness = 2            # pixels
-monitor = "rightmost"    # desktop | rightmost | leftmost | topmost | bottommost | primary | 0 | 1 ...
+monitor = "desktop"      # desktop | monitor name ([[display]] name) | rightmost | leftmost | topmost | bottommost | primary | 0 | 1 ...
 target_channel = 1
 dwell_ms = 300           # optional, zone-specific dwell time
 devices = ["keyboard", "mouse"]   # optional: can also be just ["mouse"]
@@ -878,9 +874,16 @@ no_screen = "display"    # no monitor chosen and no screen at the target: "displ
 name = "Top right corner"
 type = "corner"
 corner = "top-right"
-monitor = "rightmost"
+monitor = "left"         # stays on this monitor
 size = 8
 target_channel = 1
+
+[[zone]]
+name = "Take the right monitor to this computer"
+type = "area"            # the whole monitor
+monitor = "right"
+target_channel = 2       # this computer's own channel: only the monitor switches
+displays = ["right"]
 
 [[zone]]
 name = "Custom area"
@@ -893,6 +896,22 @@ target_channel = 1
 ```
 
 - To find coordinates, run the `where` command and move the pointer where you want.
+- `monitor = "desktop"` is the outer edge of the desktop, computed from the monitors that **show this computer** at that
+  moment. An edge is every monitor edge with no other monitor next to it (`span` applies to each monitor): with left, middle and
+  right monitors and one below the middle, the bottom edge is that of the left, right and lower monitors, not the middle one. If
+  the pointer goes over the edge onto a monitor that does not show this computer and stays there, that counts too, unless an
+  `area` zone takes that monitor here. When one of them switches to another computer, the edge or corner moves to the remaining monitor, and back when it
+  returns. A monitor whose input cannot be read counts as showing this computer. If a monitor is switched with its own
+  button, the change is noticed when the keyboard or mouse next arrives here or the screen layout changes.
+- `monitor = "<name>"` is bound to that monitor: it works even while the monitor shows another computer, as long as the
+  operating system keeps it on the desktop; if it leaves the desktop the zone waits and works again when it returns.
+- If both fall on the same place, the one bound to the monitor works. In duplicate mode two monitors are one screen: the
+  main screen's zone works and `type = "area"` waits.
+- In the app: Edges and corners → **Bound to** (Desktop | Monitor).
+- To leave a monitor out of switching on this computer only, add `unused_displays = ["left"]` to `[general]` in
+  `config_<Name>.toml` (in the app: Arrange my desk → Monitors → **Monitors used for … switching**). Edges, keys and
+  buttons do not switch it from this computer, the desktop edge is computed without it, and triggers bound to it wait.
+  Other computers are not affected.
 - With several monitors use `rightmost` / `leftmost` instead of numbers (`0`, `1`); GNOME may
   change monitor numbers from session to session.
 - If an edge or corner falls where two monitors meet, the pointer does not stop there. The

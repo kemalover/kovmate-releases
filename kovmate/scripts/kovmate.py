@@ -652,6 +652,10 @@ class Receiver:
             out.append(((info[0] << 8) | info[1], info[4]))
         return out
 
+    def set_analytics(self, slot, fidx, cid, on):
+        """Tuş basılınca bildirim gönderilsin mi (olay 2). Tuşun kendi işi değişmez; yönlendirilemeyen tuşlarda da denenir."""
+        return self.call(slot, fidx, 3, [cid >> 8, cid & 0xFF, 0, 0, 0, 0x03 if on else 0x02])
+
     def set_divert(self, slot, fidx, cid, on):
         flags = DIVERT_ON if on else DIVERT_OFF
         return self.call(slot, fidx, 3, [cid >> 8, cid & 0xFF, flags, 0, 0])
@@ -874,12 +878,15 @@ class CursorBackend:
         return 0
 
 
+class GnomeExtMissing(Exception):
+    """GNOME çalışıyor, ama eklenti yanıt vermiyor (henüz yüklenmedi, kapalı ya da kurulu değil)."""
+
+
 class GnomeBackend(CursorBackend):
     """GNOME Shell (Wayland/X11): bu paketteki küçük eklenti üzerinden."""
     name = "gnome"
     BUS, PATH, IFACE = "org.gnome.Shell", "/io/github/kovmate/Pointer", \
         "io.github.kovmate.Pointer"
-    LEGACY_PATH, LEGACY_IFACE = "/io/github/mxedgeswitch/Pointer", "io.github.mxedgeswitch.Pointer"
 
     # Clutter: SHIFT, CONTROL, MOD1(Alt), MOD4(Super), SUPER, META  (CapsLock/NumLock hariç)
     MOD_MASK = 0x1 | 0x4 | 0x8 | 0x40 | (1 << 26) | (1 << 28)
@@ -890,17 +897,8 @@ class GnomeBackend(CursorBackend):
         self.conn = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         try:
             self.pointer()  # eklenti yüklü mü?
-        except GLib.Error:
-            # Ad değişikliğinden (2.1-rc3) sonra Wayland'da yeni eklenti ancak yeniden oturum
-            # açılınca yüklenir; o zamana kadar bellekteki eski eklenti (mx-edge-switch@local)
-            # kullanılır.
-            self.PATH, self.IFACE = self.LEGACY_PATH, self.LEGACY_IFACE
-            try:
-                self.pointer()
-            except GLib.Error:
-                self.PATH, self.IFACE = type(self).PATH, type(self).IFACE
-                raise
-            LOG.info(T("GNOME: eski yardımcı eklenti kullanılıyor (yeniden oturum açınca yenisi yüklenir)"))
+        except GLib.Error as missing:
+            raise GnomeExtMissing(missing.message) from None
         self._hk = []
         self._hk_expected = None
         self._hk_last_try = 0.0
@@ -1210,7 +1208,28 @@ class WindowsBackend(CursorBackend):
         time.sleep(0.05)
 
 
-def make_backend(name="auto"):
+GNOME_EXT_WAIT_S = 30   # oturum açılırken GNOME eklentileri servisten birkaç saniye sonra yükleyebilir
+
+
+def wait_backend(name, sleep):
+    """Servis için make_backend: kurulu GNOME eklentisi henüz yüklenmediyse hata vermeden bekler.
+    sleep(saniye) True döndürürse (durdurma isteği) None döner."""
+    end, told = time.monotonic() + GNOME_EXT_WAIT_S, False
+    while not IS_WINDOWS and os.path.isdir(gnome_ext_dir()) and time.monotonic() < end:
+        try:
+            return make_backend(name, fallback=False)
+        except SystemExit as e:
+            if not isinstance(e.__context__, GnomeExtMissing):
+                break
+        if not told:
+            LOG.info(T("GNOME eklentisinin yüklenmesi bekleniyor"))
+            told = True
+        if sleep(0.5):
+            return None
+    return make_backend(name)
+
+
+def make_backend(name="auto", fallback=True):
     auto = name == "auto"
     if name == "auto":
         if IS_WINDOWS:
@@ -1234,7 +1253,7 @@ def make_backend(name="auto"):
         # X11 ise imleç X11'den okunur; kısayollar ve kilit algısı bu durumda çalışmaz.
         x11_session = os.environ.get("XDG_SESSION_TYPE", "").lower() == "x11" or \
             (os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"))
-        if auto and name == "gnome" and os.environ.get("DISPLAY") and x11_session:
+        if fallback and auto and name == "gnome" and os.environ.get("DISPLAY") and x11_session:
             try:
                 b = X11Backend()
                 LOG.warning(T("GNOME eklentisine ulaşılamadı (%s); X11 ile devam ediliyor. "
@@ -1258,6 +1277,8 @@ def make_backend(name="auto"):
 class Zone:
     def __init__(self, name, rect, target, dwell_ms, devices, displays=(), layout=None):
         self.name, self.rect, self.target = name, rect, target
+        self.rects = [rect]     # masaüstüne bağlı kenar birden çok parça olabilir; rect ilki
+        self.beyond = []        # kenarın ötesinde, bu bilgisayarı göstermeyen monitörler: imleç oraya girince de sayılır
         self.dwell_ms, self.devices = dwell_ms, devices
         self.displays, self.layout = list(displays), layout   # DDC/CI ile geçecek ekranlar
         self.inner = False   # iki monitörün birleştiği yerde mi?
@@ -1265,10 +1286,13 @@ class Zone:
         # kendi içinden çıkınca yeniden kurulur. App bu bilgisayarın kanalına göre ayarlar.
         self.passive = False
         self.devices_only = False
+        self.kind, self.place = "edge", None    # place: "desktop" | monitör adı | None (göreli ad, sabit yer)
 
     def contains(self, x, y):
-        x0, y0, x1, y1 = self.rect
-        return x0 <= x < x1 and y0 <= y < y1
+        return any(x0 <= x < x1 and y0 <= y < y1 for x0, y0, x1, y1 in self.rects + self.beyond)
+
+    def on_screen(self, monitors):
+        return any(zone_on_screen(r, monitors) for r in self.rects)
 
     def moves_devices(self, this_ch):
         """Klavye/fare başka bilgisayara geçer mi? (değilse yalnız ekran bölgesi)"""
@@ -1287,13 +1311,35 @@ class Zone:
 
     def __repr__(self):
         warn = T("  !! iki monitörün birleştiği yerde") if self.inner else ""
-        return f"<{self.name}: {self.rect} -> {self.describe()}>{warn}"
+        where = ", ".join(map(str, self.rects + self.beyond))
+        return f"<{self.name}: {where} -> {self.describe()}>{warn}"
 
 
 MONITOR_CHOICES = "desktop, primary, leftmost, rightmost, topmost, bottommost veya 0, 1, ..."
 
 
-def _ref_rect(spec, monitors, primary=0):
+MONITOR_WORDS = ("desktop", "all", "primary", "leftmost", "rightmost", "topmost", "bottommost")
+
+
+class ZoneWaiting(ValueError):
+    """Bölgenin monitörü şu an masaüstünde yok: hata değil, monitör dönünce kurulur."""
+
+
+def zone_place(spec):
+    """[[zone]] monitor değeri neye bağlı: "desktop" | monitör adı | None (göreli ad ya da numara)."""
+    if spec in (None, "desktop", "all"):
+        return "desktop"
+    if not isinstance(spec, str) or spec in MONITOR_WORDS or spec.strip().isdigit():
+        return None
+    return spec
+
+
+def _ref_rect(spec, monitors, primary=0, names=None):
+    """names: {monitör adı: dikdörtgen}, masaüstündeki tanımlı monitörler."""
+    if zone_place(spec) not in (None, "desktop"):
+        if names is not None and spec in names:
+            return tuple(names[spec])
+        raise ZoneWaiting(T("“{0}” monitörü şu an bu bilgisayarın masaüstünde değil").format(spec))
     if spec in (None, "desktop", "all"):
         x0 = min(m[0] for m in monitors)
         y0 = min(m[1] for m in monitors)
@@ -1318,16 +1364,25 @@ def _ref_rect(spec, monitors, primary=0):
     return monitors[i]
 
 
-def build_zones_safe(zone_cfgs, monitors, defaults, primary=0):
+def build_zones_safe(zone_cfgs, monitors, defaults, primary=0, names=None, area=None):
     """Servis için: o anki ekran düzeninde kurulamayan bölge (ör. monitor = 1 ama tek ekran
     kaldı; dizüstünden harici monitör çıkarıldı) servisi durdurmaz, uyarıyla atlanır."""
     zones = []
     for i, zc in enumerate(zone_cfgs):
         try:
-            zones += build_zones([zc], monitors, defaults, primary)
+            # tek ekranda (Çoğalt dahil) imleç alandan hiç çıkmaz: "ekranın tamamı" tetiklenmemeli
+            if zc.get("type") == "area" and len(monitors) < 2:
+                raise ZoneWaiting(T("masaüstü şu an tek ekran"))
+            zones += build_zones([zc], monitors, defaults, primary, names, area)
+        except ZoneWaiting as e:
+            LOG.info(T("  bölge '%s' bekliyor: %s"), zc.get("name", i + 1), e)
         except (KeyError, ValueError, TypeError, IndexError) as e:
             LOG.warning(T("  bölge '%s' bu ekran düzeninde kurulamadı, atlandı: %s"),
                         zc.get("name", i + 1), e)
+    # imlecin girdiği monitörü buraya alan bölge varsa o monitör "kenarın ötesi" sayılmaz
+    taken = {z.rect for z in zones if z.kind in ("area", "rect")}
+    for z in zones:
+        z.beyond = [r for r in z.beyond if r not in taken]
     return zones
 
 
@@ -1418,6 +1473,8 @@ def laptop_checks(zone_cfgs, screens, devices_cfg):
     for i, z in enumerate(zone_cfgs):
         name = z.get("name", i + 1)
         mon = z.get("monitor")
+        if zone_place(mon) not in (None, "desktop"):
+            continue                # monitör adına bağlı: monitör takılı değilken bilerek bekler
         if z.get("type", "edge") != "rect" and mon is not None and \
                 (not isinstance(mon, str) or mon.strip().isdigit()):
             out.append((name, T("monitör numarasıyla tanımlı (monitor = {0}); ekran sayısı değişince "
@@ -1427,7 +1484,7 @@ def laptop_checks(zone_cfgs, screens, devices_cfg):
         if not alone:
             continue
         try:
-            ok = zone_on_screen(build_zones([z], alone, DEFAULTS)[0].rect, alone)
+            ok = build_zones([z], alone, DEFAULTS)[0].on_screen(alone)
         except (KeyError, ValueError, TypeError, IndexError):
             ok = False
         if not ok:
@@ -1462,7 +1519,46 @@ def _is_inner(typ, side, rect, monitors):
     return any(_on_any_monitor(px, py, monitors) for px, py in probes)
 
 
-def build_zones(zone_cfgs, monitors, defaults, primary=0):
+def _desk_edges(edge, t, span, around, monitors):
+    """Masaüstünün kenarı: o yanında başka monitör olmayan her monitör kenarı (aralık monitör başına). Dönüş
+    (parçalar, ötesi): ötesi = kenardan imlecin geçebildiği ama bu bilgisayarı göstermeyen monitörler."""
+    side = edge in ("left", "right")
+    k, n = (1, 0) if side else (0, 1)            # kenar boyunca eksen, kenara dik eksen
+    far = edge in ("right", "bottom")
+    out, beyond = [], []
+
+    def next_to(m, q):
+        gap = q[n] - (m[n] + m[n + 2]) if far else m[n] - (q[n] + q[n + 2])
+        return abs(gap) <= 10 and q[k] < m[k] + m[k + 2] and m[k] < q[k] + q[k + 2]
+    for m in sorted(around, key=lambda q: -(q[n] + q[n + 2]) if far else q[n]):
+        parts = [(m[k] + int(m[k + 2] * float(span[0])), m[k] + int(round(m[k + 2] * float(span[1]))))]
+        for q in around:
+            if q is not m and next_to(m, q):
+                parts = [p for a, b in parts for p in ((a, min(b, q[k])), (max(a, q[k] + q[k + 2]), b)) if p[1] > p[0]]
+        p0 = m[n] + m[n + 2] - t if far else m[n]
+        out += [(p0, a, p0 + t, b) if side else (a, p0, b, p0 + t) for a, b in parts]
+        for q in monitors if parts else []:
+            if tuple(q) not in [tuple(x) for x in around] and next_to(m, q) and \
+                    not any(next_to(q, x) for x in around):
+                r = (q[0], q[1], q[0] + q[2], q[1] + q[3])
+                if r not in beyond:
+                    beyond.append(r)
+    return out, beyond
+
+
+def _corner_rect(c, s, monitors):
+    """Masaüstünün köşesi: çevreleyen dikdörtgenin köşesi boşta kalıyorsa (monitörler farklı boyda ya da
+    kaydırılmış) o yandaki en uç monitörün köşesi."""
+    def at(m):
+        return (m[0] if "left" in c else m[0] + m[2] - s, m[1] if "top" in c else m[1] + m[3] - s)
+    x, y = at(_ref_rect("desktop", monitors))
+    if not _on_any_monitor(x + s // 2, y + s // 2, monitors):
+        x, y = at(_ref_rect("leftmost" if "left" in c else "rightmost", monitors))
+    return x, y
+
+
+def build_zones(zone_cfgs, monitors, defaults, primary=0, names=None, area=None):
+    """area: "desktop" bölgelerinin alanı, yani bu bilgisayarı gösteren monitörler (yoksa hepsi)."""
     zones = []
     for i, z in enumerate(zone_cfgs):
         name = z.get("name", f"bölge{i + 1}")
@@ -1482,8 +1578,13 @@ def build_zones(zone_cfgs, monitors, defaults, primary=0):
             x, y, w, h = (int(z[k]) for k in ("x", "y", "w", "h"))
             rect = (x, y, x + w, y + h)
         else:
-            rx, ry, rw, rh = _ref_rect(z.get("monitor", "desktop"), monitors, primary)
-            if typ == "edge":
+            rects = beyond = None
+            place = zone_place(z.get("monitor", "desktop"))
+            around = (area or monitors) if place == "desktop" else monitors
+            rx, ry, rw, rh = _ref_rect(z.get("monitor", "desktop"), around, primary, names)
+            if typ == "area" and place != "desktop":
+                rect = (rx, ry, rx + rw, ry + rh)
+            elif typ == "edge":
                 edge = z["edge"]
                 t = max(1, int(z.get("thickness", 2)))
                 s0, s1 = z.get("span", [0.0, 1.0])
@@ -1497,6 +1598,9 @@ def build_zones(zone_cfgs, monitors, defaults, primary=0):
                     rect = (a, y0, b, y0 + t)
                 else:
                     raise ValueError(T('{0}: edge left/right/top/bottom olmalı').format(name))
+                if place == "desktop":
+                    rects, beyond = _desk_edges(edge, t, (s0, s1), around, monitors)
+                    rect = rects[0] if rects else rect
             elif typ == "corner":
                 s = max(1, int(z.get("size", 10)))
                 c = z["corner"]
@@ -1504,16 +1608,23 @@ def build_zones(zone_cfgs, monitors, defaults, primary=0):
                 y0 = ry if "top" in c else ry + rh - s
                 if not (("left" in c or "right" in c) and ("top" in c or "bottom" in c)):
                     raise ValueError(T('{0}: corner top-left/top-right/bottom-left/bottom-right olmalı').format(name))
+                if place == "desktop":
+                    x0, y0 = _corner_rect(c, s, around)
                 rect = (x0, y0, x0 + s, y0 + s)
+            elif typ == "area":
+                raise ValueError(T('{0}: type = "area" için monitor bir monitör adı olmalı').format(name))
             else:
-                raise ValueError(T('{0}: type edge/corner/rect olmalı').format(name))
+                raise ValueError(T('{0}: type edge/corner/area/rect olmalı').format(name))
         zone = Zone(name, rect, target, dwell, devices,
                     z.get("displays", []), z.get("layout"))
         # no_screen = "devices": hedefte ekran yoksa da varsayılan monitör gelmez, yalnız klavye/fare
         # ("display" ya da yazılmamışsa varsayılan monitör de geçer; 2.1-rc17)
         zone.devices_only = z.get("no_screen") == "devices"
-        if typ in ("edge", "corner"):
-            zone.inner = _is_inner(typ, z.get("edge") or z.get("corner"), rect, monitors)
+        zone.kind, zone.place = typ, None if typ == "rect" else place
+        if typ == "edge" and place == "desktop" and rects:
+            zone.rects, zone.beyond = rects, beyond
+        elif typ in ("edge", "corner"):
+            zone.inner = _is_inner(typ, z.get("edge") or z.get("corner"), rect, around)
         zones.append(zone)
     return zones
 
@@ -1537,8 +1648,10 @@ class ZoneEngine:
 
     def zone_at(self, x, y, passive=False):
         """Klavye/fare geçiren bölgeler, aynı yeri kaplayan yalnız ekran bölgelerinden önce gelir."""
+        # monitöre bağlı kenar/köşe, aynı yerdeki masaüstüne bağlı olandan önce gelir
+        own = any(z.place not in (None, "desktop") and z.kind != "area" and z.contains(x, y) for z in self.zones)
         for z in self.zones:
-            if z.passive == passive and z.contains(x, y):
+            if z.passive == passive and z.contains(x, y) and not (own and z.place == "desktop"):
                 return z
         return None
 
@@ -1718,6 +1831,7 @@ DEFAULTS = {
     # Elle geçişte (switch) hedef bilgisayarda hiç monitör yoksa o bilgisayara geçirilecek
     # monitör: [[display]] adı; boş = hedef kanala girişi tanımlı ilk monitör; "none" = hiçbiri
     "manual_switch_display": None,
+    "unused_displays": [],         # bu bilgisayarda geçişler için kullanılmayan monitörler ([[display]] adları)
     # Bu bilgisayara bağlı monitörlerin hepsi (gerçek giriş durumuna göre) tek bir başka
     # bilgisayara geçince klavye ve fare de oraya geçer (her yoldan: bölge, kısayol, Hızlı Geçiş,
     # elle giriş değiştirme). false: yalnız tetikleyicinin kendi eşlemesi tüm monitörleri
@@ -2156,17 +2270,6 @@ def migrate_layout(d):
             set_local_settings(d, active_config=os.path.basename(target), channel=ch)
         except OSError:
             pass
-    # eski geçmiş klasörü -> config_backup
-    if kovmate_history is not None and not os.environ.get("KOVMATE_STATE"):
-        new_h = kovmate_history.history_dir(d)
-        for old_h in kovmate_history.legacy_history_dirs():
-            if os.path.isdir(old_h) and not os.path.exists(new_h):
-                import shutil
-                try:
-                    shutil.move(old_h, new_h)
-                    done.append(f"{old_h} -> {new_h}")
-                except OSError:
-                    pass
     return done
 
 
@@ -2973,6 +3076,8 @@ def parse_display_config(cfg):
         check_names([msd], "manual_switch_display")
     for i, z in enumerate(cfg.get("zones", [])):
         where = f"[[zone]] '{z.get('name', i + 1)}'"
+        if z.get("type", "edge") != "rect" and zone_place(z.get("monitor")) not in (None, "desktop"):
+            check_names([z["monitor"]], where)
         check_names(z.get("displays"), where)
         check_layout(z.get("layout"), where)
     for i, h in enumerate(cfg.get("hotkeys", [])):
@@ -2986,11 +3091,17 @@ class DisplayManager:
     """Adlandırılmış ekranları bulur ve girişlerini değiştirir. Monitörler ilk kullanımda
     listelenir; bulunamazsa veya komut hata verirse liste yenilenip bir kez daha denenir."""
 
-    def __init__(self, displays, layouts, active):
-        self.defs, self.layouts, self.active = displays, layouts, active
+    def __init__(self, displays, layouts, active, unused=()):
+        """unused: bu bilgisayarda kullanılmayan monitörler (unused_displays). Hiçbir tetikleyici, tuş ya da düğme
+        onları geçirmez, "monitör kalmadı" hesabına girmezler; yalnız masaüstündeki yerleri bilinir."""
+        self.all_defs = displays
+        self.unused = {n for n in unused or () if n in displays}
+        self.defs = {n: d for n, d in displays.items() if n not in self.unused}
+        self.layouts, self.active = layouts, active
         self.mons, self._close = None, None
         self.last_same = []
         self.last_applied = {}    # son apply'da istenen girişe geçen ya da zaten orada olanlar
+        self.recent = {}          # servisin henüz bölge hesabına katmadığı geçişler
 
     def _refresh(self):
         self.close()
@@ -3009,7 +3120,7 @@ class DisplayManager:
         self._close = None
 
     def _find(self, name):
-        m = self.defs[name]["match"].lower()
+        m = self.all_defs[name]["match"].lower()
         if not m:                                   # seri numarası henüz taranmadı (2.1-rc43)
             return None
         exact = [x for x in self.mons
@@ -3017,9 +3128,51 @@ class DisplayManager:
         cands = exact or [x for x in self.mons if x.matches(m)]
         if len(cands) > 1:
             LOG.warning(T("Ekran '%s': '%s' birden çok monitörle eşleşiyor; seri numarası kullanın"),
-                        name, self.defs[name]["match"])
+                        name, self.all_defs[name]["match"])
             return None
         return cands[0] if cands else None
+
+    def places(self, monitors, screens=(), fresh=True):
+        """{ad: dikdörtgen}: tanımlı monitörlerin bu bilgisayarın masaüstündeki yeri. Monitörlerin kimliği hiç
+        okunamıyorsa yapılandırmadaki ekran düzeni ([[screen]]) kullanılır; okunuyor ama biri yoksa o monitör
+        masaüstünde değildir."""
+        if self.mons is None or fresh:
+            self._refresh()
+        out, known = {}, False
+        for name in self.all_defs:
+            mon = self._find(name)
+            if mon is None or not mon.position:
+                continue
+            known = True
+            hit = next((m for m in monitors if tuple(m[:2]) == tuple(mon.position[:2])), None)
+            if hit:
+                out[name] = tuple(hit)
+        if not known:
+            for s in screens or []:
+                try:
+                    q = tuple(int(s[k]) for k in ("x", "y", "w", "h"))
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if s.get("monitor") in self.all_defs and q in [tuple(m) for m in monitors]:
+                    out[s["monitor"]] = q
+        return out
+
+    def away(self, this_ch, names=None):
+        """Başka bir bilgisayarı gösterdiği kesin olan monitörler (girişi okunamayan sayılmaz)."""
+        if self.mons is None:
+            self._refresh()
+        out = set()
+        for name, d in self.defs.items():
+            mon = self._find(name) if names is None or name in names else None
+            if mon is None:
+                continue
+            try:
+                cur = mon.get_input()
+            except (kovmate_monitor.DDCError, OSError):
+                continue
+            if any(kovmate_monitor.same_input(cur, v) for c, v in d["inputs"].items() if c != this_ch):
+                out.add(name)
+        return out
 
     def mapping(self, target=None, displays=(), layout=None):
         """Tetikleyicinin ekran eşlemesi: önce düzen, sonra 'displays' -> hedef kanal.
@@ -3028,7 +3181,7 @@ class DisplayManager:
         if target is not None:
             for d in displays or []:
                 out[d] = target
-        return {d: ch for d, ch in out.items() if ch in self.active}
+        return {d: ch for d, ch in out.items() if ch in self.active and d not in self.unused}
 
     def device_target(self, mapping):
         """Eşleme tanımlı tüm monitörleri tek bir kanala geçiriyorsa o kanal; değilse None.
@@ -3127,7 +3280,7 @@ class DisplayManager:
         monitör; "none" ise ya da uygun monitör yoksa None."""
         if wanted == "none":
             return None
-        if wanted:
+        if wanted and wanted not in self.unused:
             return wanted if wanted in self.defs and ch in self.defs[wanted]["inputs"] else None
         return next((n for n, d in self.defs.items() if ch in d["inputs"]), None)
 
@@ -3162,7 +3315,7 @@ class DisplayManager:
                         done.append(T('{0} -> {1} (kanal {2})').format(name, kovmate_monitor.input_name(value), ch))
                     else:
                         same.append(f"{name} ({kovmate_monitor.input_name(value)})")
-                    self.last_applied[name] = ch
+                    self.last_applied[name] = self.recent[name] = ch
                     break
                 except kovmate_monitor.DDCError as e:
                     if attempt == 1:
@@ -3205,7 +3358,7 @@ class App:
             disp, layouts, self.quick_cfg = parse_display_config(cfg)
         except ValueError as e:
             raise SystemExit(T('Yapılandırma hatası: {0}').format(e))
-        self.displays = DisplayManager(disp, layouts, self.active) if disp else None
+        self.displays = DisplayManager(disp, layouts, self.active, cfg.get("unused_displays")) if disp else None
         self.rx = None
         self.rx_info = None
         self.clip = None          # uçan pano (yalnız serviste)
@@ -3215,6 +3368,7 @@ class App:
         self.events = queue.Queue()
         self._lost = threading.Event()
         self._es = None           # yakalanan Hızlı Geçiş tuşları: {"slot","fi","cids","name"}
+        self._listen = None          # yalnız tuş testinde: gelen her olay
         self._es_cache = {}       # klavye adı -> (feature index, {cid: flags})
         self._es_pressed = set()
         self._es_warned = False
@@ -3306,6 +3460,8 @@ class App:
     # --- Hızlı Geçiş tuşlarını yakalama (quick_switch_mode = "control") ---
     def _on_event(self, slot, fidx, func, data):
         """Okuyucu iş parçacığından: yönlendirilmiş tuş olayı (REPROG_V4, olay 0)."""
+        if self._listen:
+            self._listen(slot, fidx, func, bytes(data))
         if func == 0 and fidx == self._ws.get(slot) and len(data) >= 3 and data[0] == 1:
             if data[2] == 1:
                 self.events.put(("power", slot))      # güç anahtarıyla açıldı
@@ -3647,6 +3803,8 @@ class App:
         ekler. kullanıcının kural seti (2026-12-14, 3 ve 6b): klavye/fare ekransız bir bilgisayarda
         kalmasın; hedefte ekran varsa yalnız klavye/fare gider (5a ilk aşama). Dizüstünün kendi
         ekranı ekran sayılır. Monitörü hiç bağlı olmayan bilgisayara yalnız klavye/fare gider (2)."""
+        if displays and self.displays:                 # bu bilgisayarda kullanılmayan monitör yazılmamış sayılır
+            displays = [d for d in displays if d not in self.displays.unused]
         if displays or layout or not self.displays or ch is None:
             return displays
         if is_laptop(self.cfg, ch):
@@ -3678,6 +3836,31 @@ class App:
         done = self.apply_displays(ch, es_disp, ecfg.get("layout"),
                                    moved=ch if set(k_devs) >= {"keyboard", "mouse"} else None)
         return ok, k_devs, done
+
+    def desk_area(self, monitors, away=None, fresh=True):
+        """(adlar, alan): tanımlı monitörlerin yeri ve bu bilgisayarı gösteren monitörler. Yalnız "desktop" ya da
+        monitör adı yazan bölge varken monitörlere sorulur; away verilmişse girişler yeniden okunmaz."""
+        kinds = {zone_place(z.get("monitor")) for z in self.cfg["zones"] if z.get("type", "edge") != "rect"} - {None}
+        if not kinds or not self.displays:
+            return {}, None
+        every = self.displays.places(monitors, self.cfg.get("screen_defs"), fresh)
+        names = {n: r for n, r in every.items() if n not in self.displays.unused}
+        if "desktop" not in kinds or len(monitors) < 2:
+            self.desk_away = set()
+            return names, None
+        if away is None:
+            away = self.displays.away(self.cfg.get("this_channel") or getattr(self, "this_ch", None), names)
+        self.desk_away = set(away)
+        # çoğaltılan monitörlerden biri bile bu bilgisayarı gösteriyorsa ekran buradadır
+        here = {names[n] for n in names if n not in away}
+        gone = {r for n, r in every.items() if n in away or n not in names} - here
+        return names, [m for m in monitors if tuple(m) not in gone] or None
+
+    def zone_rank(self, names):
+        """Aynı yere düşen bölgelerde sıra: monitör adına bağlı, sonra ötekiler. Çoğaltmada iki monitör tek ekrandır:
+        ana ekranın bölgesi öne geçer."""
+        main = next((s.get("monitor") for s in self.cfg.get("screen_defs", []) if s.get("primary")), None)
+        return lambda z: 2 if z.place == "desktop" else 1 if z.place not in names or z.place != main else 0
 
     def apply_displays(self, target=None, displays=(), layout=None, quiet=False, moved=None):
         """Tetikleyiciye bağlı ekranları (DDC/CI) geçirir; tanımlı değilse bir şey yapmaz.
@@ -4187,8 +4370,10 @@ class App:
     # --- ana döngü ---
     def run(self):
         cfg = self.cfg
-        backend = make_backend(cfg.get("backend", "auto"))
         LOG.info(T("kovmate v%s"), __version__)
+        backend = wait_backend(cfg.get("backend", "auto"), self._wait_or_stop)
+        if backend is None:
+            return
         LOG.info(T("İmleç arka ucu: %s"), backend.name)
         this_ch = cfg.get("this_channel")
         follow = bool(cfg.get("follow_keyboard"))
@@ -4278,6 +4463,7 @@ class App:
             return ok
 
         monitors, zones, engine, mon_t, primary = None, [], None, 0.0, 0
+        self.desk_away, away, look_at = set(), None, None   # başka bilgisayarı gösteren monitörler; yeniden bakma zamanı
         relay = None   # klavye takibi yönlendirmesi: {"src": kanal, "deadline": zaman}
         follow_ms = bool(cfg.get("follow_mouse", True))
         ms_watch = None    # fare takibi (A): {"until": zaman, "next": zaman}
@@ -4404,12 +4590,26 @@ class App:
                     if not warned:
                         LOG.warning(T("Monitör bilgisi alınamadı: %s"), e)
                         warned = True
-                if m and (m != monitors or p != primary):
+                moved_away = None
+                if m and m == monitors and self.displays and len(m) > 1:
+                    # masaüstü alanı: servisin geçirdiği monitör hemen bilinir; diğer bilgisayarın geçirdiğine
+                    # klavye ya da fare gelince bakılır (monitöre sürekli sorulmaz)
+                    applied, self.displays.recent = dict(self.displays.recent), {}
+                    if applied:
+                        moved_away = {n for n in self.desk_away if n not in applied} | \
+                            {n for n, c in applied.items() if c != this_ch}
+                    if look_at is not None and now >= look_at:
+                        look_at = None
+                        self.desk_area(m, fresh=False)
+                        moved_away = set(self.desk_away)
+                if m and (m != monitors or p != primary or (moved_away is not None and moved_away != away)):
                     if monitors and len(m) != len(monitors):
                         LOG.info(T("Ekran sayısı değişti: %d -> %d; bölgeler yeniden hesaplanıyor"),
                                  len(monitors), len(m))
-                    monitors, primary = m, p
-                    zones = build_zones_safe(cfg["zones"], monitors, cfg, primary)
+                    names, area = self.desk_area(m, moved_away, fresh=m != monitors)
+                    monitors, primary, away = m, p, set(self.desk_away)
+                    zones = sorted(build_zones_safe(cfg["zones"], monitors, cfg, primary, names, area),
+                                   key=self.zone_rank(names))
                     for z in zones:
                         if z.target is not None and z.target not in self.active \
                                 and z.target != this_ch:
@@ -4427,9 +4627,11 @@ class App:
                     # imleç önce bölgelerden çıkmalı.
                     engine = ZoneEngine(zones, int(cfg["cooldown_ms"]))
                     LOG.info(T("Monitörler: %s  (birincil: %d)"), monitors, primary)
+                    if away:
+                        LOG.info(T("  başka bilgisayarı gösteren monitörler: %s"), ", ".join(sorted(away)))
                     for z in zones:
                         LOG.info(T("  bölge %r"), z)
-                        if not zone_on_screen(z.rect, monitors):
+                        if not z.on_screen(monitors):
                             LOG.warning(T("  '%s' hiçbir ekranın üzerinde değil, tetiklenemez (ekran "
                                           "düzeni değişmiş olabilir; Windows'ta \"Çoğalt\" modunda "
                                           "monitörler tek ekran sayılır)"), z.name)
@@ -4503,6 +4705,7 @@ class App:
                     _, slot, linked = ev
                     if linked:
                         LOG.debug(T("slot %d bağlandı"), slot)
+                        look_at = time.monotonic() + 1.5     # diğer bilgisayar monitör de geçirmiş olabilir
                         again = slot in self.devices      # alıcı bağlantıyı yinelerse varış yeniden sayılmaz
                         self._sent_here = False
                         # Bluetooth cihazı bağlanır bağlanmaz yanıt vermeyebilir: birkaç kez dene
@@ -4852,8 +5055,7 @@ def machine_dir():
 # Eski tek klasör düzeninde kovmate klasörünün kökünde duran, taşınacak / silinecek öğeler
 HIER_SETTINGS = ("settings.json", "setup.json")
 OLD_PROGRAM_FILES = ("kovmate.py", "kovmate_monitor.py", "kovmate_setup.py", "kovmate_history.py",
-                     "kovmate_i18n.py", "lang.tr_en.json", "lang_en.json", "setup_ui.html", "VERSION",
-                     "mx-edge-switch-restart.cmd", "mx-edge-switch-uninstall.cmd")
+                     "kovmate_i18n.py", "lang.tr_en.json", "lang_en.json", "setup_ui.html", "VERSION")
 
 
 def needs_hierarchy(root):
@@ -4910,199 +5112,11 @@ def migrate_hierarchy(root=None):
     return done
 
 
-# ---------------------------------------------------------------------------
-# Eski ürün adından (mx-edge-switch, 2.1-rc2 ve öncesi) geçiş. Kurulum betikleri yeni dosyaları
-# kopyalamadan önce 'kovmate migrate-legacy' çalıştırır: eski servis durdurulup kaldırılır, config
-# yeni klasöre taşınır, eski program dosyaları, komut, kısayol ve kayıtlar silinir. Eski udev
-# kuralları (sudo) install-linux.sh'te silinir. Kaldırma da eski adla kalanları temizler.
-# ---------------------------------------------------------------------------
-
-LEGACY_NAME = "mx-edge-switch"
-LEGACY_UNIT_NAME = "mx-edge-switch.service"
-LEGACY_EXT_UUID = "mx-edge-switch@local"
-LEGACY_WIN_UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\mx-edge-switch"
-LEGACY_LNK_NAMES = ("MX Edge Switch.lnk", "MX Edge Switch - Yeniden başlat.lnk",
-                    "MX Edge Switch - Restart.lnk", "MX Edge Switch - Ayarlar.lnk",
-                    "MX - Linux'a gec.lnk")
-
-
 def win_start_links():
     """2.1-rc39 (kullanıcı: "Baslat menusunde KoVMate sub folder olusturup icerisinde kovmate ve uninstall kovmate
     artifcatleri olsun"): Başlat menüsünde kovmate klasörü; [uygulama, kaldırma] kısayolları."""
     d = os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Start Menu\Programs", "kovmate")
     return [os.path.join(d, "kovmate.lnk"), os.path.join(d, "Uninstall kovmate.lnk")]
-
-# config klasöründe taşınan öğeler (Windows'ta eski klasörde program dosyaları da vardır)
-CONFIG_ITEMS_EXTRA = ("settings.json", "setup.json", "activity_log.jsonl", "config_backup")
-
-
-def legacy_app_dir():
-    return os.path.join(os.path.dirname(app_dir()), LEGACY_NAME)
-
-
-def legacy_config_dir():
-    if IS_WINDOWS:
-        return legacy_app_dir()
-    return os.path.join(os.path.dirname(user_root()), LEGACY_NAME)
-
-
-def legacy_installed_version():
-    """Eski adla kurulu sürüm (yoksa None)."""
-    try:
-        with open(os.path.join(legacy_app_dir(), "VERSION"), encoding="utf-8") as f:
-            return f.read().strip() or None
-    except OSError:
-        return None
-
-
-def _config_items(d):
-    try:
-        names = os.listdir(d)
-    except OSError:
-        return []
-    return sorted(n for n in names if n.endswith(".toml") or n in CONFIG_ITEMS_EXTRA)
-
-
-def _has_config(d):
-    return any(n.endswith(".toml") for n in _config_items(d) + _config_items(os.path.join(d, CONFIG_SUBDIR)))
-
-
-def migrate_legacy_config(old=None, new=None):
-    """Eski config klasöründekileri yeni klasöre taşır. Yeni klasörde config varsa eskiler
-    silinmez: config_backup/from_mx-edge-switch_<tarih>/ altına taşınır. Dönüş: mesaj listesi."""
-    import shutil
-    old = old or legacy_config_dir()
-    new = new or user_root()
-    items = _config_items(old)
-    if not items or os.path.normcase(os.path.abspath(old)) == os.path.normcase(os.path.abspath(new)):
-        return []
-    if _has_config(new):
-        dst = os.path.join(new, "config_backup", f"from_{LEGACY_NAME}_" + time.strftime("%Y%m%d-%H%M%S"))
-        msg = T("eski yapılandırma yeni klasörde yapılandırma olduğu için yedeğe taşındı: {0}").format(dst)
-    else:
-        dst = new
-        msg = T("yapılandırma taşındı: {0} -> {1}").format(old, new)
-    os.makedirs(dst, exist_ok=True)
-    for n in items:
-        src, tgt = os.path.join(old, n), os.path.join(dst, n)
-        if os.path.exists(tgt):
-            if os.path.isdir(src) and os.path.isdir(tgt):      # config_backup: içerikleri birleştir
-                for sub in os.listdir(src):
-                    if not os.path.exists(os.path.join(tgt, sub)):
-                        shutil.move(os.path.join(src, sub), os.path.join(tgt, sub))
-                shutil.rmtree(src, ignore_errors=True)
-            continue
-        shutil.move(src, tgt)
-    if not IS_WINDOWS:
-        try:
-            os.rmdir(old)
-        except OSError:
-            pass
-    if dst == new:                     # tek klasör düzeninde geldi: config/ ve settings/'e (2.1-rc9)
-        migrate_hierarchy(new)
-    return [msg]
-
-
-def win_stop_legacy_service():
-    """Eski adla çalışan servisi durdurur: önce durdurma isteği dosyası (tuşlar serbest
-    bırakılır), 10 sn içinde kapanmazsa sonlandırılır."""
-    d = legacy_app_dir()
-    pids = []
-    try:
-        with open(os.path.join(d, "service.pid")) as f:
-            pids.append(int(f.read().strip()))
-    except (OSError, ValueError):
-        pass
-    pids = [p for p in pids if pid_alive(p)]
-    if pids:
-        try:
-            with open(os.path.join(d, "service.stop"), "w") as f:
-                f.write("stop")
-        except OSError:
-            pass
-        end = time.time() + 10
-        while time.time() < end and any(pid_alive(p) for p in pids):
-            time.sleep(0.3)
-    for p in set(pids + win_legacy_pids()):
-        if pid_alive(p):
-            kill_pid(p)
-
-
-def migrate_legacy_install():
-    """Eski adla (mx-edge-switch) kurulu programı yeni ada (kovmate) geçirir. Dönüş: mesajlar."""
-    import shutil
-    msgs = []
-    old_app = legacy_app_dir()
-    if IS_WINDOWS:
-        import winreg
-        if os.path.isdir(old_app) or win_legacy_pids():
-            win_stop_legacy_service()
-            msgs.append(T("eski servis durduruldu"))
-        try:
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, WIN_RUN_KEY, 0, winreg.KEY_WRITE) as k:
-                winreg.DeleteValue(k, LEGACY_NAME)
-            msgs.append(T("eski açılışta başlatma kaydı silindi"))
-        except OSError:
-            pass
-        try:
-            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, LEGACY_WIN_UNINSTALL_KEY)
-            msgs.append(T("eski Uygulamalar kaydı silindi"))
-        except OSError:
-            pass
-        progs = os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Start Menu\Programs")
-        for n in LEGACY_LNK_NAMES + (os.path.join("Startup", LEGACY_NAME + ".lnk"),):
-            try:
-                os.remove(os.path.join(progs, n))
-                msgs.append(T("eski kısayol silindi: {0}").format(n))
-            except OSError:
-                pass
-        win_remove_from_path(old_app)
-    else:
-        unit = os.path.expanduser(f"~/.config/systemd/user/{LEGACY_UNIT_NAME}")
-        if os.path.exists(unit):
-            systemctl("disable", "--now", LEGACY_UNIT_NAME, capture=True)
-            os.remove(unit)
-            systemctl("daemon-reload", capture=True)
-            systemctl("reset-failed", LEGACY_UNIT_NAME, capture=True)
-            msgs.append(T("eski servis durduruldu ve kaldırıldı: {0}").format(LEGACY_UNIT_NAME))
-        # Eski GNOME eklentisi: dosyaları silinir ama bu oturumda kapatılmaz; yeni eklenti
-        # (Wayland'da) yeniden oturum açılınca yüklenir, o zamana kadar servis eskisini kullanır.
-        ext = os.path.expanduser(f"~/.local/share/gnome-shell/extensions/{LEGACY_EXT_UUID}")
-        if os.path.isdir(ext):
-            shutil.rmtree(ext, ignore_errors=True)
-            msgs.append(T("eski GNOME eklentisi silindi: {0}").format(LEGACY_EXT_UUID))
-        b = os.path.expanduser(f"~/.local/bin/{LEGACY_NAME}")
-        try:
-            if os.path.islink(b) or LEGACY_NAME in open(b, errors="ignore").read():
-                os.remove(b)
-                msgs.append(T("eski komut silindi: {0}").format(b))
-        except OSError:
-            pass
-        desk = os.path.expanduser(f"~/.local/share/applications/{LEGACY_NAME}-setup.desktop")
-        if os.path.exists(desk):
-            os.remove(desk)
-    try:
-        msgs += migrate_legacy_config()
-    except OSError as e:
-        msgs.append(T("!! eski yapılandırma taşınamadı: {0}").format(e))
-    if os.path.isdir(old_app):
-        if IS_WINDOWS:
-            if not _has_config(old_app):         # config taşındıysa klasörün tamamı silinir
-                win_run_deleter(win_delete_script(old_app, True))
-                msgs.append(T("eski program klasörü siliniyor: {0}").format(old_app))
-        else:
-            shutil.rmtree(old_app, ignore_errors=True)
-            msgs.append(T("eski program klasörü silindi: {0}").format(old_app))
-    return msgs
-
-
-def cmd_migrate_legacy():
-    msgs = migrate_legacy_install()
-    if msgs:
-        print(T("==> Eski addan (mx-edge-switch) geçiş"))
-        for m in msgs:
-            print("    " + m)
-    return 0
 
 
 def win_remove_from_path(d):
@@ -5424,19 +5438,6 @@ def kill_pid(pid):
             pass
 
 
-def win_legacy_pids():
-    """PID dosyası yazmayan eski sürüm (v1.2 ve öncesi) servis süreçleri."""
-    ps = ("Get-CimInstance Win32_Process -Filter \"Name='pythonw.exe' OR Name='python.exe'\" | "
-          "Where-Object { $_.CommandLine -like '*mx_edge_switch.py*run*' } | "
-          "ForEach-Object { $_.ProcessId }")
-    try:
-        out = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True,
-                             text=True, timeout=20, creationflags=WIN_NO_WINDOW).stdout
-        return [int(x) for x in out.split() if x.isdigit() and int(x) != os.getpid()]
-    except Exception:
-        return []
-
-
 def win_python_paths():
     py = None
     for p in (os.path.join(machine_dir(), "python-path.txt"), os.path.join(app_dir(), "python-path.txt")):
@@ -5574,7 +5575,9 @@ def config_check(cfg_path, quiet=False, history=True, say=print, here=True):
         say(T('HATA: {0}').format(e))
         return 1
     try:   # gerçek monitörler bilinmediğinden 4 sanal monitörle denetlenir
-        zones = build_zones(cfg["zones"], [(i * 1920, 0, 1920, 1080) for i in range(4)], cfg)
+        four = [(i * 1920, 0, 1920, 1080) for i in range(4)]
+        zones = build_zones(cfg["zones"], four, cfg,
+                            names={str(d.get("name", "")).strip(): four[i % 4] for i, d in enumerate(cfg.get("display_defs", []))})
     except (KeyError, ValueError, TypeError) as e:
         say(T('HATA: bölge tanımı: {0}').format(e))
         return 1
@@ -5797,7 +5800,6 @@ def svc_stop(cfg_path, quiet=False, reason="stop"):
                 pass
         systemctl("stop", UNIT_NAME)
         pid = service_pid()
-    legacy = [] if (pid or not IS_WINDOWS) else win_legacy_pids()
     if pid:
         # düzgün kapanma isteği; servis en geç birkaç yüz ms içinde görür
         for sp in [stop_path()] + old_stop_paths():
@@ -5815,17 +5817,12 @@ def svc_stop(cfg_path, quiet=False, reason="stop"):
             kill_pid(pid)
             time.sleep(0.5)
             svc_release_keys(cfg_path)
-    for p in legacy:
-        kill_pid(p)
-    if legacy:
-        time.sleep(0.5)
-        svc_release_keys(cfg_path)
     for f in [stop_path()] + old_stop_paths():
         try:
             os.remove(f)
         except OSError:
             pass
-    say(T("    servis durduruldu") if (pid or legacy or not IS_WINDOWS) else T("    servis zaten durmuştu"))
+    say(T("    servis durduruldu") if (pid or not IS_WINDOWS) else T("    servis zaten durmuştu"))
 
 
 def svc_start(cfg_path):
@@ -5989,7 +5986,7 @@ def svc_uninstall(cfg_path, purge, yes):
         import winreg
         win_set_enabled(False)
         progs = os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Start Menu\Programs")
-        for lnk in win_start_links() + [os.path.join(progs, "kovmate.lnk")] + [os.path.join(progs, n) for n in LEGACY_LNK_NAMES]:
+        for lnk in win_start_links() + [os.path.join(progs, "kovmate.lnk")]:
             try:
                 os.remove(lnk)
             except OSError:
@@ -6032,30 +6029,24 @@ def svc_uninstall(cfg_path, purge, yes):
         web_progress(50)
         print(T("==> Komut ve program dosyaları siliniyor"))
         b = os.path.expanduser("~/.local/bin")
-        for c in ("kovmate", LEGACY_NAME, "mx-edge-switch-restart", "mx-edge-switch-uninstall"):
-            p = os.path.join(b, c)
+        for p in [os.path.join(b, "kovmate")]:
             try:
-                ours = os.path.islink(p) or any(x in open(p, errors="ignore").read()
-                                                 for x in ("kovmate", LEGACY_NAME))
+                ours = os.path.islink(p) or "kovmate" in open(p, errors="ignore").read()
             except OSError:
                 ours = False
             if ours:
                 os.remove(p)
-        for n in ("kovmate-setup", "kovmate-uninstall", LEGACY_NAME + "-setup"):
+        for n in ("kovmate-setup", "kovmate-uninstall"):
             desk = os.path.expanduser(f"~/.local/share/applications/{n}.desktop")
             if os.path.exists(desk):
                 os.remove(desk)
         shutil.rmtree(d, ignore_errors=True)
-        shutil.rmtree(legacy_app_dir(), ignore_errors=True)
         etc = os.environ.get("KOVMATE_ETC", "/etc")
         rules = [p for p in (
             os.environ.get("KOVMATE_UDEV_RULE",
                            os.path.join(etc, "udev/rules.d/70-kovmate.rules")),
             os.path.join(etc, "udev/rules.d/60-kovmate-i2c.rules"),
-            os.path.join(etc, "modules-load.d/kovmate-i2c.conf"),
-            os.path.join(etc, "udev/rules.d/70-mx-edge-switch.rules"),
-            os.path.join(etc, "udev/rules.d/60-mx-edge-switch-i2c.rules"),
-            os.path.join(etc, "modules-load.d/mx-edge-switch-i2c.conf")) if os.path.exists(p)]
+            os.path.join(etc, "modules-load.d/kovmate-i2c.conf")) if os.path.exists(p)]
         web_progress(70)
         if rules:
             print(T("==> udev kuralları siliniyor"))
@@ -6210,7 +6201,7 @@ def display_command(argv, cfg_path):
         if not disp:
             print(T("Yapılandırmada [[display]] tanımlı değil."))
             return 1
-        dm = DisplayManager(disp, layouts, active)
+        dm = DisplayManager(disp, layouts, active, cfg.get("unused_displays"))
         follow_off = False
         try:
             if argv[0] == "layout":
@@ -6304,7 +6295,7 @@ def _set_follow(rest, cfg_path):
         return 0
     if not disp or len(pairs) % 2:
         return 0
-    dm = DisplayManager(disp, layouts, active)
+    dm = DisplayManager(disp, layouts, active, cfg.get("unused_displays"))
     try:
         dm._refresh()
         known = {}
@@ -6919,6 +6910,70 @@ def key_mark(*a):
         print("##key", *a, flush=True)
 
 
+def listen_quick_keys(app, kb, fi, cids, secs=30):
+    """Yakalanamayan Hızlı Geçiş tuşları basılınca klavye haber veriyor mu? Yalnız dinler: tuş işini yapar, klavye
+    geçer. İki yol denenir: tuş bildirimi (0x1B04 olay 2) ve kanal değiştirme bildirimi (0x1814 olay 0)."""
+    names = {cid: ch for ch, cid in cids.items()}
+    on = []
+    for ch, cid in cids.items():
+        try:
+            if app.rx.set_analytics(kb.slot, fi, cid, True) is not None:
+                on.append(cid)
+        except HidppError as e:
+            print(T("  Hızlı Geçiş {0}: bildirim açılamadı ({1})").format(ch, e))
+    app.rx.enable_connection_notifications()        # klavyenin ayrıldığı an da görülsün
+    here = kb.cur_host + 1
+    print(T("\nDİNLEME TESTİ ({0} sn). Tuşlar yakalanamıyor; basıldıklarında klavyenin haber verip vermediğine bakılıyor "
+            "(bildirimi açılan tuş: {1}).\nÖnce {2} tuşuna, sonra başka bir bilgisayarın tuşuna basın. Klavye geçecektir, bu beklenen durumdur.")
+          .format(secs, len(on), here), flush=True)
+    key_mark("wait", secs, here, "listen")
+    q, t0, heard, raw = queue.Queue(), time.monotonic(), set(), 0
+    app._listen = lambda slot, fidx, func, data: q.put((time.monotonic(), slot, fidx, func, data))
+    try:
+        while time.monotonic() - t0 < secs:
+            try:
+                ev = app.events.get_nowait()
+                if ev[0] == "conn" and ev[1] == kb.slot:
+                    print(T("  {0:.2f} sn: klavye {1}").format(time.monotonic() - t0, T("bağlandı") if ev[2] else T("ayrıldı")), flush=True)
+            except queue.Empty:
+                pass
+            try:
+                t, slot, fidx, func, data = q.get(timeout=0.1)
+            except queue.Empty:
+                continue
+            if slot != kb.slot:
+                continue
+            found = []
+            if fidx == fi and func == 2:
+                found = [(names[c], data[i + 2]) for i in range(0, min(len(data), 15) - 2, 3)
+                         for c in [(data[i] << 8) | data[i + 1]] if c in names]
+                for ch, what in found:
+                    print(T("  {0:.2f} sn: Hızlı Geçiş {1} bildirimi geldi (olay {2})").format(t - t0, ch, what), flush=True)
+            elif kb.fi_change_host and fidx == kb.fi_change_host and func == 0 and len(data) >= 2:
+                found = [(data[1] + 1, 0)] if data[1] < 3 else []
+                print(T("  {0:.2f} sn: kanal değiştirme bildirimi geldi ({1} -> {2})").format(t - t0, data[0] + 1, data[1] + 1), flush=True)
+            for ch, _ in found:
+                if ch not in heard:
+                    heard.add(ch)
+                    key_mark(ch, "heard")
+            if raw < 40:
+                raw += 1
+                print(f"    [{t - t0:.2f}] {fidx:02X}.{func} {data.hex(' ')}", flush=True)
+    finally:
+        app._listen = None
+        key_mark("end")
+        for cid in on:
+            try:
+                app.rx.set_analytics(kb.slot, fi, cid, False)
+            except HidppError:
+                pass                   # klavye diğer bilgisayarda; ayar kapanınca ya da ayrılınca silinir
+    if heard:
+        print(T("\nHABER GELİYOR: {0} tuşları duyuldu. Yakalanamıyorlar ama basıldıkları anlaşılıyor.").format(sorted(heard)))
+    else:
+        print(T("\nKlavyeden hiçbir bildirim gelmedi."))
+    return heard
+
+
 def cmd_check_quick_switch(app, args):
     """Klavyenin Hızlı Geçiş tuşlarının yakalanıp yakalanamadığını dener."""
     if not app.open_receiver():
@@ -6960,6 +7015,9 @@ def cmd_check_quick_switch(app, args):
         print(T("\nHızlı Geçiş tuşlarının hepsi yakalanamıyor; quick_switch_mode = \"control\" "
               "bu klavyede çalışmaz.\n(Kodlar farklıysa yukarıdaki listeden bulup "
               "quick_switch_cids değerine yazabilirsiniz.)"))
+        there = {ch: cid for ch, cid in enumerate(want, start=1) if cid in avail}
+        if there or kb.fi_change_host:
+            listen_quick_keys(app, kb, fi, there)
         return 2
     if not app.quick_switch_attach(kb):
         print(T("Yönlendirme komutu başarısız oldu."))
@@ -7193,7 +7251,8 @@ def cmd_where(app, args):
         if m == max(mons, key=lambda q: q[0] + q[2]):
             tags.append(T("en sağ"))
         print(f"  [{i}] {m}  {', '.join(tags)}")
-    zones = build_zones(app.cfg["zones"], mons, app.cfg, prim)
+    names, area = app.desk_area(mons)
+    zones = build_zones_safe(app.cfg["zones"], mons, app.cfg, prim, names, area)
     off = T("  (kanal kapalı, kullanılmıyor)")
     print(T('Etkin kanallar: {0}').format(', '.join(map(str, app.active))))
     print(T("Bölgeler:"))
@@ -7317,8 +7376,7 @@ def main(argv=None):
     ic.add_argument("--templates", default=None)
     ic.add_argument("--channel", type=int, default=None)
     ic.add_argument("--lang", default=None)
-    sub.add_parser("migrate-legacy", help="-")       # kurulum yardımcısı: eski addan geçiş
-    sub._choices_actions = [a for a in sub._choices_actions if a.dest not in ("init-config", "migrate-legacy")]
+    sub._choices_actions = [a for a in sub._choices_actions if a.dest != "init-config"]
     stp = sub.add_parser("setup", help=T("kovmate uygulamasını tarayıcıda aç (yapılandırmayı görsel düzenle)"))
     stp.add_argument("--no-browser", action="store_true", help=T("tarayıcıyı açma, adresi yaz"))
     stp.add_argument("--port", type=int, default=0, help=T("yerel port (varsayılan: boş bir port)"))
@@ -7370,8 +7428,6 @@ def main(argv=None):
                         handlers=handlers or [logging.NullHandler()])
     if cmd == "init-config":
         return cmd_init_config(args)
-    if cmd == "migrate-legacy":
-        return cmd_migrate_legacy()
     cfg_path = resolve_config_arg(args.config)
     fix_user_bus_env()
 

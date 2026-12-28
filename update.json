@@ -1,10 +1,10 @@
 {
  "version": "26.12",
- "built": "2026-12-28T12:39:24Z",
+ "built": "2026-12-28T15:14:09Z",
  "date": "2026-12-26",
  "zip": {
   "file": "archive/kovmate-v26.12.zip",
-  "sha256": "84d6e84fd5f356227eb3ea904f8125f5dd1c777d46ddeec1b6af36edf994dcac"
+  "sha256": "deb18b577c6ca342b5170443369f5fe81f0c30774be14cc6e0447c70a7bf9e28"
  },
  "changes": {
   "tr": [
@@ -55,7 +55,16 @@
    "Ana sayfada geçiş sırasında kalan “girişi okunamadı” iletisi giderildi",
    "Diğer bilgisayarın yapılandırması ortak klasörde yenilendiyse haber verilir ve tek düğmeyle alınır",
    "GNOME'da eklenti güncellemeleri bir kez yeniden oturum açtıktan sonra oturum kapatmadan yüklenir; bekleyen varsa sayfa söyler",
-   "Uçan pano geçmişi kendiliğinden yenilenir; kayıtlar tek tek silinebilir"
+   "Uçan pano geçmişi kendiliğinden yenilenir; kayıtlar tek tek silinebilir",
+   "Linux'ta oturum açılırken servisin bir kez hata verip kapanması düzeldi",
+   "Linux'ta ağ paylaşımıyla uçan pano hızlandı: kopyalama, yapıştırma ve geçmiş daha az bekletir",
+   "Ortak klasör Gözat ile seçilebilir; yapıştırılan yol hemen denenebilir",
+   "Monitörler masadaki yerine göre adlanır (sol, orta, sağ); yerleşim tek düğmeyle bilgisayarın ekran düzeninden alınır",
+   "Kenar ve köşeler masaüstüne ya da bir monitöre bağlanabilir; masaüstününki, monitör geçince kendiliğinden taşınır",
+   "Ekran yerleşimi değişince sayfa söyler, tek tıkla güncellenir",
+   "Hızlı Geçiş testi, tuşları yakalanamayan klavyelerde bildirim gelip gelmediğini dinler",
+   "Masam artık bilgisayarın ekran ayarlarındaki yerleşimle çizilir; çoğaltılan monitörler tek kutuda yan yana görünür",
+   "Bir monitör yalnız bir bilgisayarda geçişlerin dışında bırakılabilir (Masamı düzenle › Monitörler)"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -105,13 +114,22 @@
    "The “input could not be read” message no longer stays on the Home page after a switch",
    "You are told when the other computer's configuration is newer in the shared folder, and can take it with one button",
    "On GNOME, after one last new login, extension updates load without logging out; the page tells you if one is waiting",
-   "The flying clipboard history refreshes by itself; records can be deleted one by one"
+   "The flying clipboard history refreshes by itself; records can be deleted one by one",
+   "On Linux the service no longer fails once while you are logging in",
+   "The flying clipboard is faster on Linux with a network share: copying, pasting and the history wait less",
+   "The shared folder can be chosen with Browse; a pasted path can be tested right away",
+   "Monitors are named by their place on the desk (left, middle, right); one button takes the layout from the computer's display settings",
+   "Edges and corners can be bound to the desktop or to a monitor; the desktop's move by themselves when a monitor switches",
+   "The page tells you when the screen arrangement changes and updates it with one click",
+   "The Quick Switch test listens for notifications on keyboards whose keys cannot be captured",
+   "My desk is now drawn with the layout from the computer's display settings; mirrored monitors appear side by side in one box",
+   "A monitor can be left out of switching on a single computer (Arrange my desk › Monitors)"
   ]
  },
  "files": {
   "folder": "kovmate",
   "sha256": {
-   "data/BUILD": "4aa03eaf144195f174182a40316048769bd911c33db28daff78e40c8047bff21",
+   "data/BUILD": "b1fb371fac421c877c6a62345a145960631ca1c7af7f18a2d8c77110da67a98e",
    "data/VERSION": "ecded27a6c811c2baef137a0bf34628bfdfe5b3ab91c4d967439de17d3bf6cdf",
    "data/gnome-extension/kovmate@local/extension.js": "ea8f5282726c174b584fec187eee4ca783d1ef3e78fe1acfa89a8871c3604eef",
    "data/gnome-extension/kovmate@local/metadata.json": "f828f70139e577a39e62dd36a237f0af4546405a2c27f419bb63d154c535006e",
@@ -128,153 +146,33 @@
    "data/icons/kovmate-logo-text.svg": "79feabf6846036e2f90b81616815a8b6ef80b273f9bae6a2a0bd517cc61ea113",
    "data/icons/kovmate-logo.svg": "ead100827c9dd7ed9cd5215dbb59ab84a7fd129f8e22109645351d87433b7981",
    "data/install.html": "154790d2cfc6d2c99c586a8df1bb3f28d97114d60d473934b3783acdc423de11",
-   "data/lang.tr_en.json": "65821d6f6e652810cad7604dff09e99eea30960d087fbb9e30e657c9860dc224",
+   "data/lang.tr_en.json": "fdd7f30798998ec5c695ae69c63589baaf2a7d6898f6c8f5d19da5740bf0098b",
    "data/linux/60-kovmate-i2c.rules": "d31d7aace6cd12cf4b2f1df38193c36b60dc7039cfabc76c87db01c4714c65d6",
    "data/linux/70-kovmate.rules": "664f56a9bbc652d96bd8788e0c9300af418fb648ac225b23f55eb1b27624dfe2",
    "data/linux/kovmate-setup.desktop": "f919c5082995814513e2eadbd764afbfc572b75b9169e1a126035e15426ce988",
    "data/linux/kovmate-uninstall.desktop": "c4ec65623b9b9398e0040c37ada7d6ebe08035016c158cb1e781ac4ad7fd6ad2",
    "data/linux/kovmate.service": "1718f9883863da1e2e83ea02b10c6d169ceeeef9e9e775b2187f8f8918a69437",
-   "data/setup_ui.html": "cd500acaf380755f8e50b2d29630be6a2ad4067ae2be8f345f6d69a4c1fe5971",
+   "data/setup_ui.html": "052c6743e7e72ae54ce191b5c7fb807ca98ba43612974e56a606e09e1ab7646d",
    "data/ui_layout.js": "4b26a1bf71fed55698ec037019a064f5adb4651dfb778f59d9de5314bcb49b15",
-   "scripts/install-linux.sh": "c80b3d90a61371979957a9b7c370bbd8de9de62224a261eca4008d6538329b80",
-   "scripts/install-windows.ps1": "dc92190cadf9b50eec1f827829e486335afaff76a200e76387637ced388bddbb",
-   "scripts/install_server.py": "bc8a892cf3dd54c56204bbf0206e7f4692335c762655de650cea61690caf3ff0",
-   "scripts/kovmate.py": "fbc58b0e9e442480a4d67a794225c704d7e0dff5b3f368178a08e89068389c01",
+   "scripts/install-linux.sh": "a56c9ae84f83747f9dc4c29ef0973e1781c04f54e04b96035f227f3ff8d6f771",
+   "scripts/install-windows.ps1": "9059ecfac049a517f8bbcf5e8b1663ea30c3b831f6975c3338f364734cd97a7c",
+   "scripts/install_server.py": "6b83c6c34ef1f1aaa0bbc0a362a374c80cbe4097d99add97a1493640497d26eb",
+   "scripts/kovmate.py": "dae157e1048e8ee88816c139aa7cfd340b985165c03a47b991ce6575167df18e",
    "scripts/kovmate_brief.py": "6ec03eb0a3fe7acf5752953a4732d2c6f370af83ab64a935a28c6e4ed0f497d9",
-   "scripts/kovmate_clipboard.py": "3978e1c8246d0cb7dd4ce71ac1e5d0605a7fd1e899e48835434fb2b15e0c66ee",
-   "scripts/kovmate_history.py": "ee690b948494102952c4ff03a6251ebd6d1f72b78edfe083747ef178feccfcda",
+   "scripts/kovmate_clipboard.py": "9bfc61ca27b93e56cf1325f148ccb00309113663aa63c9b8db7ed03ac2a70b6c",
+   "scripts/kovmate_history.py": "26a4ff6b6559e3fcac1f40709a50139fdfffcbf896ad209ff36d77c7a60b6414",
    "scripts/kovmate_i18n.py": "01495328460d3e39aeb905e39674cc0a0084fa60f4f688eaebaab07f7e539e87",
    "scripts/kovmate_monitor.py": "d83227fc4243881c2fd67e3c9bf0a211e74837ec09525ddfdebe70aefcce21b3",
    "scripts/kovmate_profile.py": "2c21ce2d76091f1b5c28320d829aaafce818630ec10c3f2825fed3c0872cd37b",
-   "scripts/kovmate_setup.py": "ab0cef812e71b1d45d413afa35543342c882b15ca934194c268f3b0fc399e453",
-   "scripts/kovmate_shared.py": "4f4018eed4495793d6f3081633a094b3108520e92ea9e95677186b492bbbb380",
+   "scripts/kovmate_setup.py": "b7a5018c2898e6bd1cded5c64083e95f2323a3240593f6db5a4cf4dfcab4d25f",
+   "scripts/kovmate_shared.py": "3de0e66a2e2a7eab24e50ad4812d2afa3b86956556fc7cb1157252a330952a3a",
    "scripts/kovmate_update.py": "c4427d6f6994545767fd9de2351ccd02625f0823868a7f3008550576e5011ca9"
   }
  },
  "setup": {
   "file": "setup/kovmate-setup-v26.12.zip",
-  "sha256": "88178b6024969e4b467dbcb5cfeb124aa79ba8548014f6c31b54a2e73c218eb4"
+  "sha256": "7e204ea34a017825c50b02c61ee4bc8269be41b894816b8800506ceea421034a"
  },
  "method": "zip",
- "versions": [
-  {
-   "version": "2.2",
-   "built": "2026-12-24T20:15:33Z",
-   "date": "2026-12-24",
-   "zip": {
-    "file": "archive/kovmate-v2.2.zip",
-    "sha256": "707b6d9e1e1b93334e2a99ef03ad8c80c9834cb33624032448147028668b37d3"
-   },
-   "changes": {
-    "tr": [
-     "Resmî sürüm: 2.1 adaylarındaki bütün yenilikler",
-     "Klavye, fare ya da alıcı kapatılıp açılınca, uyuyunca geçişler şaşmıyor",
-     "Günlükler canlı yenileniyor; sayfa her açıldığında yeni sürüme bakılıyor",
-     "Güncelleme bildiriminde sürümün üzerine gelince yenilikler görünür"
-    ],
-    "en": [
-     "Official release: everything from the 2.1 candidates",
-     "Switching stays correct after the keyboard, mouse or receiver sleeps or is turned off and on",
-     "Logs refresh live; a new version is looked for every time the page opens",
-     "Point at the version in the update note to see what is new"
-    ]
-   }
-  },
-  {
-   "version": "2.1-rc54",
-   "date": "2026-12-24",
-   "zip": {
-    "file": "archive/kovmate-v2.1-rc54.zip",
-    "sha256": "ba2fc4ffe81752ef81191e19e3fb91d26312790e9f0351db6367eafb49d4e603"
-   },
-   "changes": {
-    "tr": [
-     "Hızlı Geçiş ayarlarının dosyadaki adı “quick_switch” oldu; eski adlar okunmaz, common_config.toml elle düzeltilmeli",
-     "Ayar dosyasında tanınmayan adlar uyarı olarak gösterilir",
-     "Bütün bilgisayarları rc54'e güncelleyin"
-    ],
-    "en": [
-     "Quick Switch settings are now named “quick_switch” in the file; old names are not read, so edit common_config.toml by hand",
-     "Names that are not recognised in a settings file are shown as a warning",
-     "Update every computer to rc54"
-    ]
-   }
-  },
-  {
-   "version": "2.1-rc53",
-   "date": "2026-12-24",
-   "zip": {
-    "file": "archive/kovmate-v2.1-rc53.zip",
-    "sha256": "4079d7090b3e3b69bb46889546a5c22db03a5f7b6e8eb215cde4c1134b9c8bfc"
-   },
-   "changes": {
-    "tr": [
-     "Klavyedeki 1, 2, 3 tuşlarının adı artık “Hızlı Geçiş”",
-     "Hakkında sayfasında sürüm sayfası ve GitHub adresi",
-     "Ayar dosyalarını kopyalamadan önce bütün bilgisayarları rc53'e güncelleyin"
-    ],
-    "en": [
-     "Keys 1, 2 and 3 on the keyboard are now called “Quick Switch”",
-     "The About page shows the release page and the GitHub address",
-     "Update every computer to rc53 before you copy settings files between them"
-    ]
-   }
-  },
-  {
-   "version": "2.1-rc52",
-   "date": "2026-12-23",
-   "zip": {
-    "file": "archive/kovmate-v2.1-rc52.zip",
-    "sha256": "1c6fd812d99a60477bec54eb1933d0cb3988a193271abece1ece6881ec339132"
-   },
-   "changes": {
-    "tr": [
-     "Güncelleme bitince açık sayfa kendiliğinden yeni sürümle devam eder",
-     "Koyu temada bağlantılar daha kolay okunur"
-    ],
-    "en": [
-     "After an update the open page continues in the new version by itself",
-     "Links are easier to read in the dark theme"
-    ]
-   }
-  },
-  {
-   "version": "2.1-rc51",
-   "date": "2026-12-22",
-   "zip": {
-    "file": "archive/kovmate-v2.1-rc51.zip",
-    "sha256": "7512a53cb6c7a65e9fb2e7e3c5d1a896a995c4c1f82e9f57fe28cc723397949a"
-   },
-   "changes": {
-    "tr": [
-     "Güncelleme adresi hazır gelir, yazmanız gerekmez",
-     "Kapalı ağlar için kendi güncelleme kaynağınızı seçebilirsiniz"
-    ],
-    "en": [
-     "The update address is filled in for you",
-     "Choose your own update source for closed networks"
-    ]
-   }
-  },
-  {
-   "version": "2.1-rc50",
-   "date": "2026-12-22",
-   "zip": {
-    "file": "archive/kovmate-v2.1-rc50.zip",
-    "sha256": "7d4c7a3ece7616df7178bbaa59c47ddc32744b16266180f8996f8df45b6b374b"
-   },
-   "changes": {
-    "tr": [
-     "Hakkında sayfasından tek düğmeyle güncelleme",
-     "Önceki sürümlerden birine dönebilme",
-     "Monitör seçimi küçük bir pencerede; çok monitörde sayfa kalabalıklaşmaz"
-    ],
-    "en": [
-     "Update with one button from the About page",
-     "Go back to an earlier version",
-     "Monitors are picked in a small window, so the page stays tidy with many of them"
-    ]
-   }
-  }
- ]
+ "versions": []
 }

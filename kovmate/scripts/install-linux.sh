@@ -38,14 +38,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/kovmate"
-# 2.1-rc2 ve öncesi eski ürün adıyla kuruluyordu (mx-edge-switch); kurulumda yeni ada geçirilir
-LEGACY_CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/mx-edge-switch"
 if [ -z "$L" ]; then
   # dil settings.json'da; app_moved yoksa ayarlar henüz yapılandırma dosyasındadır (26.12'nin ilk paketleri ve öncesi)
   if grep -qs '"app_moved": true' "$CFG_DIR/settings/settings.json"; then
     if grep -qs '"language": "en"' "$CFG_DIR/settings/settings.json"; then L=en; fi
-  elif grep -qsE '^[[:space:]]*language[[:space:]]*=[[:space:]]*"en' "$CFG_DIR/config/common_config.toml" "$CFG_DIR/common_config.toml" "$CFG_DIR/ortak.toml" "$CFG_DIR/config.toml" \
-       "$LEGACY_CFG_DIR/common_config.toml" "$LEGACY_CFG_DIR/ortak.toml" "$LEGACY_CFG_DIR/config.toml"; then
+  elif grep -qsE '^[[:space:]]*language[[:space:]]*=[[:space:]]*"en' "$CFG_DIR/config/common_config.toml" "$CFG_DIR/common_config.toml" "$CFG_DIR/ortak.toml" "$CFG_DIR/config.toml"; then
     L=en
   fi
 fi
@@ -95,13 +92,12 @@ APP_DIR="$HOME/.local/share/kovmate"
 EXT_UUID="kovmate@local"
 EXT_DIR="$HOME/.local/share/gnome-shell/extensions/$EXT_UUID"
 UNIT_DIR="$HOME/.config/systemd/user"
-LEGACY_APP_DIR="$HOME/.local/share/mx-edge-switch"
 
 # Kaldırma: kurulu programın kendi kaldırma komutu (yoksa paketteki) kullanılır
 if [ -n "$UNINSTALL" ]; then
   MX="$APP_DIR/scripts/kovmate.py"
   [ -f "$MX" ] || MX="$APP_DIR/kovmate.py"   # 2.1-rc8 ve öncesinin düzeni
-  [ -f "$MX" ] || MX="$(pwd)/kovmate.py"   # eski adla kurulum da temizlenir
+  [ -f "$MX" ] || MX="$(pwd)/kovmate.py"
   progress 3
   say "==> kovmate kaldırılıyor" "==> Uninstalling kovmate"
   if [ -n "$PURGE" ]; then
@@ -113,9 +109,6 @@ fi
 VERSION="$(cat "$DATA/VERSION" 2>/dev/null || echo ?)"
 INSTALLED="$(tr -d '[:space:]' 2>/dev/null < "$APP_DIR/data/VERSION" || true)"
 [ -n "$INSTALLED" ] || INSTALLED="$(tr -d '[:space:]' 2>/dev/null < "$APP_DIR/VERSION" || true)"   # 2.1-rc8 ve öncesi
-if [ -z "$INSTALLED" ]; then   # eski adla kurulu (mx-edge-switch)
-  INSTALLED="$(tr -d '[:space:]' 2>/dev/null < "$LEGACY_APP_DIR/VERSION" || true)"
-fi
 # paket sürümü kurulu sürüme göre: newer | same | older | unknown (2.0-rc8 < 2.0 < 2.0.1)
 CMP="$(python3 -c '
 import re, sys
@@ -139,11 +132,6 @@ case "$CMP" in
   same) say "    onarım: aynı sürüm yeniden kuruluyor" "    repair: reinstalling the same version" ;;
   older) say "    eski sürüme geçiş: v$INSTALLED → v$VERSION" "    downgrade: v$INSTALLED → v$VERSION" ;;
 esac
-# Eski addan geçiş: eski servis durdurulup kaldırılır, config ~/.config/kovmate'e taşınır, eski
-# program dosyaları, komut, menü kaydı ve GNOME eklentisi silinir (eski udev kuralları aşağıda).
-if [ -d "$LEGACY_APP_DIR" ] || [ -d "$LEGACY_CFG_DIR" ] || [ -f "$UNIT_DIR/mx-edge-switch.service" ]; then
-  python3 "$(pwd)/kovmate.py" migrate-legacy || true
-fi
 # Sürüm değişiyorsa config önce yedeklenir (config_backup/before_v<sürüm>_<tarih>/)
 # (2.1-rc9'dan beri config dosyaları config/, settings.json settings/ altında; eski düzende kökte)
 HAVE_TOML=""
@@ -200,9 +188,6 @@ update-desktop-database "$HOME/.local/share/applications" > /dev/null 2>&1 || tr
 # v1.2 ve öncesinden kalan ayrı betikler artık 'kovmate <komut>' içinde
 rm -f "$APP_DIR/check_config.py" "$APP_DIR/restart-linux.sh" "$APP_DIR/uninstall-linux.sh"
 mkdir -p "$HOME/.local/bin"
-for old in mx-edge-switch-restart mx-edge-switch-uninstall; do
-  if [ -L "$HOME/.local/bin/$old" ]; then rm -f "$HOME/.local/bin/$old"; fi
-done
 cat > "$HOME/.local/bin/kovmate" <<EOF
 #!/bin/sh
 # kovmate komutu (kurulumla eklendi). Yardım: kovmate --help
@@ -236,9 +221,6 @@ sudo udevadm control --reload-rules
 sudo udevadm trigger --subsystem-match=i2c-dev 2>/dev/null || true
 # kovmate_monitor.py setup-linux ile yapılmış eski kurulum dosyaları (aynı işi görür)
 sudo rm -f /etc/udev/rules.d/60-mx-monitor-i2c.rules /etc/modules-load.d/mx-monitor-i2c.conf
-# eski ürün adıyla (mx-edge-switch, 2.1-rc2 ve öncesi) kurulan kurallar
-sudo rm -f /etc/udev/rules.d/70-mx-edge-switch.rules /etc/udev/rules.d/60-mx-edge-switch-i2c.rules \
-  /etc/modules-load.d/mx-edge-switch-i2c.conf
 fi
 
 progress 60

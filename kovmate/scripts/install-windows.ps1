@@ -31,8 +31,6 @@ $AppData = Join-Path $AppDir "data"
 $CfgDir = Join-Path $AppDir "config"
 $SetDir = Join-Path $AppDir "settings"
 $Mx = Join-Path $AppScripts "kovmate.py"
-# 2.1-rc2 ve öncesi eski ürün adıyla kuruluyordu; kurulumda yeni ada geçirilir (migrate-legacy)
-$LegacyDir = Join-Path $env:LOCALAPPDATA "mx-edge-switch"
 
 $L = $Lang
 if (-not $L) { $L = $env:KOVMATE_LANG }
@@ -41,8 +39,7 @@ if (-not $L -and (Test-Path $SettingsFile) -and (Select-String -Path $SettingsFi
     $L = if (Select-String -Path $SettingsFile -SimpleMatch '"language": "en"' -Quiet) { "en" } else { "tr" }
 }
 if (-not $L) {      # dil henüz yapılandırma dosyasında (26.12'nin ilk paketleri ve öncesi)
-    foreach ($f in (Join-Path $CfgDir "common_config.toml"), (Join-Path $AppDir "common_config.toml"), (Join-Path $AppDir "ortak.toml"), (Join-Path $AppDir "config.toml"),
-                   (Join-Path $LegacyDir "common_config.toml"), (Join-Path $LegacyDir "config.toml")) {
+    foreach ($f in (Join-Path $CfgDir "common_config.toml"), (Join-Path $AppDir "common_config.toml"), (Join-Path $AppDir "ortak.toml"), (Join-Path $AppDir "config.toml")) {
         if ((Test-Path $f) -and (Select-String -Path $f -Pattern '^\s*language\s*=\s*"en' -Quiet)) { $L = "en"; break }
     }
 }
@@ -89,19 +86,12 @@ function Get-InstallState {
     $verFile = Join-Path $AppData "VERSION"
     if (-not (Test-Path -LiteralPath $verFile)) { $verFile = Join-Path $AppDir "VERSION" }   # 2.1-rc8 ve öncesi
     $inst = if (Test-Path -LiteralPath $verFile) { (Get-Content -LiteralPath $verFile -Raw).Trim() } else { $null }
-    $legacy = $false
-    $legacyVer = Join-Path $LegacyDir "VERSION"
-    if (-not $inst -and (Test-Path -LiteralPath $legacyVer)) {
-        # eski adla kurulu: güncelleme olarak gösterilir, kurulumda yeni ada geçirilir
-        $inst = (Get-Content -LiteralPath $legacyVer -Raw).Trim(); $legacy = $true
-    }
     $prog = (Test-Path -LiteralPath $Mx) -or (Test-Path -LiteralPath (Join-Path $AppDir "kovmate.py"))
     $cmdOk = Test-Path -LiteralPath (Join-Path $AppDir "kovmate.cmd")
-    $broken = (-not $legacy) -and (([bool]$inst -and (-not $prog -or -not $cmdOk)) -or ($prog -and -not $inst))
+    $broken = ([bool]$inst -and (-not $prog -or -not $cmdOk)) -or ($prog -and -not $inst)
     $cfg = $false
     foreach ($n in "common_config.toml", "config.toml", "ortak.toml") {
-        if ((Test-Path -LiteralPath (Join-Path $CfgDir $n)) -or (Test-Path -LiteralPath (Join-Path $AppDir $n)) -or
-            (Test-Path -LiteralPath (Join-Path $LegacyDir $n))) { $cfg = $true }
+        if ((Test-Path -LiteralPath (Join-Path $CfgDir $n)) -or (Test-Path -LiteralPath (Join-Path $AppDir $n))) { $cfg = $true }
     }
     return @{ installed = $inst; installed_build = (Get-KovmateBuild $AppData "$inst"); broken = [bool]$broken; config_found = $cfg }
 }
@@ -458,11 +448,6 @@ Progress 30
 $pywExe = Join-Path (Split-Path $pyExe) "pythonw.exe"
 Say "    kullanılan: $pyExe" "    using: $pyExe"
 
-# Eski addan geçiş: eski servis durdurulur; açılışta başlatma, Başlat menüsü kısayolu, Uygulamalar
-# kaydı ve PATH girdisi silinir; config bu klasöre taşınır, eski klasör silinir.
-if (Test-Path -LiteralPath $LegacyDir) {
-    Invoke-Py (Join-Path $PSScriptRoot "kovmate.py") migrate-legacy
-}
 # Sürüm değişiyorsa config önce yedeklenir (config_backup\before_v<sürüm>_<tarih>\). 2.1-rc9'dan beri
 # config dosyaları config\, settings.json settings\ altında; eski düzende kökte.
 $tomls = @(Get-ChildItem -LiteralPath $CfgDir -Filter "*.toml" -File -ErrorAction SilentlyContinue) +
@@ -510,8 +495,7 @@ Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $AppDir "te
 # Servis ve komut aynı Python'u kullansın
 [System.IO.File]::WriteAllText((Join-Path $SetDir "python-path.txt"), $pyExe)
 # v1.2 ve öncesinden kalan ayrı betikler artık 'kovmate <komut>' içinde
-foreach ($old in "check_config.py", "restart-windows.ps1", "uninstall-windows.ps1",
-                 "mx-edge-switch-restart.cmd", "mx-edge-switch-uninstall.cmd") {
+foreach ($old in "check_config.py", "restart-windows.ps1", "uninstall-windows.ps1") {
     Remove-Item (Join-Path $AppDir $old) -Force -ErrorAction SilentlyContinue
 }
 
@@ -558,7 +542,7 @@ Say "    Ayarlar -> Uygulamalar listesine 'kovmate' olarak eklendi" "    added t
 
 # Başlat menüsünde tek kısayol: "kovmate". Eski kısayollar silinir.
 # 2.1-rc39: kısayollar artık Başlat menüsünde "kovmate" klasöründe; üst düzeydeki eski "kovmate.lnk" de silinir
-foreach ($old in "MX Edge Switch - Yeniden başlat.lnk", "MX Edge Switch - Restart.lnk", "MX Edge Switch - Ayarlar.lnk", "MX Edge Switch.lnk", "kovmate.lnk") {
+foreach ($old in "kovmate.lnk") {
     $op = Join-Path ([Environment]::GetFolderPath("Programs")) $old
     if (Test-Path -LiteralPath $op) { Remove-Item -LiteralPath $op -Force }
 }
@@ -630,25 +614,14 @@ if ($lnkOk) {
 } else {
     Say "!! Başlat menüsü kısayolu oluşturulamadı (güvenlik yazılımı engellemiş olabilir). Uygulamayı komutla açın: kovmate setup" "!! Could not create the Start menu shortcut (security software may have blocked it). Open the app with: kovmate setup" Yellow
 }
-# Config: v1.x düzeni (config.toml, ortak.toml, mx-edge-switch-gecmis) dönüştürülür; config varsa
+# Config: v1.x düzeni (config.toml, ortak.toml) dönüştürülür; config varsa
 # bu bilgisayarınki (kanala göre) settings.json'a yazılır ve donanımı denetlenir; yoksa uygulama
-# kurulum sihirbazını açar (2.1-rc5). v1.x kaldırmasından kalan .bak yedekleri önce geri konur.
+# kurulum sihirbazını açar (2.1-rc5).
 Progress 76
 $hasCfg = (Test-Path (Join-Path $AppDir "config.toml")) -or (Test-Path (Join-Path $AppDir "common_config.toml")) -or
           (Test-Path (Join-Path $CfgDir "common_config.toml")) -or
           (@(Get-ChildItem -Path $AppDir -Filter "config_*.toml" -ErrorAction SilentlyContinue).Count -gt 0) -or
           (@(Get-ChildItem -Path $CfgDir -Filter "config_*.toml" -ErrorAction SilentlyContinue).Count -gt 0)
-foreach ($pair in @(@("mx-edge-switch.config.bak.toml", "config.toml"), @("mx-edge-switch.ortak.bak.toml", "ortak.toml"),
-                    @("mx-edge-switch.setup.bak.json", "setup.json"))) {
-    $bak = Join-Path $env:LOCALAPPDATA $pair[0]
-    $dst = Join-Path $AppDir $pair[1]
-    if ((Test-Path $bak) -and -not $hasCfg -and -not (Test-Path $dst)) {
-        Copy-Item $bak $dst
-        Remove-Item $bak -Force
-        Say "    önceki kaldırmadan kalan yedek geri yüklendi: $dst" "    backup left by the previous uninstall restored: $dst"
-    }
-}
-$hasCfg = $hasCfg -or (Test-Path (Join-Path $AppDir "config.toml"))
 if (-not $hasCfg -and $Channel -eq 0) {
     # Cihazlar bu bilgisayara bağlıysa kanalı onlardan oku
     $eap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
@@ -667,13 +640,6 @@ if ($Lang) { $initArgs += @("--lang", $L) }
 $env:KOVMATE_LANG = $L
 Invoke-Py @initArgs
 Remove-Item Env:\KOVMATE_LANG -ErrorAction SilentlyContinue
-
-# Eski kısayollar: elle oluşturulan geçiş kısayolu ve v1.2 öncesi Başlangıç kısayolu.
-# Açılışta başlatma artık HKCU\...\Run kaydıyla yapılıyor (kovmate enable/disable).
-foreach ($old in (Join-Path ([Environment]::GetFolderPath("Programs")) "MX - Linux'a gec.lnk"),
-                 (Join-Path ([Environment]::GetFolderPath("Startup")) "mx-edge-switch.lnk")) {
-    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
-}
 
 Progress 84
 Write-Host ""

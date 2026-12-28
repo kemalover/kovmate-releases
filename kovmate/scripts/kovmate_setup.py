@@ -21,6 +21,7 @@ import os
 import platform
 import re
 import secrets
+import shutil
 import signal
 import socket
 import subprocess
@@ -221,7 +222,7 @@ def new_computer(channel, name=None, os_name="unknown", enabled=True):
         "os": os_name,
         "form_factor": "desktop",   # "desktop" | "laptop" (dizüstü: ek denetimler, 2.1)
         "enabled": bool(enabled),
-        "screens": [],          # [{monitor, x, y, w, h, primary}] bu bilgisayarın masaüstü
+        "screens": [],          # [{monitor, mirror, x, y, w, h, primary}] bu bilgisayarın masaüstü
         "zones": [],
         "general": {},
         "devices": {},
@@ -269,6 +270,11 @@ def find_monitor(model, name):
 
 def screen_tuples(computer):
     return [(int(s["x"]), int(s["y"]), int(s["w"]), int(s["h"])) for s in computer["screens"]]
+
+
+def screen_names(computer):
+    """{monitör adı: dikdörtgen}: ekran düzeninde monitörü seçilmiş ekranlar."""
+    return {s["monitor"]: t for s, t in zip(computer["screens"], screen_tuples(computer)) if s.get("monitor")}
 
 
 def primary_index(computer):
@@ -405,15 +411,43 @@ def classify_zone(rect, screens):
     return {"kind": "rect", "screen": scr, "rect": [x0, y0, w, h]}
 
 
+def bound_zone(z, computer):
+    """Masaüstüne ya da adıyla bir monitöre bağlı bölge -> model (desktop | screen | monitor); değilse None.
+    monitor: ekran düzeninde olmayan (şimdi takılı olmayan) monitörün adı."""
+    typ, place = z.get("type", "edge"), core.zone_place(z.get("monitor"))
+    if typ == "rect" or place is None:
+        return None
+    mz = {"kind": typ, "screen": None}
+    if typ == "corner":
+        mz.update(corner=z["corner"], size=max(1, int(z.get("size", 10))))
+    elif typ == "edge":
+        mz.update(edge=z["edge"], thickness=max(1, int(z.get("thickness", 2))),
+                  span=[float(v) for v in z.get("span", [0.0, 1.0])])
+    if place == "desktop":
+        mz["desktop"] = True
+    else:
+        mz["screen"] = next((i for i, s in enumerate(computer["screens"]) if s.get("monitor") == place), None)
+        if mz["screen"] is None:
+            mz["monitor"] = place
+    return mz
+
+
 def zones_from_config(zone_cfgs, computer, defaults):
     screens = screen_tuples(computer)
     out = []
     for i, z in enumerate(zone_cfgs):
         try:
-            built = core.build_zones([z], screens, defaults, primary_index(computer))[0]
+            mz = bound_zone(z, computer)
+            names = dict(screen_names(computer))
+            if mz and mz.get("monitor"):
+                names[mz["monitor"]] = (0, 0, SCREEN_W, SCREEN_H)        # yalnız denetim için
+            built = core.build_zones([z], screens, defaults, primary_index(computer), names)[0]
         except (KeyError, ValueError, TypeError) as e:
             raise SetupError(T("bölge '{0}': {1}").format(z.get('name', i + 1), e))
-        mz = classify_zone(built.rect, screens)
+        if mz is None:
+            mz = classify_zone(built.rect, screens)
+            if mz["kind"] != "rect":
+                mz["legacy"] = True       # göreli ad ya da koordinatla yazılmış: seçilene dek öyle kalır
         mz.update({
             "name": z.get("name", f"Bölge {i + 1}"),
             "target": z.get("target_channel"),
@@ -611,7 +645,8 @@ def import_local(model, data, text=None, os_name=None, name=None, screens=None, 
         comp["screens"] = screens
     elif scr:
         comp["screens"] = [{"monitor": sc.get("monitor") or None, "x": int(sc["x"]), "y": int(sc["y"]),
-                            "w": int(sc["w"]), "h": int(sc["h"]), "primary": bool(sc.get("primary"))}
+                            "w": int(sc["w"]), "h": int(sc["h"]), "primary": bool(sc.get("primary")),
+                            **({"mirror": [str(n) for n in sc["mirror"]]} if sc.get("mirror") else {})}
                            for sc in scr]
     elif not comp["screens"]:
         comp["screens"] = _guess_screens(model, comp, data.get("zone", []))
@@ -751,11 +786,16 @@ def zone_to_config(z, computer):
     out = {"name": z.get("name") or T("Bölge")}
     kind = z.get("kind")
     geo = None
+    i = z.get("screen")
+    has = i is not None and 0 <= int(i) < len(screens)
+    bind = "desktop" if z.get("desktop") and kind in ("corner", "edge") else None
+    if not bind and not z.get("legacy"):
+        bind = (computer["screens"][int(i)].get("monitor") if has else z.get("monitor")) or None
+        if core.zone_place(bind) in (None, "desktop"):
+            bind = None             # adı "primary" ya da "1" gibi olan monitöre adıyla başvurulamaz
     if kind in ("corner", "edge"):
-        i = z.get("screen")
-        if i is None or not 0 <= int(i) < len(screens):
+        if not bind and not has:
             raise SetupError(T("bölge '{0}': ekran seçilmemiş").format(out['name']))
-        i = int(i)
         if kind == "corner":
             if z.get("corner") not in CORNERS:
                 raise SetupError(T("bölge '{0}': köşe geçersiz").format(out['name']))
@@ -774,9 +814,14 @@ def zone_to_config(z, computer):
             if t != 2:
                 geo["thickness"] = t
             side = z["edge"]
-        exact = core.build_zones([dict(geo, monitor=i, target_channel=1)], screens,
-                                 core.DEFAULTS, primary)[0].rect
-        ref = _monitor_ref(screens, i, side, primary)
+        if bind:
+            geo["monitor"] = bind
+            exact = ref = None
+        else:
+            i = int(i)
+            exact = core.build_zones([dict(geo, monitor=i, target_channel=1)], screens,
+                                     core.DEFAULTS, primary)[0].rect
+            ref = _monitor_ref(screens, i, side, primary)
         if ref is not None:
             got = core.build_zones([dict(geo, monitor=ref, target_channel=1)], screens,
                                    core.DEFAULTS, primary)[0].rect
@@ -786,11 +831,13 @@ def zone_to_config(z, computer):
             x0, y0, x1, y1 = exact
             geo = {"type": "rect", "x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0}
     elif kind == "area":
-        i = z.get("screen")
-        if i is None or not 0 <= int(i) < len(screens):
+        if not bind and not has:
             raise SetupError(T("bölge '{0}': ekran seçilmemiş").format(out['name']))
-        x, y, w, h = screens[int(i)]
-        geo = {"type": "rect", "x": x, "y": y, "w": w, "h": h}
+        if bind:
+            geo = {"type": "area", "monitor": bind}
+        else:
+            x, y, w, h = screens[int(i)]
+            geo = {"type": "rect", "x": x, "y": y, "w": w, "h": h}
     elif kind == "rect":
         x, y, w, h = (int(v) for v in z.get("rect") or [0, 0, 6, 6])
         if w <= 0 or h <= 0:
@@ -950,6 +997,11 @@ def generate_local(model, channel):
     for k, v in g.items():          # bilinmeyen / ileri ayarlar olduğu gibi korunur
         if k in ("this_channel",) or k in SHARED_ONLY or v is None:
             continue
+        if k == "unused_displays":
+            v = unused_of(model, comp)
+            if v:
+                L.append(_line(k, v, T("bu bilgisayarda geçişler için kullanılmayan monitörler")))
+            continue
         L.append(_line(k, v, T("bu bilgisayara özel; ortak değerin yerine geçer") if k in SHARED_KEYS else None))
     L += ["", "[devices]"]
     d = dict(comp.get("devices") or {})
@@ -964,6 +1016,8 @@ def generate_local(model, channel):
             L += ["", "[[screen]]"]
             if sc.get("monitor"):
                 L.append(_line("monitor", sc["monitor"]))
+            if sc.get("mirror"):
+                L.append(_line("mirror", list(sc["mirror"]), T("çoğaltma: aynı görüntüyü gösteren diğer monitörler")))
             L += [_line("x", int(sc["x"])), _line("y", int(sc["y"])), _line("w", int(sc["w"])),
                   _line("h", int(sc["h"]))]
             if sc.get("primary"):
@@ -1193,20 +1247,43 @@ def locate_errors(check, local_text, shared_text):
     return out
 
 
+def unused_of(model, comp):
+    """Bu bilgisayarda kullanılmayan, hâlâ tanımlı monitörler."""
+    names = [m["name"] for m in model.get("monitors", [])]
+    return [n for n in (comp.get("general") or {}).get("unused_displays") or [] if n in names]
+
+
+def used_area(screens, names, unused):
+    """Masaüstüne bağlı bölgelerin alanı: kullanılmayan monitörlerin ekranları dışındaki ekranlar."""
+    here = {tuple(r) for n, r in names.items() if n not in unused}
+    gone = {tuple(r) for n, r in names.items() if n in unused} - here
+    return [s for s in screens if tuple(s) not in gone] or None
+
+
 def zone_warnings(model, channel):
     comp = find_computer(model, channel)
     out = []
     screens = screen_tuples(comp)
     if not screens:
         return laptop_warnings(model, channel)
+    built_all = []
+    area = used_area(screens, screen_names(comp), unused_of(model, comp))
     for z in comp.get("zones", []):
         try:
             zc = zone_to_config(z, comp)
-            built = core.build_zones([zc], screens, core.DEFAULTS, primary_index(comp))[0]
+            built = core.build_zones([zc], screens, core.DEFAULTS, primary_index(comp), screen_names(comp), area)[0]
         except (SetupError, KeyError, ValueError, TypeError):
             continue
+        # aynı yere düşen iki tetikleyici: monitöre bağlı olan çalışır
+        for o in built_all:
+            (own, desk) = (o, built) if built.place == "desktop" else (built, o)
+            if own.place not in (None, "desktop") and desk.place == "desktop" and own.kind != "area" \
+                    and own.on_screen([(r[0], r[1], r[2] - r[0], r[3] - r[1]) for r in desk.rects]):
+                out.append({"zone": desk.name, "message": T(
+                    "“{0}” ile aynı yere düşüyor; orada monitöre bağlı olan “{0}” çalışır").format(own.name)})
+        built_all.append(built)
         moves = built.target is not None and built.target != int(channel)
-        if not core.zone_on_screen(built.rect, screens):
+        if not built.on_screen(screens):
             out.append({"zone": z.get("name"), "message": T(
                 "hiçbir ekranın üzerinde değil: imleç oraya gidemez, bölge tetiklenmez")})
             continue
@@ -1306,13 +1383,16 @@ def live_desktop(cfg, max_age=10.0):
     v = None
     try:
         be = core.make_backend(cfg.get("backend", "auto"))
-        v = {"screens": [tuple(m) for m in be.monitors()], "mirror": []}
+        v = {"screens": [tuple(m) for m in be.monitors()], "mirror": [], "places": []}
+        v["primary"] = be.primary_index(v["screens"]) if v["screens"] else 0
     except BaseException:            # make_backend SystemExit da atabilir
         v = None
     if v is not None and kovmate_monitor is not None:
         try:
             mons, close = kovmate_monitor.get_monitors()
             try:
+                v["places"] = [{"serial": m.serial, "connector": m.connector, "model": m.model,
+                                "position": tuple(m.position)} for m in mons if m.position]
                 v["mirror"] = [[{"serial": m.serial, "connector": m.connector, "model": m.model}
                                 for m in g] for g in kovmate_monitor.mirror_groups(mons)]
             finally:
@@ -1331,6 +1411,75 @@ def _mon_name(model, info):
     return info.get("model") or info.get("serial") or info.get("connector") or "?"
 
 
+def live_names(model, live):
+    """{monitör adı: dikdörtgen}: tanımlı monitörlerin işletim sistemindeki yeri."""
+    known = {m["name"] for m in model.get("monitors", [])}
+    out = {}
+    for p in live.get("places") or []:
+        hit = next((s for s in live["screens"] if tuple(s[:2]) == tuple(p["position"][:2])), None)
+        if hit and _mon_name(model, p) in known:
+            out[_mon_name(model, p)] = tuple(hit)
+    return out
+
+
+def live_layout(model, live):
+    """İşletim sistemindeki ekranlar, çizim için: [{x, y, w, h, primary, mons: [ad]}]; çoğaltmada birden çok ad.
+    Hiçbir monitörün yeri okunamıyorsa None (kayıtlı düzen gösterilir)."""
+    names = live_names(model, live) if live else {}
+    if not names:
+        return None
+    order = [m["name"] for m in model.get("monitors", [])]
+    return [{"x": s[0], "y": s[1], "w": s[2], "h": s[3], "primary": i == live.get("primary", 0),
+             "mons": [n for n in order if names.get(n) == tuple(s)]} for i, s in enumerate(live["screens"])]
+
+
+def open_display_settings():
+    """İşletim sisteminin ekran ayarlarını açar. Açılamazsa False (sayfa yolu yazar)."""
+    if os.environ.get("KOVMATE_NO_OPEN"):
+        return True
+    try:
+        if sys.platform == "win32":
+            os.startfile("ms-settings:display")
+            return True
+        for cmd in (["gnome-control-center", "display"], ["kcmshell6", "kcm_kscreen"]):
+            if shutil.which(cmd[0]):
+                subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 start_new_session=True)
+                return True
+    except OSError:
+        pass
+    return False
+
+
+def layout_change(model, channel, live):
+    """İşletim sistemindeki ekran yerleşimi yapılandırmadakinden farklıysa soldan sağa monitör adları, değilse None.
+    Çoğaltılan monitörler tek ekrandır ("sol | sağ"), aralarındaki yer bilinmez. Ekranı eksik
+    (o an diğer bilgisayarı gösterdiği için düşmüş olabilir) düzen değişiklik sayılmaz."""
+    comp = find_computer(model, channel)
+    if not live or not comp or not comp.get("screens"):
+        return None
+    screens, saved = live["screens"], screen_tuples(comp)
+    if not screens or len(screens) < len(saved):
+        return None
+    names = live_names(model, live)
+    order = [m["name"] for m in model.get("monitors", [])]
+
+    def group(found):
+        return " | ".join(n for n in order if n in found)
+
+    def norm(rects, name_of, primary):
+        x0, y0 = min(r[0] for r in rects), min(r[1] for r in rects)
+        return sorted((r[0] - x0, r[1] - y0, r[2], r[3], name_of(i), i == primary) for i, r in enumerate(rects))
+    now = norm(screens, lambda i: group([n for n, r in names.items() if r == tuple(screens[i])]), live.get("primary", 0))
+    was = norm(saved, lambda i: group([comp["screens"][i].get("monitor")] + (comp["screens"][i].get("mirror") or [])), primary_index(comp))
+    same = len(now) == len(was) and all(a[:4] == b[:4] and a[5] == b[5] and (not a[4] or a[4] == b[4]) for a, b in zip(now, was))
+    desk = {m["name"]: m.get("desk") or {} for m in model.get("monitors", [])}
+    line = sorted(names, key=lambda n: names[n][:2])
+    if same and (live.get("mirror") or line == sorted(names, key=lambda n: (desk[n].get("x", 0), desk[n].get("y", 0)))):
+        return None
+    return [r[4] or f"{r[2]}×{r[3]}" for r in now]
+
+
 def live_warnings(model, channel, live):
     """Önizlemeye eklenen, bu bilgisayarın gerçek ekran düzenine göre uyarılar."""
     out = {"warnings": [], "notes": []}
@@ -1343,14 +1492,29 @@ def live_warnings(model, channel, live):
     screens = live.get("screens") or []
     if not screens or not comp:
         return out
+    # monitörlerin kimliği okunamıyorsa yapılandırmadaki ekran düzeni kullanılır (servis de öyle yapar)
+    names = live_names(model, live) if live.get("places") else \
+        {n: r for n, r in screen_names(comp).items() if r in [tuple(q) for q in screens]}
+    unused = unused_of(model, comp)
+    area = used_area(screens, names, unused)
     for z in comp.get("zones", []):
         try:
             zc = zone_to_config(z, comp)
         except (SetupError, KeyError, ValueError, TypeError):
             continue
+        if zc.get("monitor") in unused:
+            out["notes"].append(T("“{0}” bekliyor: “{1}” monitörü bu bilgisayarda kullanılmıyor.").format(z.get("name"), zc["monitor"]))
+            continue
+        if zc.get("type") == "area" and len(screens) < 2:
+            out["notes"].append(T("“{0}” bekliyor: masaüstü şu an tek ekran, imlecin monitör değiştirdiği anlaşılamaz.").format(z.get("name")))
+            continue
         try:
-            built = core.build_zones([zc], screens, core.DEFAULTS, 0)[0]
-            ok = core.zone_on_screen(built.rect, screens)
+            built = core.build_zones([zc], screens, core.DEFAULTS, 0, names, area)[0]
+            ok = built.on_screen(screens)
+        except core.ZoneWaiting:
+            out["notes"].append(T("“{0}” bekliyor: “{1}” monitörü şu an bu bilgisayarın masaüstünde değil. Monitör dönünce kendiliğinden çalışır.").format(
+                z.get("name"), zc["monitor"]))
+            continue
         except (KeyError, ValueError, TypeError, IndexError):
             ok = False
         if not ok:
@@ -3015,6 +3179,8 @@ class SetupServer:
         Klasör bu bilgisayarın uygulama ayarıdır (settings.json)."""
         if kovmate_shared is None:
             raise SetupError(T("HATA: kovmate_shared.py bulunamadı (programla aynı klasörde olmalı)"))
+        if req.get("action") == "browse":           # Gözat: yalnız alt klasör adları
+            return kovmate_shared.browse(str(req.get("folder") or "").strip())
         try:
             saved = core.load_config(self.cfg_path) if os.path.exists(self.cfg_path) else dict(core.DEFAULTS)
         except (SystemExit, Exception):
@@ -3212,6 +3378,13 @@ class SetupServer:
                                                          if w.get("zone") not in seen]
                 r["notes"] = lw["notes"]
             return res
+        if path == "/api/layout":             # Masam ve Kenar ve köşeler açıkken: ekran yerleşimi değişti mi
+            cfg = core.load_config(self.cfg_path) if os.path.exists(self.cfg_path) \
+                else dict(core.DEFAULTS)
+            live = live_desktop(cfg)
+            return {"changed": layout_change(req["model"], req.get("channel"), live), "live": live_layout(req["model"], live)}
+        if path == "/api/display_settings":   # işletim sisteminin ekran ayarları
+            return {"ok": open_display_settings()}
         if path == "/api/detect":
             cfg = core.load_config(self.cfg_path) if os.path.exists(self.cfg_path) \
                 else dict(core.DEFAULTS)

@@ -35,7 +35,6 @@ ROOT = os.path.dirname(HERE)
 PAGE = os.path.join(ROOT, "data", "install.html")
 APP_DIR = os.path.join(os.path.expanduser("~"), ".local", "share", "kovmate")
 COMMAND = os.path.join(os.path.expanduser("~"), ".local", "bin", "kovmate")
-LEGACY_APP_DIR = os.path.join(os.path.expanduser("~"), ".local", "share", "mx-edge-switch")
 CONFIG_NAMES = ("common_config.toml", "config.toml", "ortak.toml")
 IDLE_SECONDS = 180
 
@@ -50,10 +49,6 @@ def read_text(path, default=""):
 
 def config_dir():
     return os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "kovmate")
-
-
-def legacy_config_dir():
-    return os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "mx-edge-switch")
 
 
 def program_path():
@@ -76,13 +71,8 @@ def install_state():
     installed = read_text(os.path.join(APP_DIR, "data", "VERSION")) or read_text(os.path.join(APP_DIR, "VERSION")) or None
     prog = program_path() is not None
     broken = (bool(installed) and (not prog or not os.path.exists(COMMAND))) or (prog and not installed)
-    if not installed:
-        # eski adla kurulu (mx-edge-switch, 2.1-rc2 ve öncesi): güncelleme olarak gösterilir,
-        # kurulumda yeni ada geçirilir
-        installed = read_text(os.path.join(LEGACY_APP_DIR, "VERSION")) or None
-        broken = False
     cfg = any(os.path.exists(os.path.join(d, n))
-              for d in (os.path.join(config_dir(), "config"), config_dir(), legacy_config_dir())
+              for d in (os.path.join(config_dir(), "config"), config_dir())
               for n in CONFIG_NAMES)
     return installed, broken, cfg
 

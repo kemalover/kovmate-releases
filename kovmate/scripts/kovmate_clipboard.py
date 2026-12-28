@@ -268,6 +268,13 @@ def rec_time(r):
     return r["at"] if r["kind"] == "recv" else r["time"]
 
 
+# Linux'ta Dosyalar üzerinden bağlanan ağ paylaşımında (gvfs) her dosyayı açmak on kadar ağ gidiş-dönüşüdür; dosyanın
+# bilgisini sormak bir. Değişmemiş dosya yeniden okunmaz, klasör listesi de her seferinde alınmaz.
+NAMES_S = SCAN_S                # klasöre yeni bir bilgisayarın dosyası gelmiş mi
+_FILES = {}                     # yol -> ((değişme zamanı, boy), içerik)
+_NAMES = {}                     # klasör -> (zaman, dosya adları)
+
+
 class Store:
     """<klasör>/kovmate-clip/ içindeki geçmiş dosyaları; bu bilgisayar yalnız kendi dosyasına yazar."""
 
@@ -284,17 +291,37 @@ class Store:
              "cleared": cleared, "deleted": list(deleted)[-MAX_DELETED:], "records": records}
         blob = json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         try:
-            os.makedirs(self.dir, exist_ok=True)
             tmp = os.path.join(self.dir, ".%s.%s.tmp" % (self.me, secrets.token_hex(4)))
-            with open(tmp, "wb") as f:
+            try:
+                f = open(tmp, "wb")
+            except FileNotFoundError:           # ilk yazış: klasör henüz yok
+                os.makedirs(self.dir, exist_ok=True)
+                f = open(tmp, "wb")
+            with f:
                 f.write(blob)
             os.replace(tmp, self.path())
         except OSError as e:
             raise ClipError(T("Ortak klasöre yazılamadı: {0}").format(e))
+        try:
+            st = os.stat(self.path())
+            if st.st_size == len(blob):
+                _FILES[self.path()] = ((st.st_mtime_ns, st.st_size), parse_file(blob))
+        except OSError:
+            pass
 
     def _read(self, p):
+        """Dosyanın içeriği; son okuyuştan beri değişmediyse bellekten. Dönen sözlük değiştirilmez."""
+        st = os.stat(p)
+        sig = (st.st_mtime_ns, st.st_size)
+        c = _FILES.get(p)
+        if c is not None and c[0] == sig:
+            return c[1]
         with open(p, "rb") as f:
-            return parse_file(f.read(MAX_FILE))
+            d = parse_file(f.read(MAX_FILE))
+        # zamanı saniyelik veren paylaşımda aynı saniyedeki ikinci yazış fark edilmeyebilir: yeni dosya saklanmaz
+        if st.st_mtime_ns % 10 ** 9 or time.time() - st.st_mtime > 4:
+            _FILES[p] = (sig, d)
+        return d
 
     def own(self):
         """Kendi dosyası (yoksa boş)."""
@@ -308,26 +335,32 @@ class Store:
             LOG.warning(T("Uçan pano: kendi geçmiş dosyası okunamadı, yeniden yazılacak (%s)"), e)
             return {"records": [], "cleared": None}
 
-    def others(self):
-        """Başka bilgisayarların dosyaları: [sözlük]; okunamayanlar atlanır."""
-        try:
-            names = os.listdir(self.dir)
-        except FileNotFoundError:
-            return []
-        except OSError as e:
-            raise ClipError(T("Ortak klasör okunamadı: {0}").format(e))
+    def others(self, listed=False):
+        """Başka bilgisayarların dosyaları: [sözlük]; okunamayanlar atlanır. listed: az önce alınmış klasör listesi
+        yeter (kısayolla kopyalama/yapıştırma; klavye/fare gelince liste zaten yenilenir)."""
+        at, names = _NAMES.get(self.dir, (None, ()))
+        if not listed or at is None or not 0 <= time.monotonic() - at < NAMES_S or not any(self._other(n) for n in names):
+            try:
+                names = os.listdir(self.dir)
+            except FileNotFoundError:
+                return []
+            except OSError as e:
+                raise ClipError(T("Ortak klasör okunamadı: {0}").format(e))
+            _NAMES[self.dir] = (time.monotonic(), names)
         out = []
         for n in sorted(names):
-            if not n.endswith(EXT) or n.startswith(".") or n == self.me + EXT:
+            if not self._other(n):
                 continue
             try:
                 d = self._read(os.path.join(self.dir, n))
             except (OSError, ClipError) as e:
                 LOG.debug(T("Pano dosyası %s: %s"), n, e)
                 continue
-            d.setdefault("computer", n[:-len(EXT)])
-            out.append(d)
+            out.append(dict(d, computer=d.get("computer", n[:-len(EXT)])))
         return out
+
+    def _other(self, name):
+        return name.endswith(EXT) and not name.startswith(".") and name != self.me + EXT
 
     def test(self):
         """Klasörü dene: yaz, oku, sil."""
@@ -348,7 +381,7 @@ class Store:
             raise ClipError(T("Ortak klasöre yazılamadı: {0}").format(e))
         if not ok:
             raise ClipError(T("Ortak klasöre yazılan geri okunamadı."))
-        others = [n[:-len(EXT)] for n in names if n.endswith(EXT) and not n.startswith(".") and n != self.me + EXT]
+        others = [n[:-len(EXT)] for n in names if self._other(n)]
         return {"ok": True, "folder": self.dir, "others": others}
 
 
@@ -792,6 +825,9 @@ class FlyingClipboard:
         self._send_now = threading.Event()
         self._paste_now = threading.Event()
         self._stop = threading.Event()
+        self._wake = threading.Event()      # kısayol ya da gelen klavye/fare: sıradaki turu beklemeden
+        self._warm = threading.Event()      # klavye/fare geldi: yapıştırılacak metin önceden okunsun
+        self._key_at = 0.0
         self._thread = None
         self._next_store_try = 0.0
         self._next_scan = 0.0
@@ -893,7 +929,7 @@ class FlyingClipboard:
     def _update_own(self, change):
         """Kendi dosyasını oku, değiştir, buda, yaz. change(kayıtlar) -> kayıtlar."""
         st = self._get_store()
-        others = st.others()
+        others = st.others(listed=True)
         d = st.own()
         cl = max([o.get("cleared") or 0 for o in others] + [d.get("cleared") or 0]) or None
         gone = d.get("deleted") or []
@@ -956,17 +992,21 @@ class FlyingClipboard:
     def paste_key(self):
         """Yapıştırma kısayolu basıldı (servisin ana döngüsünden; beklemez)."""
         if self.enabled and self.receives:
+            self._key_at = time.monotonic()
             self._paste_now.set()
+            self._wake.set()
 
     def paste_remote(self):
         """Ortak alandaki en yeni metni yerel panoyu bozmadan yapıştırır; geçmişe "yapıştırıldı" yazılır."""
+        t0 = time.monotonic()
         try:
             st = self._get_store()
-            others = st.others()
+            others = st.others(listed=True)
             own = st.own()
         except ClipError as e:
             self._error(str(e))
             return None
+        read_ms = (time.monotonic() - t0) * 1000
         cleared = max([o.get("cleared") or 0 for o in others] + [own.get("cleared") or 0])
         gone = deleted_ids([own] + others)
         best = None
@@ -1002,14 +1042,16 @@ class FlyingClipboard:
             self._update_own(lambda recs: recs + [recv])
         except ClipError as e:
             self._error(str(e))
-        LOG.info(T("Uçan pano: %s bilgisayarından %d karakter yapıştırıldı"), src, len(text))
+        LOG.info(T("Uçan pano: %s bilgisayarından %d karakter yapıştırıldı (ortak klasörü okuma %d ms)"), src, len(text), read_ms)
         self._save_state(received_time=round(now), received_len=len(text), received_from=src)
         return len(text)
 
     def send_key(self):
         """Gönderme kısayolu basıldı (servisin ana döngüsünden; beklemez)."""
         if self.enabled and self.sends:
+            self._key_at = time.monotonic()
             self._send_now.set()
+            self._wake.set()
 
     RECENT_COPY_S = 30.0
 
@@ -1088,7 +1130,11 @@ class FlyingClipboard:
             self._error(str(e))
             return False
         self._ok()
-        LOG.info(T("Uçan pano: %d karakter ortak klasöre yazıldı"), len(text))
+        if manual and self._key_at:
+            LOG.info(T("Uçan pano: %d karakter ortak klasöre yazıldı (kısayoldan sonra %d ms)"), len(text),
+                     (time.monotonic() - self._key_at) * 1000)
+        else:
+            LOG.info(T("Uçan pano: %d karakter ortak klasöre yazıldı"), len(text))
         self._save_state(sent_time=round(t), sent_len=len(text))
         return True
 
@@ -1184,8 +1230,9 @@ class FlyingClipboard:
     # --- iş parçacığı ---
     def arrived(self):
         """Klavye ya da fare bu bilgisayara geldi: beklemeden döner, iş parçacığı bakar."""
-        if self.enabled and self.receives and self.s["send"] == "auto":    # "key": yerel panoya dokunulmaz
-            self._arrive.set()
+        if self.enabled and self.receives:
+            (self._arrive if self.s["send"] == "auto" else self._warm).set()    # "key": yerel panoya dokunulmaz
+            self._wake.set()
 
     def tick(self):
         self.poll_clipboard()
@@ -1200,6 +1247,12 @@ class FlyingClipboard:
             self._arrive.clear()
             self.flush(force=True)          # önce kendi bekleyen kopyası (sırası karışmasın)
             self.pull()
+        elif self._warm.is_set():
+            self._warm.clear()
+            try:
+                self._get_store().others()
+            except ClipError as e:
+                self._error(str(e))
         elif self.store is not None and self.clock() - (self._offset_at or 0) >= self.OFFSET_EVERY_S:
             self.measure_offset()
         elif self.clock() >= self._next_scan:
@@ -1214,11 +1267,12 @@ class FlyingClipboard:
 
     def _loop(self):
         while not self._stop.is_set():
+            self._wake.clear()
             try:
                 self.tick()
             except Exception:
                 LOG.exception(T("Uçan pano beklenmedik bir hata verdi"))
-            self._stop.wait(POLL_S)
+            self._wake.wait(POLL_S)
 
     def start(self):
         if not self.enabled or self._thread is not None:
@@ -1232,6 +1286,7 @@ class FlyingClipboard:
 
     def stop(self):
         self._stop.set()
+        self._wake.set()
 
 
 # ---------------------------------------------------------------------------

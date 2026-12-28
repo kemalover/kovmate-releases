@@ -41,10 +41,8 @@ KINDS = ("common", "config")
 SHARED_FILE = "common_config.toml"
 BACKUP_DIR = "config_backup"
 STAMP_PREFIX = "# kovmate-stamp:"
-# eski ürün adıyla yazılmış damgalar da okunur: 2.1-rc2 ve öncesi "# mx-edge-switch-stamp:",
-# v1.x "# mx-edge-switch-damga:"
-_STAMP_PREFIXES = (STAMP_PREFIX, "# mx-edge-switch-stamp:", "# mx-edge-switch-damga:")
-_STAMP_RE = re.compile(r"^# (?:kovmate|mx-edge-switch)-(?:stamp|damga):(.*)$")
+# geçmişteki yedekler önceki sürümlerin damgalarını taşıyabilir: program adı aranmaz, biçim yeter
+_STAMP_RE = re.compile(r"^# [a-z-]+-(?:stamp|damga):(.*)$")
 _OLD_KEYS = {"dosya": "file", "tarih": "date", "yazan": "writer", "kanal": "channel",
              "imza": "sig", "temel": "base"}
 _OLD_KINDS = {"ortak": "common"}
@@ -68,7 +66,7 @@ def now_text():
 
 def _body(text):
     lines = text.replace("\r\n", "\n").lstrip("﻿").split("\n")
-    return "\n".join(l for l in lines if not l.startswith(_STAMP_PREFIXES)).strip("\n")
+    return "\n".join(l for l in lines if not _STAMP_RE.match(l)).strip("\n")
 
 
 def body_hash(text):
@@ -149,14 +147,6 @@ def history_dir(cfg_dir=None):
     if env:
         return env
     return os.path.join(home_of(cfg_dir or config_dir()), BACKUP_DIR)
-
-
-def legacy_history_dirs():
-    """v1.x geçmiş klasörleri (v2.0'da config_backup'a taşınır)."""
-    if IS_WINDOWS:
-        return [os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "mx-edge-switch-gecmis")]
-    base = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
-    return [os.path.join(base, "mx-edge-switch", "gecmis")]
 
 
 def config_key(channel):

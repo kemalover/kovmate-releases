@@ -20,6 +20,7 @@ import re
 import secrets
 import threading
 import time
+from urllib.parse import unquote
 
 try:
     from kovmate_i18n import T
@@ -182,6 +183,68 @@ def _timed(fn, timeout):
     if isinstance(r, Exception):
         raise r
     return r
+
+
+GVFS_RE = re.compile(r"^(.*?/gvfs)/smb-share:([^/]*)(/.*)?$")
+MAX_DIRS = 500
+
+
+def _typed(path):
+    """Klasörün ayara yazılacak yolu: Linux'ta Dosyalar'ın bağladığı paylaşım smb:// olarak yazılır (oturum kapanınca
+    bağlantı gider, bu yolla kovmate yeniden bağlar)."""
+    m = GVFS_RE.match(path)
+    if not m:
+        return path
+    kv = dict(x.split("=", 1) for x in m.group(2).split(",") if "=" in x)
+    return "smb://%s/%s%s" % (unquote(kv.get("server", "")), unquote(kv.get("share", "")), (m.group(3) or "").rstrip("/"))
+
+
+def _places():
+    """Gözat'ın başlangıç yerleri: ev klasörü, bağlı ağ paylaşımları ve diskler."""
+    out = [{"name": T("Ev klasörü"), "path": os.path.expanduser("~")}]
+    if os.name == "nt":  # pragma: no cover
+        import ctypes
+        mask = ctypes.windll.kernel32.GetLogicalDrives()
+        return out + [{"name": d, "path": d} for d in ("%c:\\" % (65 + i) for i in range(26) if mask >> i & 1)]
+    run = os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid()
+    for base in (os.path.join(run, "gvfs"), "/mnt", os.path.join("/media", os.path.basename(os.path.expanduser("~")))):
+        try:
+            names = sorted(os.listdir(base))
+        except OSError:
+            continue
+        for n in names:
+            p = _typed(os.path.join(base, n))
+            if p.startswith("smb://") or os.path.isdir(p):
+                out.append({"name": p if p.startswith("smb://") else n, "path": p})
+    return out
+
+
+def browse(folder, timeout=8.0):
+    """Gözat: klasörün alt klasörleri. Boş yol: ev klasörü."""
+    def run():
+        p = resolve_folder(folder) if folder else os.path.expanduser("~")
+        dirs = []
+        try:
+            with os.scandir(p) as it:
+                for e in it:
+                    try:
+                        hidden = e.name.startswith((".", "$")) or getattr(e.stat(follow_symlinks=False), "st_file_attributes", 0) & 2
+                        if not hidden and e.is_dir():
+                            dirs.append({"name": e.name, "path": _typed(os.path.join(p, e.name))})
+                    except OSError:
+                        continue
+        except OSError as e:
+            raise SharedError(T("Klasör açılamadı: {0}").format(e))
+        dirs.sort(key=lambda d: d["name"].casefold())
+        up, here = os.path.dirname(p.rstrip("/") or "/"), _typed(p)
+        top = up == p or not up or re.match(r"smb://[^/]+/[^/]+$", here)
+        return {"ok": True, "path": here, "parent": None if top else _typed(up), "dirs": dirs[:MAX_DIRS], "more": len(dirs) > MAX_DIRS}
+    try:
+        out = _timed(run, timeout)
+    except SharedError as e:
+        out = {"ok": False, "error": str(e)}
+    out["places"] = _places()
+    return out
 
 
 def check(folder, me, settings_dir, timeout=8.0):
