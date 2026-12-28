@@ -1458,16 +1458,21 @@ def seen_layout(model, lay, path=None):
     return [dict(q, mons=[name[n] for n in q["mons"] if n in name]) for q in old] or None
 
 
-def save_mirror_order(model, lay, order, path=None):
-    """Çoğaltılan monitörlerin kullanıcının söylediği sırası (soldan sağa adlar): ortak kutu yan yana bölünüp son görülen yerleşim olarak yazılır.
+def save_mirror_order(model, lay, places, path=None):
+    """Çoğaltılan monitörlerin kullanıcının gösterdiği yerleri ({ad: [sütun, satır]}): ortak kutu buna göre bölünüp son görülen yerleşim olarak yazılır.
     Monitörler genişletilince işletim sisteminin yerleşimi bunun yerine geçer."""
     serial = {m["name"]: m.get("match") for m in model.get("monitors", [])}
     path = path or os.path.join(core.machine_dir(), "last_layout.json")
     out = []
     for q in lay or []:
-        groups = [[n] for n in order] if len(order) > 1 and set(order) == set(q["mons"]) else [q["mons"]]
-        w = q["w"] // len(groups)
-        out += [{"x": q["x"] + i * w, "y": q["y"], "w": w, "h": q["h"], "mons": [serial[n] for n in g if serial.get(n)]} for i, g in enumerate(groups)]
+        at = [tuple(places[n]) for n in q["mons"] if n in places]
+        if len(q["mons"]) < 2 or len(set(at)) < len(q["mons"]):      # yeri gösterilmemiş
+            out.append(dict({k: q[k] for k in "xywh"}, mons=[serial[n] for n in q["mons"] if serial.get(n)]))
+            continue
+        cols, rows = (sorted({p[k] for p in at}) for k in (0, 1))     # boş kalan sütun ve satır atılır
+        w, h = q["w"] // len(cols), q["h"] // len(rows)
+        out += [{"x": q["x"] + cols.index(c) * w, "y": q["y"] + rows.index(r) * h, "w": w, "h": h, "mons": [serial[n]]}
+                for n, (c, r) in zip(q["mons"], at) if serial.get(n)]
     out = [q for q in out if q["mons"]]
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
@@ -3442,8 +3447,8 @@ class SetupServer:
             lay = live_layout(req["model"], live)
             raw = [dict(zip(("x", "y", "w", "h"), q), primary=i == live.get("primary", 0), mons=[]) for i, q in enumerate(live["screens"])] if live else None
             return {"changed": layout_change(req["model"], req.get("channel"), live), "live": lay, "screens": lay or raw, "seen": seen_layout(req["model"], lay)}
-        if path == "/api/mirror_order":       # çoğaltmada kullanıcının söylediği soldan sağa sıra
-            return {"seen": save_mirror_order(req["model"], req.get("live"), [str(n) for n in req.get("order") or []])}
+        if path == "/api/mirror_order":       # çoğaltmada kullanıcının gösterdiği yerler
+            return {"seen": save_mirror_order(req["model"], req.get("live"), {str(n): [int(v) for v in p[:2]] for n, p in (req.get("places") or {}).items()})}
         if path == "/api/monitor_blink":      # hangi monitör olduğunu göstermek için kısa süre karart
             return blink_monitor(str(req.get("serial") or ""))
         if path == "/api/display_settings":   # işletim sisteminin ekran ayarları
