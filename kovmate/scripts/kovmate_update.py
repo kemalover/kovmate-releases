@@ -780,6 +780,8 @@ def _run_installer(root, service, log, older=False):
         env["KOVMATE_WEB_CHILD"] = "1"          # "##progress N" satırları
     kw = {}
     if IS_WINDOWS:
+        # eski sürümlerin betiği Python'u PATH'te arar, bulamazsa indirmeye kalkar: paketle gelen Python'u bulsun
+        env["PATH"] = os.path.dirname(sys.executable) + os.pathsep + env.get("PATH", "")
         cmd = ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
                os.path.join(root, "scripts", "install-windows.ps1")]
         kw["creationflags"] = WIN_NO_WINDOW

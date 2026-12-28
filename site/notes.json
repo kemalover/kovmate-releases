@@ -105,7 +105,10 @@
    "Dil, güncelleme ve ortak klasör artık her bilgisayarın kendi uygulama ayarı; hemen kaydedilir, eski değerler kendiliğinden taşınır (bütün bilgisayarları güncelleyin)",
    "Windows'ta ara sıra çıkan \"Önizleme hatası\" düzeldi",
    "Günlüklerde Kopyala yalnız görünen satırları, Tümünü kopyala bütün kayıtları alır; işlem günlüğünde satır sayısı seçilir",
-   "Aktar ortak klasör olmadan da çalışır (yer sorulur ya da iner); hazır monitör düzenlerinin simgeleri renkli"
+   "Aktar ortak klasör olmadan da çalışır (yer sorulur ya da iner); hazır monitör düzenlerinin simgeleri renkli",
+   "Kurulum internete çıkmaz: Python kurulum paketinin içinde, kapalı ağdaki bilgisayara da kurulur",
+   "Aynı konumda algılanan monitörler çizimde üst üste binmez, yan yana durur",
+   "Masamı düzenle › Monitörler'de ↑ ↓ ile monitörlerin sırası ve çizimdeki yeri değişir"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -142,7 +145,10 @@
    "Language, updates and the shared folder are now app settings of each computer; saved right away, old values are moved automatically (update all computers)",
    "Fixed an occasional \"Preview error\" on Windows",
    "In the logs, Copy takes only the lines shown and Copy all takes every entry; the activity log has a line count option",
-   "Export also works without a shared folder (asks where to save, or downloads); monitor presets have coloured icons"
+   "Export also works without a shared folder (asks where to save, or downloads); monitor presets have coloured icons",
+   "Setup never connects to the internet: Python is in the setup package, so it also installs on a computer in a closed network",
+   "Monitors detected at the same position no longer overlap in the drawing; they are placed side by side",
+   "Arrange my desk › Monitors: ↑ ↓ change the order of the monitors and their place in the drawing"
   ]
  }
 }

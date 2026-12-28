@@ -180,7 +180,7 @@ footer{background:#0b3d91;color:#d9e6fd;font-size:15px}footer a{color:#fff}foote
 <li data-t="o2">Her bilgisayarda <b>Sistem → Hakkında</b> sayfasında ⚙ düğmesine basın, <b>Özel kaynak</b>'ı seçip o yerin adresini yazın.</li>
 <li data-t="o3">Yeni sürüm çıkınca zip'i yeniden indirip eskisinin üzerine kopyalayın; <code>update.json</code> en son kopyalansın.</li>
 </ol>
-<p class="dim" style="margin-top:12px" data-t="offN">Windows'ta ilk kurulum, eksikse Python'u internetten indirir. Kapalı ağda Python 3.11+ ve hidapi önceden kurulu olmalı.</p>
+<p class="dim" style="margin-top:12px" data-t="offN">İlk kurulum da internet gerektirmez: indirdiğiniz kurulum paketini o bilgisayara kopyalayın; gereken her şey içindedir.</p>
 </div>
 </div>
 </section>
@@ -220,7 +220,7 @@ offH:"Networks without internet",offP:"You can serve updates from a folder or a 
 o1:"Extract the zip and copy its contents to a shared folder or a web server on your network.",
 o2:"On each computer, open <b>System → About</b>, press ⚙, choose <b>Custom source</b> and type the address of that place.",
 o3:"When a new version comes out, download the zip again and copy it over the old one; copy <code>update.json</code> last.",
-offN:"On Windows, the first setup downloads Python if it is missing. On a closed network, Python 3.11+ and hidapi must already be installed.",
+offN:"The first installation needs no internet either: copy the setup package you downloaded to that computer; everything it needs is inside.",
 guide:"User guide",repo:"Files on GitHub",
 legal:"kovmate is an independent product and is not affiliated with the owners of the brands mentioned. Brand names are used only to indicate compatibility.",
 version:"Version",latest:"Latest",trial:"Release candidate",get:"Download",sum:"Checksum (SHA-256)",
@@ -233,8 +233,9 @@ const mq = matchMedia("(prefers-color-scheme: dark)");
 let lang = "tr", pkg = null, notes = {};
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
 const day = (d) => /^\d{4}-\d\d-\d\d$/.test(d || "") ? new Date(d + "T12:00").toLocaleDateString(lang === "tr" ? "tr-TR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
-// yalnız bu sitedeki archive/ altındaki zip'e bağlantı verilir
+// son sürüm: Python içeren kurulum paketi (setup/); yalnız bu sitedeki archive/ altındaki zip'e bağlantı verilir
 const file = (v) => v && v.zip && /^archive\/[\w.-]+\.zip$/.test(v.zip.file) ? v.zip.file : null;
+const first = (v) => v.setup && /^setup\/[\w.-]+\.zip$/.test(v.setup.file) ? v.setup : v.zip;
 
 function shots() {
   const th = root.dataset.theme || (mq.matches ? "dark" : "light"), t = lang === "tr" ? TR : EN;
@@ -244,16 +245,16 @@ function versions() {
   if (!pkg) return;
   const t = lang === "tr" ? TR : EN, list = [pkg, ...(Array.isArray(pkg.versions) ? pkg.versions : [])].filter(file);
   if (!list.length) return;
-  $("dl").href = file(list[0]);
+  $("dl").href = first(list[0]).file;
   $("ver").textContent = `${t.version} ${list[0].version} · ${day(list[0].date)} · `;
   $("vers").replaceChildren(...list.map((v, i) => {
     const li = el("li"), row = el("div"), a = el("a", t.get);
-    a.href = file(v); a.setAttribute("aria-label", `${t.get} ${v.version}`);
+    a.href = first(v).file; a.setAttribute("aria-label", `${t.get} ${v.version}`);
     row.append(el("h3", v.version), el("span", [day(v.date), i ? "" : t.latest, /rc/.test(v.version) ? t.trial : ""].filter(Boolean).join(" · "), "dim"), a);
     li.append(row);
     const n = (notes[v.version] || {})[lang];
     if (Array.isArray(n)) { const ul = el("ul"); ul.append(...n.map((x) => el("li", x))); li.append(ul); }
-    if (v.zip.sha256) { const d = el("details"); d.append(el("summary", t.sum), el("code", v.zip.sha256)); li.append(d); }
+    if (first(v).sha256) { const d = el("details"); d.append(el("summary", t.sum), el("code", first(v).sha256)); li.append(d); }
     return li;
   }));
 }

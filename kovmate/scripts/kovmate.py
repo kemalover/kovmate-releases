@@ -259,7 +259,7 @@ class WindowsHidapiTransport:
         try:
             import hid
         except ImportError:
-            raise SystemExit("Windows'ta 'hidapi' paketi gerekli:  py -m pip install hidapi")
+            raise SystemExit("'hidapi' paketi yüklenemedi; kovmate kurulum paketini yeniden çalıştırın")
         return hid
 
     def _open(self, path):
@@ -5881,7 +5881,7 @@ def svc_uninstall(cfg_path, purge, yes):
         print(T("  - program dosyaları silinir: {0}").format(d))
         print(T("  - yapılandırma, settings.json ve config_backup SİLİNİR (--purge): {0}").format(d) if purge else
               T("  - yapılandırma dosyaları, settings.json ve config_backup klasörde kalır: {0}").format(d))
-        print(T("  Python ve hidapi kaldırılmaz."))
+        print(T("  Bilgisayardaki başka Python kurulumlarına dokunulmaz."))
     else:
         cfg_dir = user_root()
         print(T("kovmate kaldırılacak:"))
@@ -6035,7 +6035,7 @@ def win_run_deleter(script):
 PROGRAM_FILES = OLD_PROGRAM_FILES + ("kovmate.cmd", "log.txt", "log.old.txt", "service.pid", "service.stop",
                                      "python-path.txt") + tuple(
     os.path.join(SETTINGS_SUBDIR, n) for n in ("python-path.txt", "service.pid", "service.stop"))
-PROGRAM_DIRS = (SCRIPTS_SUBDIR, DATA_SUBDIR, "templates", "__pycache__")
+PROGRAM_DIRS = (SCRIPTS_SUBDIR, DATA_SUBDIR, "templates", "__pycache__", "python")      # python: paketle gelen Python (26.12)
 
 LINUX_SERVICE_COMMANDS = ("status", "start", "stop", "restart", "enable", "disable", "log")
 

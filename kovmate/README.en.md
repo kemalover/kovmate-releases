@@ -113,7 +113,8 @@ over DDC/CI; the buttons on the back of the monitors are no longer needed. See
 
 ## 2. Installation and maintenance
 
-The latest version is on the download page: **<https://kemalover.github.io/kovmate-releases/>**. Extract the zip into a folder
+The latest version is on the download page: **<https://kemalover.github.io/kovmate-releases/>**. The setup package (`kovmate-setup-v26.12.zip`)
+is for Windows and Linux and installs without internet; the small zips under `archive/` only update an installed kovmate. Extract the zip into a folder
 (it does not run from inside the zip) and run the launcher at the top:
 double-click **`Install-Windows.cmd`** on Windows; on Linux right-click **`Install-Linux.sh`** and
 choose **Run as a Program**. The rest of the
@@ -154,7 +155,7 @@ when the installation ends.
 **In a terminal:**
 
 ```bash
-unzip ~/Downloads/kovmate-v26.12.zip -d ~/kovmate-install
+unzip ~/Downloads/kovmate-setup-v26.12.zip -d ~/kovmate-install
 cd ~/kovmate-install/kovmate
 bash scripts/install-linux.sh --lang en          # install in the terminal
 bash scripts/install-linux.sh --lang en --web    # or install in the browser
@@ -211,7 +212,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1 -Lang en 
 
 The installation:
 
-- Installs Python 3.11+ if missing (with winget if available, otherwise from python.org with its signature verified; no admin rights needed) and installs the `hidapi` package.
+- The Python it needs is in the package and goes only into the kovmate folder (`%LOCALAPPDATA%\kovmate\python`); Python already on the computer is not touched.
+- The installation never connects to the internet, so it also completes on a computer in a closed network.
 - Puts the files under `%LOCALAPPDATA%\kovmate\`: scripts in `scripts\`, data files in `data\`,
   the config in `config\`, settings files in `settings\`; only `kovmate.cmd` at the top (see [Config files](#config-dosyasi)).
 - Starts the service in the background without a window (`pythonw`) and enables autostart.
@@ -313,7 +315,8 @@ What the folder contains:
 |---|---|
 | `update.json` | The latest version and the records of past versions |
 | `kovmate/` | The latest version, unpacked |
-| `archive/` | The zips of all versions |
+| `archive/` | The update zips of all versions |
+| `setup/` | The first-install package of the latest version |
 
 To serve a folder over HTTP, `python3 -m http.server 8000` in that folder is enough.
 
@@ -358,7 +361,7 @@ package on the command line: `bash scripts/install-linux.sh --uninstall [--purge
 | udev rule | Deleted (sudo) | — |
 | Autostart, shortcuts, PATH, Apps entry | — | Deleted |
 | Config files, `settings.json`, `config_backup`, activity log | Kept in place (`~/.config/kovmate`) | Kept in place (`%LOCALAPPDATA%\kovmate`; only the program files are deleted) |
-| Python, hidapi | — | Not removed (other programs may use them) |
+| The Python in the package | — | Deleted (other Python installations on the computer are not touched) |
 
 When you reinstall, the kept config is used automatically. Delete the folder by hand if you want;
 `--purge` deletes the whole config folder (including the config history). On Windows: Start menu →
@@ -722,7 +725,7 @@ the app behaved as if that setup existed). Without a config the app opens with t
 
 **Setup steps and Arrange my desk:** after creating a new config the setup continues in five
 steps: 1. This computer, 2. Other computers (add / delete, at most 3), 3. Monitors (rescan, add a
-monitor by hand, each computer's input, default monitor), 4. How to switch? (screen edge, what the
+monitor by hand, each computer's input, order on the desk with ↑ ↓, default monitor), 4. How to switch? (screen edge, what the
 Quick Switch keys move, mouse following), 5. Try and save. After an import it goes straight to **Try and save**.
 The same settings can later be edited on the **Arrange my desk** page (right below Home in the menu), in tabs or on a single page.
 

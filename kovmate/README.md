@@ -106,7 +106,8 @@ DDC/CI ile değiştirilir; monitörlerin arkasındaki tuşlara gerek kalmaz. Bkz
 
 ## 2. Kurulum ve bakım
 
-Son sürüm indirme sayfasında: **<https://kemalover.github.io/kovmate-releases/>**. Zip'i bir klasöre çıkarın (zip'in içinden çalışmaz) ve en üstteki başlatıcıyı çalıştırın:
+Son sürüm indirme sayfasında: **<https://kemalover.github.io/kovmate-releases/>**. Kurulum paketi (`kovmate-setup-v26.12.zip`) Windows ve Linux içindir ve
+internetsiz kurulur; `archive/` altındaki küçük zip'ler kurulu kovmate'i güncellemek içindir. Zip'i bir klasöre çıkarın (zip'in içinden çalışmaz) ve en üstteki başlatıcıyı çalıştırın:
 Windows'ta **`Install-Windows.cmd`**'ye çift tıklayın, Linux'ta **`Install-Linux.sh`**'e sağ tıklayıp
 **Program Olarak Çalıştır**'ı seçin. Kurulumun geri kalanı
 tarayıcıda açılan kurulum sayfasında ilerler. Paketin düzeni:
@@ -145,7 +146,7 @@ bu kullanıcıya ait geçici bir dosyada durur ve kurulum bitince silinir.
 **Terminalde:**
 
 ```bash
-unzip ~/İndirilenler/kovmate-v26.12.zip -d ~/kovmate-kurulum
+unzip ~/İndirilenler/kovmate-setup-v26.12.zip -d ~/kovmate-kurulum
 cd ~/kovmate-kurulum/kovmate
 bash scripts/install-linux.sh            # terminalde kurulum
 bash scripts/install-linux.sh --web      # ya da tarayıcıda kurulum
@@ -203,7 +204,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1 -Web     
 
 Kurulum şunları yapar:
 
-- Python 3.11+ yoksa kurar (winget varsa winget ile, yoksa python.org'dan imzası doğrulanarak; yönetici izni gerekmez) ve `hidapi` paketini kurar.
+- Gereken Python pakettedir ve yalnız kovmate klasörüne (`%LOCALAPPDATA%\kovmate\python`) açılır; bilgisayardaki Python'a dokunulmaz.
+- Kurulum internete çıkmaz; kapalı ağdaki bilgisayarda da tamamlanır.
 - Dosyaları `%LOCALAPPDATA%\kovmate\` altına koyar: betikler `scripts\`, veri dosyaları `data\`,
   yapılandırma `config\`, uygulama ayarları `settings\` altında; kökte yalnız `kovmate.cmd` (bkz. [Yapılandırma dosyaları](#config-dosyasi)).
 - Servisi pencere açmadan (`pythonw`) arka planda başlatır ve açılışta başlatmayı açar.
@@ -302,7 +304,8 @@ Klasörün içindekiler:
 |---|---|
 | `update.json` | Son sürüm ve geçmiş sürümlerin kayıtları |
 | `kovmate/` | Son sürüm, açık dosyalar |
-| `archive/` | Bütün sürümlerin zip'leri |
+| `archive/` | Bütün sürümlerin güncelleme zip'leri |
+| `setup/` | Son sürümün ilk kurulum paketi |
 
 Ağda bir klasörü HTTP ile sunmak için o klasörde `python3 -m http.server 8000` yeterlidir.
 
@@ -347,7 +350,7 @@ Windows'ta **Ayarlar → Uygulamalar → kovmate → Kaldır** de kullanılabili
 | udev kuralı | Silinir (sudo) | — |
 | Açılışta başlatma, kısayol, PATH, Uygulamalar kaydı | — | Silinir |
 | Yapılandırma dosyaları, `settings.json`, `config_backup`, işlem günlüğü | Yerinde kalır (`~/.config/kovmate`) | Yerinde kalır (`%LOCALAPPDATA%\kovmate`; yalnız program dosyaları silinir) |
-| Python, hidapi | — | Kaldırılmaz (başka programlar da kullanıyor olabilir) |
+| Paketle gelen Python | — | Silinir (bilgisayardaki başka Python kurulumlarına dokunulmaz) |
 
 Yeniden kurduğunuzda korunan yapılandırma otomatik olarak kullanılır. İsterseniz klasörü elle silin;
 `--purge` seçeneği yapılandırma klasörünü (yapılandırma geçmişi dahil) tamamen siler. Windows'ta Başlat menüsü →
@@ -709,7 +712,7 @@ uygulama o düzen varmış gibi çalışıyordu). Yapılandırma yoksa uygulama 
 
 **Kurulum adımları ve Masamı düzenle:** yeni yapılandırma oluşturulunca kurulum beş adımla sürer:
 1. Bu bilgisayar, 2. Diğer bilgisayarlar (ekle / sil, en fazla 3), 3. Monitörler (yeniden tara, elle
-monitör ekle, her bilgisayarın girişi, varsayılan monitör), 4. Nasıl geçilsin? (ekran kenarı, Hızlı Geçiş
+monitör ekle, her bilgisayarın girişi, ↑ ↓ ile masadaki sırası, varsayılan monitör), 4. Nasıl geçilsin? (ekran kenarı, Hızlı Geçiş
 tuşlarında ne geçsin, fare takibi), 5. Dene ve kaydet. İçe aktarınca doğrudan **Dene ve kaydet** bölümüne gelinir. Aynı
 ayarlar sonradan **Masamı düzenle** sayfasında (menüde Ana sayfa'nın altında), sekmelerde ya da tek sayfada düzenlenir.
 

@@ -4199,10 +4199,19 @@ function monitorPanel(mon) {
   }
   return box;
 }
+// Taranan monitörün masadaki yeri. Çoğalt modunda ya da monitörler ayrı bilgisayarlarda taranınca konumlar aynıdır; üst üste
+// binip alttaki seçilemez olmasın diye dolu yere düşen monitör en sağa konur (kullanıcı: "iki monitor ust uste gorundu").
+function freeDesk(p, mons) {
+  const [x, y, w, hh] = p || [], r = { x: x || 0, y: y || 0, w: w || 1920, h: hh || 1080 };
+  const over = (a0, a1, b0, b1) => Math.min(a0 + a1, b0 + b1) - Math.max(a0, b0) > Math.min(a1, b1) / 4;
+  if (mons.length && (!p || mons.some((m) => over(r.x, r.w, m.desk.x, m.desk.w) && over(r.y, r.h, m.desk.y, m.desk.h)))) {
+    r.x = Math.max(...mons.map((m) => m.desk.x + m.desk.w)); r.y = 0;
+  }
+  return r;
+}
 function addMonitor() {
   const m = M(); const name = uniqueName(T("monitör"), monitorNames());
-  const right = m.monitors.length ? Math.max(...m.monitors.map((x) => x.desk.x + x.desk.w)) : 0;
-  m.monitors.push({ name, match: "", model: "", inputs: {}, force: null, desk: { x: right, y: 0, w: 1920, h: 1080 } });
+  m.monitors.push({ name, match: "", model: "", inputs: {}, force: null, desk: freeDesk(null, m.monitors) });
   S.sel = { t: "mon", name }; changed();
 }
 function addComputer() {
@@ -4248,10 +4257,8 @@ function detectCard() {
         h("td", {}, known ? h("span", { class: "muted" }, T("eşleşti: ") + known.name) :
           h("button", { class: "btn small", onclick: () => {
             const m = M(); const name = uniqueName(T("monitör"), monitorNames());
-            const right = m.monitors.length ? Math.max(...m.monitors.map((q) => q.desk.x + q.desk.w)) : 0;
-            const pos = x.position || [right, 0, 1920, 1080];
             m.monitors.push({ name, match: x.serial || "", model: x.model || "", inputs: {}, force: null,
-              desk: { x: x.position ? pos[0] : right, y: x.position ? pos[1] : 0, w: pos[2] || 1920, h: pos[3] || 1080 } });
+              desk: freeDesk(x.position, m.monitors) });
             S.sel = { t: "mon", name }; changed(); } }, T("Ekle")))));
     }
     card.append(tb, h("p", { class: "hint" }, T("“Şu an gösterdiği giriş” monitörün o anki kaynağıdır; bu bilgisayarın bağlı olduğu giriş olmayabilir. Bağlantıları monitörün panelinden seçin.")));
@@ -6249,13 +6256,10 @@ function wizCreate() {
   m.monitors = []; m.layouts = []; m.hotkeys = []; m.quick_switch = {};
   if (!m.shared_general) m.shared_general = {};
   const mons = (d.monitors || []).filter((x) => x.serial && !x.internal).slice().sort((a, b) => ((a.position || [0])[0]) - ((b.position || [0])[0]));
-  let right = 0;
   mons.forEach((x, i) => {
-    const pos = x.position || [right, 0, 1920, 1080];
     const inputs = {}; if (x.current) inputs[String(ch)] = x.current;
     m.monitors.push({ name: mons.length === 1 ? T("monitör") : T("monitör {0}", i + 1), match: x.serial, model: x.model || "", inputs, force: null,
-      desk: { x: pos[0], y: pos[1] || 0, w: pos[2] || 1920, h: pos[3] || 1080 } });
-    right = Math.max(right, pos[0] + (pos[2] || 1920));
+      desk: freeDesk(x.position, m.monitors) });
   });
   S.thisCh = ch; S.detect = d;
   if (d.screens && d.screens.length) applyDetectedScreens();
@@ -6426,10 +6430,8 @@ async function qsScan() {
   for (const x of (d.monitors || []).filter((q) => q.serial && !q.internal)) {
     let mon = m.monitors.find((q) => q.match && q.match === x.serial);
     if (!mon) {
-      const right = m.monitors.length ? Math.max(...m.monitors.map((q) => q.desk.x + q.desk.w)) : 0;
-      const pos = x.position || [right, 0, 1920, 1080];
       mon = { name: uniqueName(T("monitör"), monitorNames()), match: x.serial, model: x.model || "", inputs: {}, force: null,
-        desk: { x: x.position ? pos[0] : right, y: x.position ? pos[1] : 0, w: pos[2] || 1920, h: pos[3] || 1080 } };
+        desk: freeDesk(x.position, m.monitors) };
       m.monitors.push(mon); added++;
     }
     if (S.thisCh && x.current && !mon.inputs[String(S.thisCh)]) setMonInput(mon, S.thisCh, x.current);
@@ -6437,12 +6439,23 @@ async function qsScan() {
   toast(added ? T("{0} yeni monitör eklendi", added) : filled ? T("{0} monitörün seri numarası tarandı", filled) : T("Yeni monitör bulunamadı"), 4000);
   changed();
 }
+// Listedeki sıra = masadaki sıra (soldan sağa; alt altaysa üstten alta). ↑ ↓ iki monitörün çizimdeki yerini değiş tokuş eder.
+function monsInOrder() { return M().monitors.slice().sort((a, b) => (a.desk.x - b.desk.x) || (a.desk.y - b.desk.y)); }
+function swapMonitors(i, j) {
+  const l = monsInOrder(), [a, b] = [l[Math.min(i, j)].desk, l[Math.max(i, j)].desk];
+  for (const [p, s] of [["x", "w"], ["y", "h"]]) {
+    const [f, n] = a[p] <= b[p] ? [a, b] : [b, a], f0 = f[p], n0 = n[p];
+    n[p] = f0; f[p] = n0 >= f0 + f[s] ? n0 + n[s] - f[s] : n0;      // yan yana duranlar farklı boyda olsa da bitişik kalır
+  }
+  M().monitors = monsInOrder(); changed();
+}
 function qsMonitors() {
   const box = h("div", { class: "qsbody" }); const cs = comps();
   box.append(h("p", { class: "hint" }, T("Bilgisayarlar monitörlerin hangi girişine bağlı? Bu bilgisayarın girişi taramada okunur; diğerlerini siz seçin.")));
   const tb = h("table", { class: "t" }, h("tr", {}, h("th", {}, T("Monitör")), // 2.1-rc43 (kullanıcı: "seçim listesindeki portların Monitor portları olduğunu şık ve sade bir şekilde belirtelim")
     ...cs.map((c) => h("th", {}, qsKey(c.channel), " ", c.name, h("div", { class: "thsub" }, T("Monitörlere ait girişler")))), h("th", {}, "")));
-  for (const mon of M().monitors) {
+  const order = monsInOrder();
+  for (const [i, mon] of order.entries()) {
     const nm = h("input", { type: "text", value: mon.name, style: { width: "150px" }, onchange: (e) => {
       const v = e.target.value.trim(); if (!v || v === mon.name) return;
       if (monitorNames().includes(v)) { toast(T("Bu ad kullanılıyor")); renderPage(); return; }
@@ -6455,11 +6468,15 @@ function qsMonitors() {
       ...cs.map((c) => h("td", {}, h("select", { onchange: (e) => { setMonInput(mon, c.channel, e.target.value); changed(); } },
         h("option", { value: "" }, T("Bağlı değil")),
         INPUTS.map(([k, l]) => h("option", { value: k, selected: inputCode(mon.inputs[String(c.channel)]) === inputCode(k) ? "" : null }, l))))),
-      h("td", {}, h("button", { class: "btn small", title: T("Sil"), onclick: async () => {
-        if (await askConfirm(T(`“{0}” silinecektir.`, mon.name))) { deleteMonitor(mon.name); changed(); } } }, "🗑"))));
+      h("td", {}, h("div", { class: "row", style: { flexWrap: "nowrap", gap: "4px" } },
+        order.length > 1 ? [["↑", T("Yukarı"), i - 1, !i], ["↓", T("Aşağı"), i + 1, i === order.length - 1]].map(([s, t, to, off]) =>
+          h("button", { class: "btn small monmove", title: t, "aria-label": t + ": " + mon.name, disabled: off ? "" : null, onclick: () => swapMonitors(i, to) }, s)) : null,
+        h("button", { class: "btn small", title: T("Sil"), onclick: async () => {
+        if (await askConfirm(T(`“{0}” silinecektir.`, mon.name))) { deleteMonitor(mon.name); changed(); } } }, "🗑")))));
   }
   if (!M().monitors.length) tb.append(h("tr", {}, h("td", { colspan: cs.length + 2, class: "hint" }, T("Henüz monitör yok. Tarayın ya da elle ekleyin."))));
-  box.append(tb, h("div", { class: "row", style: { marginTop: "8px" } },
+  box.append(tb, order.length > 1 ? h("p", { class: "hint" }, T("Sıra, monitörlerin masada soldan sağa dizilişidir; ↑ ↓ çizimdeki yerlerini de değiştirir.")) : null,
+    h("div", { class: "row", style: { marginTop: "8px" } },
     h("button", { class: "btn small", onclick: qsScan }, T("Yeniden tara")),
     h("button", { class: "btn small", onclick: () => { addMonitor(); S.sel = null; } }, T("+ Monitör ekle")),
     h("span", { class: "hint" }, T("Yalnız diğer bilgisayara bağlı, burada görünmeyen monitörü elle ekleyin."))),

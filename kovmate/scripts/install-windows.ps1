@@ -330,9 +330,12 @@ function Invoke-Py {
 }
 
 # ---------------------------------------------------------------------------
-# Python 3.11+ bul; yoksa kur (winget varsa winget, yoksa python.org'dan)
+# Python: kurulum internete çıkmaz (kullanıcı: "kurulumda hic internete cikis yapmasin")
+# Kurulum paketinde runtime\python-win-amd64.zip var (Python + hidapi + cryptography; tools/make_runtime.py);
+# %LOCALAPPDATA%\kovmate\python'a açılır, sistemdeki Python'lara dokunulmaz.
 # ---------------------------------------------------------------------------
-$PyVersion = "3.13.13"
+$PrivPy = Join-Path $AppDir "python"
+$Runtime = Join-Path (Split-Path $PSScriptRoot) "runtime\python-win-amd64.zip"
 
 function Test-PythonExe($exe) {
     # 3.11+ ise sys.executable yolunu döndür, değilse $null
@@ -369,30 +372,24 @@ function Find-Python {
     return $null
 }
 
-function Install-Python {
-    if (Get-Command winget -ErrorAction SilentlyContinue) {
-        Say "    winget ile kuruluyor..." "    installing with winget..."
-        winget install -e --id Python.Python.3.13 --scope user --accept-package-agreements --accept-source-agreements
-        return
-    }
-    $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64" }
-    $url  = "https://www.python.org/ftp/python/$PyVersion/python-$PyVersion-$arch.exe"
-    $tmp  = Join-Path $env:TEMP "python-$PyVersion-$arch.exe"
-    Say "    winget yok; python.org'dan indiriliyor:" "    no winget; downloading from python.org:"
-    Write-Host "    $url"
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $ProgressPreference = "SilentlyContinue"   # PowerShell 5.1'de ilerleme çubuğu indirmeyi çok yavaşlatır
-    Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing
-    $sig = Get-AuthenticodeSignature $tmp
-    if ($sig.Status -ne "Valid" -or $sig.SignerCertificate.Subject -notlike "*Python Software Foundation*") {
-        Remove-Item $tmp -ErrorAction SilentlyContinue
-        throw $(if ($L -eq "en") { "Could not verify the signature of the downloaded Python installer ($($sig.Status)); installation stopped." } else { "İndirilen Python kurucusunun imzası doğrulanamadı ($($sig.Status)); kurulum durduruldu." })
-    }
-    Say "    imza doğrulandı (Python Software Foundation); kuruluyor (yönetici izni gerekmez)..." "    signature verified (Python Software Foundation); installing (no admin rights needed)..."
-    $instArgs = "/quiet InstallAllUsers=0 PrependPath=1 Include_launcher=1 InstallLauncherAllUsers=0 Include_test=0"
-    $p = Start-Process -FilePath $tmp -ArgumentList $instArgs -Wait -PassThru
-    Remove-Item $tmp -ErrorAction SilentlyContinue
-    if ($p.ExitCode -ne 0) { throw $(if ($L -eq "en") { "Python installation failed (exit code $($p.ExitCode))." } else { "Python kurulumu başarısız oldu (çıkış kodu $($p.ExitCode))." }) }
+function Test-PyReady($exe) {
+    # Python 3.11+ ve hidapi yükleniyorsa yolu, değilse $null
+    if (-not $exe -or -not (Test-Path -LiteralPath $exe)) { return $null }
+    $p = Test-PythonExe $exe
+    if (-not $p) { return $null }
+    try { & $p -c "import hid" 2>$null | Out-Null; if ($LASTEXITCODE -eq 0) { return $p } } catch { }
+    return $null
+}
+
+function Expand-Runtime {
+    # Yarım kalan açma çalışır sanılmasın: önce yan klasöre açılır, sonra adı değişir
+    $new = "$PrivPy.new"
+    foreach ($d in $new, $PrivPy) { if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force } }
+    New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($Runtime, $new)
+    Rename-Item -LiteralPath $new -NewName "python"
+    return (Test-PyReady (Join-Path $PrivPy "python.exe"))
 }
 
 # Kaldırma: kurulu programın kendi kaldırma komutu (yoksa paketteki) kullanılır
@@ -403,6 +400,7 @@ if ($Uninstall) {
     foreach ($pp in (Join-Path $SetDir "python-path.txt"), (Join-Path $AppDir "python-path.txt")) {
         if (-not $pyExe -and (Test-Path -LiteralPath $pp)) { $pyExe = Test-PythonExe ((Get-Content -LiteralPath $pp -Raw).Trim()) }
     }
+    if (-not $pyExe) { $pyExe = Test-PythonExe (Join-Path $PrivPy "python.exe") }
     if (-not $pyExe) { $pyExe = Find-Python }
     if (-not $pyExe) {
         Say "!! Python 3.11+ bulunamadı; kaldırma yapılamadı." "!! Python 3.11+ was not found; could not uninstall." Red
@@ -435,25 +433,26 @@ switch ($Cmp) {
 }
 Progress 5
 Write-Host "==> Python"
-$pyExe = Find-Python
-if (-not $pyExe) {
-    Say "    Python 3.11+ bulunamadı, kuruluyor..." "    Python 3.11+ not found, installing..." Yellow
+# Kurulu kovmate'in çalışan Python'u değişmez; yoksa paketteki, o da çalışmazsa bilgisayardaki (hidapi'si olan) Python
+$pyExe = Test-PyReady (Join-Path $PrivPy "python.exe")
+foreach ($pp in (Join-Path $SetDir "python-path.txt"), (Join-Path $AppDir "python-path.txt")) {
+    if (-not $pyExe -and (Test-Path -LiteralPath $pp)) { $pyExe = Test-PyReady ((Get-Content -LiteralPath $pp -Raw).Trim()) }
+}
+if (-not $pyExe -and (Test-Path -LiteralPath $Runtime)) {
+    Say "    paketteki Python kuruluyor (internet gerekmez)..." "    installing the Python in the package (no internet needed)..."
     Progress 8
-    try {
-        Install-Python
-    } catch {
-        Say "`n!! Python otomatik kurulamadı: $($_.Exception.Message)" "`n!! Could not install Python automatically: $($_.Exception.Message)" Red
-        Say "   Elle kurun: https://www.python.org/downloads/windows/ adresinden" "   Install it by hand: from https://www.python.org/downloads/windows/"
-        Say "   'Windows installer (64-bit)' dosyasını indirip çalıştırın; ilk ekranda" "   download and run the 'Windows installer (64-bit)'; on the first screen"
-        Say "   'Add python.exe to PATH' kutusunu işaretleyin. Sonra bu betiği yeniden çalıştırın." "   tick 'Add python.exe to PATH'. Then run this script again."
-        exit 1
+    try { $pyExe = Expand-Runtime } catch { Write-Host "    $($_.Exception.Message)" }
+    if (-not $pyExe) { Say "    paketteki Python çalıştırılamadı; bilgisayardaki aranıyor" "    the Python in the package could not run; looking for one on this computer" Yellow }
+}
+if (-not $pyExe) { $pyExe = Test-PyReady (Find-Python) }
+if (-not $pyExe) {
+    if (Test-Path -LiteralPath $Runtime) {
+        Say "!! Python çalıştırılamadı. Güvenlik yazılımı şu dosyayı engelliyor olabilir: $PrivPy\python.exe" "!! Python could not be started. Security software may be blocking this file: $PrivPy\python.exe" Red
+    } else {
+        Say "!! Bu paket yalnız kurulu kovmate'i günceller, içinde Python yok." "!! This package only updates an installed kovmate; it does not contain Python." Red
+        Say "   İlk kurulum için adı kovmate-setup ile başlayan paketi kullanın." "   For a first installation use the package whose name starts with kovmate-setup."
     }
-    $pyExe = Find-Python
-    if (-not $pyExe) {
-        Say "!! Python kuruldu ama bulunamadı. PowerShell penceresini kapatıp açın ve" "!! Python was installed but cannot be found. Close and reopen the PowerShell window and" Red
-        Say "   bu betiği yeniden çalıştırın." "   run this script again."
-        exit 1
-    }
+    exit 1
 }
 Progress 30
 $pywExe = Join-Path (Split-Path $pyExe) "pythonw.exe"
@@ -476,22 +475,6 @@ if ($Installed -and $Cmp -ne "same" -and $tomls.Count -gt 0) {
         if (Test-Path -LiteralPath $sj) { Copy-Item -LiteralPath $sj -Destination $bk; break }
     }
     Say "    yapılandırma yedeklendi: $bk" "    config backed up: $bk"
-}
-
-Progress 35
-Say "==> hidapi paketi kuruluyor" "==> Installing the hidapi package"
-# hidapi zaten kuruluysa internet şart değil (kapalı ağ): güncellemede pip'e hiç gidilmez
-Invoke-Py -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('hid') else 1)"
-$hidOk = ($LASTEXITCODE -eq 0)
-if ($hidOk -and $env:KOVMATE_UPDATE) {
-    Say "    zaten kurulu" "    already installed"
-    $global:LASTEXITCODE = 0
-} else { Invoke-Py -m pip install --user --upgrade hidapi }
-if ($LASTEXITCODE -ne 0 -and $hidOk) {
-    Say "    yenilenemedi (internet yok); kurulu olan kullanılıyor" "    could not upgrade (no internet); using the installed one"
-} elseif ($LASTEXITCODE -ne 0) {
-    Say "!! hidapi kurulamadı (pip). İnternet/proxy erişimini kontrol edin." "!! Could not install hidapi (pip). Check internet/proxy access." Red
-    exit 1
 }
 
 Progress 52

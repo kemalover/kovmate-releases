@@ -262,8 +262,12 @@ if echo "${XDG_CURRENT_DESKTOP:-}" | grep -qi gnome || command -v gnome-shell > 
     fi
   done
   cp "$EXT_SRC"/* "$EXT_DIR/"
-  python3 -c "import gi; from gi.repository import Gio" 2>/dev/null || [ -n "${KOVMATE_UPDATE:-}" ] || \
-    sudo apt-get install -y python3-gi
+  # kurulum internete çıkmaz; GNOME masaüstünde python3-gi hazır gelir
+  python3 -c "import gi; from gi.repository import Gio" 2>/dev/null || \
+    say "!! python3-gi paketi yok; ekran kenarı ve kısayollar bu paketle çalışır. Kurmak için:
+     sudo apt install python3-gi" \
+"!! The python3-gi package is missing; screen edges and shortcuts need it. To install it:
+     sudo apt install python3-gi"
   if gnome-extensions enable "$EXT_UUID" 2>/dev/null; then
     say "    eklenti etkinleştirildi" "    extension enabled"
   else

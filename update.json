@@ -1,10 +1,10 @@
 {
  "version": "26.12",
- "built": "2026-12-28T08:00:44Z",
+ "built": "2026-12-28T09:00:38Z",
  "date": "2026-12-26",
  "zip": {
   "file": "archive/kovmate-v26.12.zip",
-  "sha256": "05acc809ceefc805f0c6a854b60b11acadd007a501c6eb0f7d943a3eaa45c92a"
+  "sha256": "b9e5d3c087a82fb624d8efb276d1e78f30d59260464d8135844057b1807b6985"
  },
  "changes": {
   "tr": [
@@ -42,7 +42,10 @@
    "Dil, güncelleme ve ortak klasör artık her bilgisayarın kendi uygulama ayarı; hemen kaydedilir, eski değerler kendiliğinden taşınır (bütün bilgisayarları güncelleyin)",
    "Windows'ta ara sıra çıkan \"Önizleme hatası\" düzeldi",
    "Günlüklerde Kopyala yalnız görünen satırları, Tümünü kopyala bütün kayıtları alır; işlem günlüğünde satır sayısı seçilir",
-   "Aktar ortak klasör olmadan da çalışır (yer sorulur ya da iner); hazır monitör düzenlerinin simgeleri renkli"
+   "Aktar ortak klasör olmadan da çalışır (yer sorulur ya da iner); hazır monitör düzenlerinin simgeleri renkli",
+   "Kurulum internete çıkmaz: Python kurulum paketinin içinde, kapalı ağdaki bilgisayara da kurulur",
+   "Aynı konumda algılanan monitörler çizimde üst üste binmez, yan yana durur",
+   "Masamı düzenle › Monitörler'de ↑ ↓ ile monitörlerin sırası ve çizimdeki yeri değişir"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -79,13 +82,16 @@
    "Language, updates and the shared folder are now app settings of each computer; saved right away, old values are moved automatically (update all computers)",
    "Fixed an occasional \"Preview error\" on Windows",
    "In the logs, Copy takes only the lines shown and Copy all takes every entry; the activity log has a line count option",
-   "Export also works without a shared folder (asks where to save, or downloads); monitor presets have coloured icons"
+   "Export also works without a shared folder (asks where to save, or downloads); monitor presets have coloured icons",
+   "Setup never connects to the internet: Python is in the setup package, so it also installs on a computer in a closed network",
+   "Monitors detected at the same position no longer overlap in the drawing; they are placed side by side",
+   "Arrange my desk › Monitors: ↑ ↓ change the order of the monitors and their place in the drawing"
   ]
  },
  "files": {
   "folder": "kovmate",
   "sha256": {
-   "data/BUILD": "99cad16dfdc8466bf7955d27a92832adff734502199c21bdddcfcb31e9637fe1",
+   "data/BUILD": "d1f430d28cb1a7c5ce9a09463dc3da7bf339085e0ea3bec5edf89d4c1000055b",
    "data/VERSION": "ecded27a6c811c2baef137a0bf34628bfdfe5b3ab91c4d967439de17d3bf6cdf",
    "data/gnome-extension/kovmate@local/extension.js": "c33ae577b430c3074475f846f911fa7fd81d74595045776c0c39146b42117841",
    "data/gnome-extension/kovmate@local/metadata.json": "f828f70139e577a39e62dd36a237f0af4546405a2c27f419bb63d154c535006e",
@@ -100,19 +106,19 @@
    "data/icons/kovmate-logo-text-dark.svg": "da147744cff5bd45b3540d213f2e1304bb68754ec591cac3bcef6a3ab9decf8e",
    "data/icons/kovmate-logo-text.svg": "79feabf6846036e2f90b81616815a8b6ef80b273f9bae6a2a0bd517cc61ea113",
    "data/icons/kovmate-logo.svg": "ead100827c9dd7ed9cd5215dbb59ab84a7fd129f8e22109645351d87433b7981",
-   "data/install.html": "1380c2814c93ce6cfb3a67c3ae4a3f5ec545ba47e42825a938b779db3dac9eab",
-   "data/lang.tr_en.json": "657baafd344e6b35ad87dd651684eb497cc30f934bbe7b4bc65430fb43c84f9a",
+   "data/install.html": "154790d2cfc6d2c99c586a8df1bb3f28d97114d60d473934b3783acdc423de11",
+   "data/lang.tr_en.json": "d4b6448efaa6f83940d56df6f3811af197385392713cb1b8684fed38f0399a63",
    "data/linux/60-kovmate-i2c.rules": "d31d7aace6cd12cf4b2f1df38193c36b60dc7039cfabc76c87db01c4714c65d6",
    "data/linux/70-kovmate.rules": "664f56a9bbc652d96bd8788e0c9300af418fb648ac225b23f55eb1b27624dfe2",
    "data/linux/kovmate-setup.desktop": "f919c5082995814513e2eadbd764afbfc572b75b9169e1a126035e15426ce988",
    "data/linux/kovmate-uninstall.desktop": "c4ec65623b9b9398e0040c37ada7d6ebe08035016c158cb1e781ac4ad7fd6ad2",
    "data/linux/kovmate.service": "1718f9883863da1e2e83ea02b10c6d169ceeeef9e9e775b2187f8f8918a69437",
-   "data/setup_ui.html": "10b3069665a5a908068ec90ade6a941dc0a1819cb38ba5fbc360fca0cafad92d",
+   "data/setup_ui.html": "b884a7f4e24ab6eacc3d3ab58bc9d5516921b18003850fc8b7bb6b6bd4fd818f",
    "data/ui_layout.js": "4b26a1bf71fed55698ec037019a064f5adb4651dfb778f59d9de5314bcb49b15",
-   "scripts/install-linux.sh": "72f66ccd0f2b0c6d018c8b45e37d8b82b3bd7c4e5ea37578aa6a7301fd41a031",
-   "scripts/install-windows.ps1": "7f46d4d2c7dececd7836381726167b9380f2ef276ba99c6415abaf09e03d1168",
+   "scripts/install-linux.sh": "546ef92c2fe3aee2db0ded6d82fd167fefc4b8e7483078a3bf5abfd2d141eba0",
+   "scripts/install-windows.ps1": "dc92190cadf9b50eec1f827829e486335afaff76a200e76387637ced388bddbb",
    "scripts/install_server.py": "bc8a892cf3dd54c56204bbf0206e7f4692335c762655de650cea61690caf3ff0",
-   "scripts/kovmate.py": "218c1f3d67796689083ac57ca6b7995b9ac046dfd388d7a19ed9330e4256f38c",
+   "scripts/kovmate.py": "b67cbf759268df36e02d977039165b01a8dc91eecde0785941f6c491b3f29b61",
    "scripts/kovmate_brief.py": "f526f7020f94e42abc5f9137518317a24b5dddf13079c75b7746d7d8d2f831fd",
    "scripts/kovmate_clipboard.py": "78d4f495659ab3f276486c67ee0f041a1cfafe36c7296ecb3f2080a0f049046d",
    "scripts/kovmate_history.py": "ee690b948494102952c4ff03a6251ebd6d1f72b78edfe083747ef178feccfcda",
@@ -121,8 +127,12 @@
    "scripts/kovmate_profile.py": "a26613ca9b2520e9b3e71309676b5972eb5b430182441c7c54483b425c0284ae",
    "scripts/kovmate_setup.py": "7487590a95f27cccff58d318870350598c17d691f1bcc277c639361e0ba5ab19",
    "scripts/kovmate_shared.py": "4f4018eed4495793d6f3081633a094b3108520e92ea9e95677186b492bbbb380",
-   "scripts/kovmate_update.py": "59b1028f54b3d016120c27ea1148cdc37186d75d301f8b896d3ca4758d6f8571"
+   "scripts/kovmate_update.py": "0080ae1a49bfb5f11bd51f4f6da2fd35cbe4f92e1c1616062fa3ebd3fe98b2dd"
   }
+ },
+ "setup": {
+  "file": "setup/kovmate-setup-v26.12.zip",
+  "sha256": "fe3efa61c8b414d97e81130d392ae2b57bb649a56769fb5af8e3d54c41b150bf"
  },
  "method": "zip",
  "versions": [
