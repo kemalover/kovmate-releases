@@ -11,7 +11,6 @@ kısayollar, Hızlı Geçiş tuşları) tek bir modelde tutar. Bu dosya:
   - bu bilgisayarın config'ini kaydeder (eskisi config_<Ad>.toml.bak olur).
 """
 
-import contextlib
 import copy
 import datetime
 import hashlib
@@ -1060,7 +1059,7 @@ def stamped_local(model, channel, this_ch, assign=False):
 # doğrulama
 # ---------------------------------------------------------------------------
 
-def check_text(text, shared=None):
+def check_text(text, shared=None, here=True):
     """Üretilen config'i (varsa ortak dosyayla birlikte) servisin kendi denetimiyle doğrular.
     Dönüş: (geçerli mi, çıktı)."""
     d = tempfile.mkdtemp(prefix="kovmate-setup-")
@@ -1071,10 +1070,9 @@ def check_text(text, shared=None):
         if shared is not None:
             with open(os.path.join(d, core.SHARED_FILE), "w", encoding="utf-8") as f:
                 f.write(shared)
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            rc = core.config_check(path, history=False)
-        out = buf.getvalue().replace(os.path.join(d, ""), "")
+        lines = []
+        rc = core.config_check(path, history=False, say=lines.append, here=here)
+        out = "".join(x + "\n" for x in lines).replace(os.path.join(d, ""), "")
         return rc == 0, out
     finally:
         import shutil
@@ -1444,7 +1442,7 @@ def preview(model, this_ch=None):
                                "file": _safe_computer_file(model, c),
                                "errors": locate_errors(chk, "", shared)}
             continue
-        ok, out = check_text(text, shared)
+        ok, out = check_text(text, shared, here=int(ch) == int(this_ch))
         # o bilgisayarın config_<Ad>.toml'u hiç okunmadıysa ve burada da tasarlanmadıysa (bölge yok),
         # üretilen dosya oradaki gerçek ayarların yerine geçer: indirilmesine izin verilmez
         known = (int(ch) == int(this_ch) or c.get("base_hash") is not None
@@ -1600,6 +1598,41 @@ def clean_ui_sizes(v):
 def app_prefs(d):
     """Sayfanın uygulama ayarları; dil, güncelleme ve ortak klasör henüz taşınmadıysa da geçerli değerleriyle."""
     return dict({k: v for k, v in core.local_settings(d).items() if k not in core.APP_KEYS}, **core.app_settings(d))
+
+
+def pref_text(k, v, old=None):
+    """Değişen uygulama ayarının işlem günlüğündeki yazılışı (kullanıcı: "“Sayfa düzeni: Ayarlar → Sekmeli” biçiminde yazılsın")."""
+    if k == "ui_sizes":
+        return T("pencere ve panel boyutları varsayılana döndü")
+    if k == "page_layout":
+        kind = {"tabs": T("Sekmeli"), "page": T("Tek sayfa")}
+        pages = {"quick": T("Masamı düzenle"), "clipboard": T("Uçan pano"), "overview": T("Bilgisayarlar ve Monitörler"), "settings": T("Davranış"),
+                 "save": T("Dosyalar ve Aktarma"), "zones": T("Kenar ve köşeler"), "keys": T("Klavye ve Fare"), "service": T("Servis ve Tanılama"),
+                 "prefs": T("Ayarlar"), "about": T("Hakkında")}
+        old = old if isinstance(old, dict) else {}
+        new = v if isinstance(v, dict) else {"*": v} if v else {}
+        diff = [(p, x) for p, x in new.items() if x != old.get(p) and (p != "*" or len(new) == 1)]
+        return T("Sayfa düzeni") + ": " + (", ".join((pages.get(p, p) + " → " if p != "*" else "") + kind[x] for p, x in diff)
+                                           or T("varsayılan"))
+    names = {"theme": T("Tema"), "color_theme": T("Renk teması"), "ui_level": T("Görünüm"), "keys_layout": T("Tuş düzeni"), "log_days": T("Günlük saklama"),
+             "language": T("Dil"), "shared_folder": T("Ortak klasör"),
+             "shared_folder_enabled": T("Ortak klasör kullanımı"), "update_source": T("Güncelleme kaynağı"), "update_mode": T("Güncelleme"),
+             "update_period": T("Otomatik denetim aralığı")}
+    values = {"light": T("açık renk"), "dark": T("koyu renk"), "system": T("sisteme uyar"), "simple": T("Basit"), "advanced": T("Gelişmiş"), "frames": T("Çerçeveler"),
+              "table": T("Tablo"), "tr": "Türkçe", "en": "English", "manual": T("Elle"), "auto": T("Otomatik"), "internet": T("İnternet"),
+              "lacivert": T("Lacivert"), "grafit": T("Grafit"), "okyanus": T("Okyanus"), "orman": T("Orman"), "mor": T("Mor"), "gul": T("Gül"), "bordo": T("Bordo"),
+              "bakir": T("Bakır"), "kum": T("Kum"), "turkuaz": T("Turkuaz"), "kutup": T("Kutup"), "mono": T("Siyah-beyaz")}
+    if k == "shared_folder_enabled":
+        text = T("kapalı") if v is False else T("açık")
+    elif v is None or v == "":
+        text = T("varsayılan") if k != "shared_folder" else T("kaldırıldı")
+    elif k == "log_days":
+        text = T("Sınırsız") if v < 0 else T("günlük tutulmaz") if v == 0 else T("{0} gün").format(v)
+    elif k == "update_period":
+        text = T("{0} dakika").format(v)
+    else:
+        text = str(v) if k == "shared_folder" else values.get(str(v).replace("-tone", ""), str(v))
+    return names.get(k, k) + ": " + text
 
 
 def load_state(cfg_path):
@@ -1777,7 +1810,7 @@ def save_this(cfg_path, model, channel, restart=False):
                 text = old
         if text is None:
             text, _ = stamped_local(model, c["channel"], ch, assign=True)
-        ok, out = check_text(text, shared)
+        ok, out = check_text(text, shared, here=c["channel"] == ch)
         if not ok:
             return {"ok": False, "check": out, "file": fname}
         if c["channel"] == ch:
@@ -2417,10 +2450,7 @@ def system_info(cfg_path):
     except Exception:
         info["history_dir"], info["history_count"] = None, 0
     try:
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            rc = core.config_check(cfg_path, quiet=True, history=False)
-        info["config_ok"] = rc == 0
+        info["config_ok"] = core.config_check(cfg_path, quiet=True, history=False, say=lambda s: None) == 0
     except Exception:
         info["config_ok"] = False
     return info
@@ -3375,7 +3405,7 @@ class SetupServer:
                     prefs["log_days"] = -2
                 if not -1 <= prefs["log_days"] <= 3650:
                     raise SetupError(T("geçersiz değer: {0}").format(req["prefs"]["log_days"]))
-            asked = dict(prefs)
+            asked, before = dict(prefs), core.local_settings(self.cfg_dir)
             upd = {k[7:]: prefs.pop(k) for k in [k for k in prefs if k.startswith("update_")]}
             if not upd.get("source"):
                 upd.pop("source", None)                 # adres silinince son kaynak geçerli kalır
@@ -3397,9 +3427,7 @@ class SetupServer:
             elif "ui_sizes" in prefs and prefs["ui_sizes"] is not None or set(asked) in ({"log_order"}, {"home_items"}):
                 pass  # boyut sürüklemeleri, günlük sırası ve Ana sayfa düğmeleri işlem kaydını doldurmasın; yalnız sıfırlama yazılır
             elif asked:
-                self.log("prefs", ", ".join(
-                    (f"{k} = {v}" if k != "ui_sizes" else T("pencere ve panel boyutları varsayılana döndü"))
-                    for k, v in asked.items()))
+                self.log("prefs", ", ".join(pref_text(k, v, before.get(k)) for k, v in asked.items()))
             return {"prefs": app_prefs(self.cfg_dir)}
         if path == "/api/activity":
             act = Activity(self.cfg_dir)

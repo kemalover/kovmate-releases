@@ -391,7 +391,7 @@ açılıp kapanır; menü, altındaki « düğmesiyle gizlenir.
 | Sistem | Servis ve Tanılama › Servis | Durum; başlat, durdur, yeniden başlat; açılışta başlatmayı aç/kapat; **Canlı günlük** düğmesi Günlükler → Servis günlüğü sekmesini açar |
 | Sistem | Servis ve Tanılama › Tanılama | Gruplar: **Rapor ve donanım**, **Klavye ve fare testleri**, Gelişmiş görünümde **Geliştirici araçları**. **Tam tanı** (her şeyi denetleyip raporu günlük klasörüne yazar) ve **Tanı paketini indir (zip)** / **Tek dosya olarak indir (.md)** / **Panoya kopyala (.md)**, dosya gönderilemiyorsa **Kısa tanı**, bkz. [Günlük klasörü ve tam tanı](#tani); bu bilgisayarın donanımı; Hızlı Geçiş testi ve klavye takibi testi (isteğe bağlı olarak servis test süresince durdurulup sonra başlatılır). Gelişmiş görünümde ayrıca: yapılandırma denetimi, cihazları ve monitörleri listele, bir monitörün girişini değiştir, monitör tanısı (Linux), canlı imleç konumu, tuşları serbest bırak, **Terminal** (kovmate komutlarını art arda yazıp çalıştırma, ↑/↓ önceki komutlar, Ctrl+C / Durdur; altında komut satırı karşılıkları) |
 | Sistem | Ayarlar | **Görünüm** (dil, açık/koyu/sistem, görünüm Basit/Gelişmiş, renk teması, pencere ve panel boyutları: sürüklenerek değiştirilen genişlik ve yükseklikler sonraki açılışta da kalır; “Varsayılan boyutlara dön”), **Ortak klasör** (bkz. [Uçan pano](#ucan-pano)), **Uygulama ayarlarını aktar** (dil, güncelleme kaynağı ve aralığı, tema, görünüm, sayfa düzenleri, pencere boyutları ve Sık kullanılanlar başka bilgisayara dosyayla taşınır; masanızın yapılandırması **Dosyalar ve Aktarma** sayfasından) |
-| Sistem | Servis ve Tanılama › Günlükler | **Servis günlüğü** (son N satır, canlı; **Temizle** yalnız pencereyi boşaltır, Windows'ta **Sil** geçmişi siler; Linux'ta günlüğü journald tutar) ve **İşlem günlüğü** (uygulamadan yapılan her işlem: komutlar, kaydetme, içe aktarma, indirme, elle düzenleme, geçmiş işlemleri; ayrıntı için satıra tıklanır) sekmeleri; sağda **Günlük ayarları**. İşlem tablosunun sütunları başlıktaki çizgiden sürüklenerek genişler. İkisi de açıkken kendiliğinden yenilenir; **Yenile** hemen yeniler; **Seçenekler ▾** menüsünde **↓ Yeni üstte / ↑ Yeni altta** sırayı değiştirir ve seçim hatırlanır. Pencere büyütülünce bütün işlemler görünür |
+| Sistem | Servis ve Tanılama › Günlükler | **Servis günlüğü** (son N satır, canlı; **Temizle** yalnız pencereyi boşaltır, Windows'ta **Sil** geçmişi siler; Linux'ta günlüğü journald tutar) ve **İşlem günlüğü** (uygulamadan yapılan her işlem: komutlar, kaydetme, içe aktarma, indirme, elle düzenleme, geçmiş işlemleri; ayrıntı için satıra tıklanır) sekmeleri; sağda **Günlük ayarları**. İşlem tablosunun sütunları başlıktaki çizgiden sürüklenerek genişler. İkisi de açıkken kendiliğinden yenilenir; **Yenile** hemen yeniler; **Seçenekler ▾** menüsünde **↓ Yeni üstte / ↑ Yeni altta** sırayı değiştirir ve seçim hatırlanır. İşlem günlüğü son 10 işlemi gösterir, büyütülünce hepsini; **Seçenekler ▾ → Satır** ile sayı seçilir (10, 50, 100, 300, Tümü). Sorun bildirirken az satır seçip **Kopyala** deyin |
 | Sistem | Hakkında | Sürüm, işletim sistemi (sürüm ve derleme numarasıyla), **Güncelle** (yeni sürüme bakar, varsa kurar), yanındaki ⚙ ile güncelleme ayarları (kaynak, elle / otomatik; bkz. [Güncelleme](#guncelleme)), sürüm sayfası ve GitHub adresi, kaldırma yolu; Gelişmiş görünümde ayrıca **Kurulum ayrıntıları** düğmesi (yanda açılır: klasörler ve dosyalar ağaç olarak; dosya adına tıklayınca dosya gezgini açılır) |
 
 **Görünüm** (Sistem → Ayarlar ya da menünün altındaki bağlantı): **Basit / Gelişmiş**. Yalnız ne kadarının
@@ -410,7 +410,7 @@ Monitör ve cihaz komutları **kaydedilmiş** yapılandırmayı kullanır; kayde
 varsa sayfada uyarı çıkar. Aynı anda tek komut çalışır. Çıktı konsollarında satırlar düzeye göre
 renklidir (bilgi normal, uyarı sarı, hata kırmızı, ayrıntı/debug soluk). Her günlük penceresinin üst satırı
 aynıdır: solda başlık, **● Canlı** (yanında son yenileme saati) ve **Seçenekler ▾**; sağda pencereye
-göre **Kopyala**, **Yenile**, **Temizle** (yalnız pencereyi boşaltır, kayıt silinmez) ve **Sil** (kaydın geçmişini siler,
+göre **Kopyala** (günlüklerde yalnız görünen satırlar), **Tümünü kopyala** (filtreye ve satır sayısına bakmadan bütün kayıtlar), **Yenile**, **Temizle** (yalnız pencereyi boşaltır, kayıt silinmez) ve **Sil** (kaydın geçmişini siler,
 önce sorar). Seçenekler menüsünde filtre (metin kutusu ve renklerin açıklaması da olan **Bilgi / Uyarı / Hata / Ayrıntı**
 düğmeleri; işlem günlüğünde Tümü / Başarılı / Hatalı), satır sayısı ve sıra bulunur; seçim yapılınca açık kalır. Filtre
 etkinken düğme renklenir ve seçileni yazar, **Filtreyi temizle** hepsini geri açar. Sistem → Servis ve Tanılama → Günlükler → Günlük ayarları işlem
@@ -516,8 +516,10 @@ Bilgisayarlarda ortak klasör yazılıysa yapılandırmayı dosya kopyalamadan t
 
 - **Ortak klasöre gönder:** kaydedilmiş yapılandırmayı klasöre koyar. **Ortak klasöre de kaydet** seçilirse Kaydet'ten sonra kendisi gider.
 - **Elle dışa aktarma** (yapılandırma yedeği, düzen, zip) dosyayı ortak klasörün `kovmate-export` alt klasörüne yazar; isterseniz bu bilgisayara da indirirsiniz.
-  Ortak klasör yoksa ya da ulaşılamıyorsa dosya eskisi gibi indirilir.
+  Klasöre ulaşılamıyorsa dosya indirilir.
 - **Günlükler:** Sistem → Servis ve Tanılama → Günlükler'de **Aktar** günlüğün o anki hâlini aynı alt klasöre kopyalar (dosya adında bilgisayarın adı vardır).
+- Ortak klasör ayarlı değilse aktarırken dosyanın yeri sorulur; tarayıcı soramıyorsa dosya indirme klasörüne iner. Aktarma düğmesinin üzerine gelince
+  nereye aktarılacağı görünür.
   Tanılama'daki tanı dosyaları (zip, .md) da oraya gider. Bu dosyaları klasörü gören herkes okuyabilir.
 - Diğer bilgisayarda kovmate açılınca **Yeni yapılandırma var** görünür. **Farkları gör ve al** nelerin değişeceğini gösterir; **Al**'a basmadan hiçbir şey
   değişmez. Önceki yapılandırma Yapılandırma geçmişinde kalır.

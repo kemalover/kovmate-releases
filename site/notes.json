@@ -102,7 +102,10 @@
    "Türkçe metinlerde config yerine yapılandırma; masanızın yapılandırması ile uygulama ayarları ayrı adlarla; Profil sayfası artık Dosyalar ve Aktarma",
    "Terminal, Geliştirici araçları'nda kendi sekmesinde",
    "Yapılandırma yalnız Dosyalar ve Aktarma sayfasından, uygulama ayarları yalnız Ayarlar'dan aktarılır; Dosyalar ve Aktarma Basit görünümde de menüde",
-   "Dil, güncelleme ve ortak klasör artık her bilgisayarın kendi uygulama ayarı; hemen kaydedilir, eski değerler kendiliğinden taşınır (bütün bilgisayarları güncelleyin)"
+   "Dil, güncelleme ve ortak klasör artık her bilgisayarın kendi uygulama ayarı; hemen kaydedilir, eski değerler kendiliğinden taşınır (bütün bilgisayarları güncelleyin)",
+   "Windows'ta ara sıra çıkan \"Önizleme hatası\" düzeldi",
+   "Günlüklerde Kopyala yalnız görünen satırları, Tümünü kopyala bütün kayıtları alır; işlem günlüğünde satır sayısı seçilir",
+   "Aktar ortak klasör olmadan da çalışır (yer sorulur ya da iner); hazır monitör düzenlerinin simgeleri renkli"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -136,7 +139,10 @@
    "Your desk's config and the app settings now have separate names and backups; the Profile page is now Files and Transfer",
    "The terminal has its own tab in Developer tools",
    "The config is transferred only on the Files and Transfer page and the app settings only in Settings; Files and Transfer is in the Simple menu too",
-   "Language, updates and the shared folder are now app settings of each computer; saved right away, old values are moved automatically (update all computers)"
+   "Language, updates and the shared folder are now app settings of each computer; saved right away, old values are moved automatically (update all computers)",
+   "Fixed an occasional \"Preview error\" on Windows",
+   "In the logs, Copy takes only the lines shown and Copy all takes every entry; the activity log has a line count option",
+   "Export also works without a shared folder (asks where to save, or downloads); monitor presets have coloured icons"
   ]
  }
 }

@@ -181,8 +181,8 @@ def report(core, cfg_path, minutes=30, now=None):
     if not os.path.exists(cfg_path):
         found.append(T("Bu bilgisayarda henüz yapılandırma yok; uygulamada Masamı kur ile oluşturun"))
     else:
-        rc, text = _quiet(core.config_check, cfg_path, history=False)
-        lines = text.splitlines()
+        lines = []
+        rc = core.config_check(cfg_path, history=False, say=lines.append)
         if rc:
             found += [x.strip() for x in lines if x.strip()][:3]
         else:

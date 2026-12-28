@@ -5524,44 +5524,46 @@ class LogMark:
                            f"-o cat | tail -n {limit} | sed 's/^/    /'", shell=True)
 
 
-def config_check(cfg_path, quiet=False, history=True):
-    """config'i doğrular; geçerliyse 0. quiet değilse özet yazar."""
-    out = (lambda *a: None) if quiet else print
+def config_check(cfg_path, quiet=False, history=True, say=print, here=True):
+    """config'i doğrular; geçerliyse 0. quiet değilse özet yazar.
+    say: satırları alan işlev. Ayar sunucusu çıktıyı bununla toplar; sys.stdout'u değiştirmek süreç geneline işler,
+    aynı anda çalışan iki istek birbirinin yazısını karıştırır. here=False: başka bir bilgisayarın yapılandırması."""
+    out = (lambda *a: None) if quiet else say
     if not os.path.exists(cfg_path):
-        print(T('HATA: yapılandırma dosyası yok: {0}').format(cfg_path))
+        say(T('HATA: yapılandırma dosyası yok: {0}').format(cfg_path))
         return 1
     lvl = logging.root.manager.disable
     logging.disable(logging.CRITICAL)
     try:
         cfg = load_config(cfg_path)
     except Exception as e:  # TOML sözdizimi hatası satır/sütun bilgisini içerir
-        print(T('HATA: yapılandırma okunamadı: {0}').format(e))
+        say(T('HATA: yapılandırma okunamadı: {0}').format(e))
         return 1
     finally:
         logging.disable(lvl)
     try:
         hks = parse_hotkeys(cfg.get("hotkeys", []), cfg)
     except SystemExit as e:
-        print(T('HATA: {0}').format(e))
+        say(T('HATA: {0}').format(e))
         return 1
     try:   # gerçek monitörler bilinmediğinden 4 sanal monitörle denetlenir
         zones = build_zones(cfg["zones"], [(i * 1920, 0, 1920, 1080) for i in range(4)], cfg)
     except (KeyError, ValueError, TypeError) as e:
-        print(T('HATA: bölge tanımı: {0}').format(e))
+        say(T('HATA: bölge tanımı: {0}').format(e))
         return 1
     try:
         active = active_channels(cfg)
         disp, layouts, quick = parse_display_config(cfg)
     except ValueError as e:
-        print(T('HATA: {0}').format(e))
+        say(T('HATA: {0}').format(e))
         return 1
     mode = str(cfg.get("quick_switch_mode", "control")).lower()
     if mode not in ("native", "control"):
-        print(T('HATA: quick_switch_mode = {0!r} geçersiz; "native" veya "control" olmalı').format(mode))
+        say(T('HATA: quick_switch_mode = {0!r} geçersiz; "native" veya "control" olmalı').format(mode))
         return 1
     bad = [d for d in cfg.get("quick_switch_devices", []) if d not in ("keyboard", "mouse")]
     if bad:
-        print(T('HATA: quick_switch_devices içinde geçersiz değer: {0}').format(bad))
+        say(T('HATA: quick_switch_devices içinde geçersiz değer: {0}').format(bad))
         return 1
     this_ch = cfg.get("this_channel")
     out(T('Yapılandırma geçerli ({0}): {1} bölge, {2} kısayol, bu bilgisayar kanal {3}').format(cfg_path, len(zones), len(hks), this_ch))
@@ -5577,7 +5579,7 @@ def config_check(cfg_path, quiet=False, history=True):
         out(T("  bu bilgisayar dizüstü: harici monitör çıkarılınca ve alıcı takılı değilken denetlendi"))
         for zn, msg in laptop_checks(cfg["zones"], cfg.get("screen_defs", []), cfg):
             out(T('  UYARI: dizüstü: {0}').format(T("bölge '{0}': {1}").format(zn, msg) if zn is not None else msg))
-    if this_ch and any(str(c.get("channel")) == str(this_ch) for c in cfg.get("computer_defs") or []):
+    if here and this_ch and any(str(c.get("channel")) == str(this_ch) for c in cfg.get("computer_defs") or []):
         ff = detect_form_factor()
         if ff.get("value") and (ff["value"] == "laptop") != is_laptop(cfg, this_ch):
             out(T("  not: bu bilgisayar {0} görünüyor ({1}); yapılandırmada {2}. kovmate uygulaması → Bilgisayarlar ve "
@@ -7152,6 +7154,9 @@ def _argv_config(argv):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    for f in (sys.stdout, sys.stderr):      # Windows'ta çıktı dosyaya/boruya giderse cp1254: “→” yazılamayınca durmasın
+        if hasattr(f, "reconfigure"):
+            f.reconfigure(errors="replace")
     # Dil, yardım metinleri kurulmadan önce belirlenir
     i18n_set_language(config_language(resolve_config_arg(_argv_config(argv))))
     ap = argparse.ArgumentParser(
@@ -7308,9 +7313,9 @@ def main(argv=None):
         if cmd == "setup":
             # pythonw (Başlat menüsü kısayolu, konsol yok): çıktı gidecek yer yok
             if sys.stdout is None:
-                sys.stdout = open(os.devnull, "w")
+                sys.stdout = open(os.devnull, "w", encoding="utf-8")
             if sys.stderr is None:
-                sys.stderr = open(os.devnull, "w")
+                sys.stderr = open(os.devnull, "w", encoding="utf-8")
             try:
                 import kovmate_setup
             except ImportError:

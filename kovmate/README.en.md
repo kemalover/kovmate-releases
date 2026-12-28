@@ -403,7 +403,7 @@ with ▸/▾; the « button below the menu hides it.
 | System | Service and Diagnostics › Service | Status; start, stop, restart; enable/disable autostart; the **Live log** button opens Logs → Service log |
 | System | Service and Diagnostics › Diagnostics | Groups: **Report and hardware**, **Keyboard and mouse tests**, in the Advanced view **Developer tools**. **Full diagnostics** (checks everything and writes the report to the logs folder) and **Download diagnostics package (zip)** / **Download as a single file (.md)** / **Copy to clipboard (.md)**, **Short diagnostics** if a file can't be sent, see [Logs folder and full diagnostics](#tani); this computer's hardware; Quick Switch test and keyboard follow test (optionally the service is stopped during the test and started again). In the Advanced view also: config check, list devices and monitors, switch a monitor's input, monitor diagnostics (Linux), live pointer position, release keys, **Terminal** (type kovmate commands one after another, ↑/↓ previous commands, Ctrl+C / Stop; the command-line equivalents are below it) |
 | System | Settings | **Appearance** (language, light/dark/system, view Simple/Advanced, colour theme, window and panel sizes: widths and heights changed by dragging are kept for the next start; “Reset to default sizes”), **Shared folder** (see [Flying clipboard](#ucan-pano)), **Transfer app settings** (language, update source and interval, theme, view, page layouts, window sizes and Favorites move to another computer in a file; the config of your desk is on **Files and Transfer**) |
-| System | Service and Diagnostics › Logs | **Service log** (last N lines, live; **Clear** only empties the window, on Windows **Delete** deletes the history; on Linux journald keeps the log) and **Activity log** (every action done in the app: commands, saving, import, download, editing by hand, history actions; click a line for details) tabs; **Logging** is on the right. Drag the line in the header of the action table to resize its columns. Both refresh on their own while open; **Refresh** reloads at once; in the **Options ▾** menu **↓ Newest first / ↑ Newest last** changes the order and is remembered. Enlarging the window shows all actions |
+| System | Service and Diagnostics › Logs | **Service log** (last N lines, live; **Clear** only empties the window, on Windows **Delete** deletes the history; on Linux journald keeps the log) and **Activity log** (every action done in the app: commands, saving, import, download, editing by hand, history actions; click a line for details) tabs; **Logging** is on the right. Drag the line in the header of the action table to resize its columns. Both refresh on their own while open; **Refresh** reloads at once; in the **Options ▾** menu **↓ Newest first / ↑ Newest last** changes the order and is remembered. The activity log shows the last 10 actions, or all of them when enlarged; **Options ▾ → Lines** sets the number (10, 50, 100, 300, All). To report a problem, choose a few lines and press **Copy** |
 | System | About | Version, operating system (with version and build number), **Update** (looks for a new version and installs it), the ⚙ next to it opens the update settings (source, manual / automatic; see [Updating](#guncelleme)), the release page and GitHub address, how to uninstall; in the Advanced view also an **Installation details** button (opens beside it: folders and files as a tree; clicking a file name opens the file manager) |
 
 **View** (System → Settings, or the link below the menu): **Simple / Advanced**. It only changes how much is
@@ -422,7 +422,7 @@ Monitor and device commands use the **saved** config; if there are unsaved setti
 warning appears on the page. One command runs at a time. Lines in the output consoles are colored by
 level (info normal, warning yellow, error red, debug dim). Every log window has the same top row: on
 the left the title, **● Live** (with the last refresh time next to it) and **Options ▾**; on the right, depending on the
-window, **Copy**, **Refresh**, **Clear** (only empties the window; the log is not deleted) and **Delete** (deletes the
+window, **Copy** (in the logs only the lines shown), **Copy all** (all entries, ignoring the filter and the number of lines), **Refresh**, **Clear** (only empties the window; the log is not deleted) and **Delete** (deletes the
 history of the log, asks first). The Options menu holds the filter (a text box and the **Info / Warning / Error / Debug**
 buttons, which also explain the colors; All / Successful / Failed in the activity log), the number of lines and the order;
 it stays open while you choose. While a filter is on, the button is colored and shows it; **Clear filter** brings
@@ -529,9 +529,11 @@ If the computers have a shared folder set, the config can be carried over withou
 
 - **Send to the shared folder** puts the saved config in the folder. With **Also save to the shared folder** they go by themselves after Save.
 - **Exporting by hand** (config backup, layout, zip) writes the file to the `kovmate-export` subfolder of the shared folder; you can also download it to
-  this computer. Without a shared folder, or when it cannot be reached, the file is downloaded as before.
+  this computer. If the folder cannot be reached, the file is downloaded.
 - **Logs:** on System → Service and Diagnostics → Logs, **Export** copies the log as it is at that moment to the same subfolder (the file name contains the
   computer's name). The diagnostics files (zip, .md) go there too. Anyone who can see the folder can read these files.
+- If no shared folder is set, you are asked where to save the file; if the browser cannot ask, it goes to the download folder. Hover over an export button
+  to see where the file will go.
 - When kovmate is opened on the other computer it shows **New config available**. **See the differences and take** lists what will change; nothing
   changes until you press **Take**. The previous config stays in the config history.
 - If the config was changed on both computers, you choose which one stays.
