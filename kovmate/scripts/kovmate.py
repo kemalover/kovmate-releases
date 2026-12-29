@@ -961,6 +961,16 @@ class GnomeBackend(CursorBackend):
         if self._hk:
             self._try_register(first=True)
 
+    def _ext_lacks(self, method):
+        """Yüklü eklenti eski mi (yöntem tanımında yok)? Eklenti kapalıyken ya da yenilenirken False: gelince
+        yeniden denenir. "Yöntem yok" hatası ikisinde de aynıdır, bu yüzden tanım (introspection) okunur."""
+        try:
+            xml = self.conn.call_sync(self.BUS, self.PATH, "org.freedesktop.DBus.Introspectable", "Introspect", None,
+                                      self.GLib.VariantType("(s)"), self.Gio.DBusCallFlags.NONE, 300, None).unpack()[0]
+        except self.GLib.Error:
+            return False
+        return '"%s"' % self.IFACE in xml and '"%s"' % method not in xml
+
     def _try_register(self, first=False):
         self._hk_last_try = time.monotonic()
         accels = [h.gnome_accel for h in self._hk]
@@ -969,7 +979,7 @@ class GnomeBackend(CursorBackend):
                             self.GLib.Variant("(as)", (accels,)))[0]
         except self.GLib.Error as e:
             self._hk_expected = None
-            if "UnknownMethod" in str(e) or "No such method" in str(e):
+            if self._ext_lacks("SetHotkeys"):
                 if not self._hk_old_ext_warned:
                     LOG.error(T("GNOME eklentisi eski sürüm, kısayollar kaydedilemedi. "
                               "Oturumu kapatıp açın (Wayland'da eklenti kodu ancak böyle yenilenir)."))
@@ -3362,6 +3372,7 @@ class App:
         self.rx = None
         self.rx_info = None
         self.clip = None          # uçan pano (yalnız serviste)
+        self.start_clip = None    # onu başlatan işlev (run çağırır)
         self.presence = None      # ortak klasör kimlik dosyası (yalnız serviste)
         self.devices = {}         # slot -> DeviceInfo
         self.refresh_interval = 10.0   # geç yanıt veren cihazları yeniden deneme aralığı (sn)
@@ -4375,6 +4386,8 @@ class App:
         if backend is None:
             return
         LOG.info(T("İmleç arka ucu: %s"), backend.name)
+        if self.start_clip is not None:
+            self.clip = self.start_clip()   # GNOME eklentisi beklendikten sonra: pano da onun üzerinden
         this_ch = cfg.get("this_channel")
         follow = bool(cfg.get("follow_keyboard"))
         follow_target = cfg.get("follow_keyboard_target")
@@ -7678,7 +7691,7 @@ def _device_command(cmd, args, cfg_path):
                 exc_info=(a.exc_type, a.exc_value, a.exc_traceback))
         if kovmate_update is not None:
             kovmate_update.start_daily(cfg_path)
-        app.clip = start_clipboard(cfg, cfg_path)
+        app.start_clip = lambda: start_clipboard(cfg, cfg_path)
         app.presence = start_presence(cfg)
         try:
             app.run()

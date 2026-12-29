@@ -643,9 +643,18 @@ class GnomeClipboard(SystemClipboard):
         try:
             self.serial()
         except GLib.Error as e:
-            if "UnknownMethod" in str(e) or "No such method" in str(e):
-                raise ClipError(T("GNOME eklentisi eski sürüm; uçan pano için oturumu kapatıp açın."))
-            raise ClipError(T("GNOME eklentisine ulaşılamadı: {0}").format(e))
+            raise self._ext_error(e, "GetClipboardSerial")
+
+    def _ext_error(self, e, method):
+        """Yüklü eklentide yöntem yoksa "eski sürüm", eklenti kapalı ya da yenileniyorsa "ulaşılamadı"."""
+        try:
+            xml = self.conn.call_sync(self.BUS, self.PATH, "org.freedesktop.DBus.Introspectable", "Introspect", None,
+                                      self.GLib.VariantType("(s)"), self.Gio.DBusCallFlags.NONE, 1000, None).unpack()[0]
+        except self.GLib.Error:
+            xml = ""
+        if '"%s"' % self.IFACE in xml and '"%s"' % method not in xml:
+            return ClipError(T("GNOME eklentisi eski sürüm; uçan pano için oturumu kapatıp açın."))
+        return ClipError(T("GNOME eklentisine ulaşılamadı: {0}").format(e))
 
     def _call(self, method, sig, params=None, timeout=1000):
         r = self.conn.call_sync(self.BUS, self.PATH, self.IFACE, method, params,
@@ -668,9 +677,7 @@ class GnomeClipboard(SystemClipboard):
             return bool(self._call("PasteText", "(b)", self.GLib.Variant("(su)", (text, int(restore_s * 1000))),
                                    timeout=3000)[0])
         except self.GLib.Error as e:
-            if "UnknownMethod" in str(e) or "No such method" in str(e):
-                raise ClipError(T("GNOME eklentisi eski sürüm; uçan pano için oturumu kapatıp açın."))
-            raise ClipError(T("GNOME eklentisine ulaşılamadı: {0}").format(e))
+            raise self._ext_error(e, "PasteText")
 
     def copy_selection(self):
         """Seçili metin (primary selection) panoya konur; GNOME'da tuş taklidi gerekmez."""

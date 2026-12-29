@@ -60,7 +60,8 @@
    "Çoğaltılan ya da o an görünmeyen monitörler masanızda durdukları tarafta çizilir (monitörlerin en son yan yana göründüğü yerleşimden)",
    "Çoğalt modunda “Yerlerini denetle”: tıklanan monitör masada kısa süre kararır, çizimdeki sıra ters ise değiştirilir",
    "Kenar ve köşelerde yeni tetikleyici masaüstüne bağlanır; istenirse tek bir monitör seçilir",
-   "Çoğalt modunda üç ve daha çok monitör: monitörler sırayla kararır, masadaki yerlerine tıklanır; üst üste duranlar da gösterilebilir"
+   "Çoğalt modunda üç ve daha çok monitör: monitörler sırayla kararır, masadaki yerlerine tıklanır; üst üste duranlar da gösterilebilir",
+   "GNOME'da oturum açılışından sonra Uçan pano kısayolla yapıştırmayı hep yapar; kısayol basılı tutulunca bir kez yapıştırılır ve kendi panonuz korunur"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -122,7 +123,8 @@
    "Duplicated monitors and monitors not visible right now are drawn on the side where they stand (from the arrangement where they were last seen side by side)",
    "“Check their places” in duplicate mode: the monitor you click dims briefly on your desk, and the order in the drawing can be swapped if it is reversed",
    "A new edge or corner trigger is bound to the desktop; a single monitor can be chosen instead",
-   "Duplicate mode with three or more monitors: they dim one after another and you click their places; stacked monitors can be shown too"
+   "Duplicate mode with three or more monitors: they dim one after another and you click their places; stacked monitors can be shown too",
+   "On GNOME, pasting with the flying clipboard shortcut always works after login; holding the shortcut pastes once and your own clipboard is kept"
   ]
  }
 }

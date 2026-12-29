@@ -1,36 +1,38 @@
 {
  "engine": "rust",
  "version": "26.12",
- "built": "2026-12-29T05:18:56Z",
+ "built": "2026-12-29T05:48:30Z",
  "date": "2026-12-29",
  "method": "zip",
  "zip": {
   "file": "archive/kovmate-rust-v26.12.zip",
-  "sha256": "ea0d0a9e5a99e53767785c8273f5ba7cad3ebfb8ceb76ccb683658ce9c4f2a67"
+  "sha256": "edcf25abef81266e7aef0726ccc0491443a3cc434b2254daf8fba371f88ac6f3"
  },
  "changes": {
   "tr": [
    "Deneme sürümü: kovmate artık tek program dosyası; Python gerekmez, kurulum küçük ve hızlı",
    "Python sürümünün üstüne kurulur: yapılandırma ve ayarlar aynen kalır, önce yedeklenir",
-   "Python sürümüne dönülebilir (README: Python sürümüne dönmek)"
+   "Python sürümüne dönülebilir (README: Python sürümüne dönmek)",
+   "GNOME'da oturum açılışından sonra Uçan pano kısayolla yapıştırmayı hep yapar; kısayol basılı tutulunca bir kez yapıştırılır ve kendi panonuz korunur"
   ],
   "en": [
    "Trial version: kovmate is now a single program file; no Python needed, setup is small and fast",
    "Installs over the Python version: the config and settings stay as they are and are backed up first",
-   "You can go back to the Python version (README: Going back to the Python version)"
+   "You can go back to the Python version (README: Going back to the Python version)",
+   "On GNOME, pasting with the flying clipboard shortcut always works after login; holding the shortcut pastes once and your own clipboard is kept"
   ]
  },
  "files": {
   "folder": "kovmate",
   "sha256": {
-   "bin/kovmate": "5e90c0b22c2dab4c24e830301505b351995d7ed01efd9ba7dbe419f9b86a221e",
-   "bin/kovmate.exe": "9aeb14beeeae7597c4f1d8298b3116578c08dd0a3e08eac3a47acc511d2d718b",
-   "bin/kovmatew.exe": "96987dea6ce4efc9490ce1d03f8ce81fe907bfe74ad9f35222e8ce6e5f903b83",
-   "data/BUILD": "d8668afd740f16c2dd7af4da54e821192f86c60a48f4f15036f9c443a65e9722",
+   "bin/kovmate": "b5a933b56527a9bf22ad39ef3b04f1292df615eeb95dc51a633965f290f7c293",
+   "bin/kovmate.exe": "e8d2d0b705281cdb36338fdc62276dfd27457b55afaeae1ab48241bf717d72ea",
+   "bin/kovmatew.exe": "2bb8596350c791d3a23d546528514fabc5a3fed01f1d2bda11d684de65f3bb91",
+   "data/BUILD": "bb0f3797013416e6763645282aebd18a838ced29ad6b20e2a6eeb77bcb314b86",
    "data/VERSION": "ecded27a6c811c2baef137a0bf34628bfdfe5b3ab91c4d967439de17d3bf6cdf",
    "data/gnome-extension/kovmate@local/extension.js": "ea8f5282726c174b584fec187eee4ca783d1ef3e78fe1acfa89a8871c3604eef",
    "data/gnome-extension/kovmate@local/metadata.json": "f828f70139e577a39e62dd36a237f0af4546405a2c27f419bb63d154c535006e",
-   "data/gnome-extension/kovmate@local/service.js": "ab4b3d620f19819b7caa0ff3912f6d984ff6ec97a06833a9703a2377ccf55854",
+   "data/gnome-extension/kovmate@local/service.js": "b376256078ecd2a702100e30987d483311c09bd9269d14564086a090b44869af",
    "data/gnome-extension/legacy/kovmate@local/extension.js": "251fc9e782b26816504b7d51e248696c6172ac58243a9a11687c7de5fdfb1dfb",
    "data/gnome-extension/legacy/kovmate@local/metadata.json": "d509399be65befe444ade249b4d9b610c0ea8a7e32ded44318d525123caebdc1",
    "data/icons/kovmate-explain-dark.svg": "24138e1c546e2e7bc5010f1921f01120879cc242a8f2e1e4028a6e2a49392982",

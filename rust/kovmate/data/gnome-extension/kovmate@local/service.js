@@ -93,6 +93,8 @@ export default class KovmateService {
 
     disable() {
         this._ungrabAll();
+        if (this._restore)
+            this._putBack(this._takeRestore());
         if (this._accelId) {
             global.display.disconnect(this._accelId);
             this._accelId = 0;
@@ -149,7 +151,8 @@ export default class KovmateService {
         this._events = [];
         const ok = [];
         accels.forEach((accel, index) => {
-            const action = global.display.grab_accelerator(accel, Meta.KeyBindingFlags.NONE);
+            // tuş basılı tutulunca bir kez (Windows'taki MOD_NOREPEAT gibi)
+            const action = global.display.grab_accelerator(accel, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT);
             if (action === Meta.KeyBindingAction.NONE) {
                 ok.push(false);
                 return;
@@ -213,6 +216,8 @@ export default class KovmateService {
                 return GLib.SOURCE_CONTINUE;
             if (mods & MODS)
                 invocation.return_value(new GLib.Variant('(b)', [false]));
+            else if (this._restore)      // önceki yapıştırmanın eski panosu henüz geri konmadı: şimdiki içerik geçici metin
+                this._pasteWith(text, this._takeRestore(), restoreMs || 400, invocation);
             else
                 this._saveClipboard(saved => this._pasteWith(text, saved, restoreMs || 400, invocation));
             return GLib.SOURCE_REMOVE;
@@ -260,20 +265,34 @@ export default class KovmateService {
             this._vkbd.notify_keyval(t, Clutter.KEY_v, P);
             this._vkbd.notify_keyval(t, Clutter.KEY_v, R);
             keys.slice().reverse().forEach(k => this._vkbd.notify_keyval(t, k, R));
-            GLib.timeout_add(GLib.PRIORITY_DEFAULT, restoreMs, () => {
-                const cb = St.Clipboard.get_default();
-                if (!saved)
-                    cb.set_text(St.ClipboardType.CLIPBOARD, '');
-                else if (saved.bytes)
-                    this._selection.set_owner(Meta.SelectionType.SELECTION_CLIPBOARD,
-                        Meta.SelectionSourceMemory.new(saved.mime, saved.bytes));
-                else
-                    cb.set_text(St.ClipboardType.CLIPBOARD, saved.text);
+            const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, restoreMs, () => {
+                this._restore = null;
+                this._putBack(saved);
                 return GLib.SOURCE_REMOVE;
             });
+            this._restore = {id, saved};
             invocation.return_value(new GLib.Variant('(b)', [true]));
             return GLib.SOURCE_REMOVE;
         });
+    }
+
+    // Bekleyen geri koymayı durdurur, saklanan eski panoyu verir
+    _takeRestore() {
+        const {id, saved} = this._restore;
+        GLib.source_remove(id);
+        this._restore = null;
+        return saved;
+    }
+
+    _putBack(saved) {
+        const cb = St.Clipboard.get_default();
+        if (!saved)
+            cb.set_text(St.ClipboardType.CLIPBOARD, '');
+        else if (saved.bytes)
+            this._selection.set_owner(Meta.SelectionType.SELECTION_CLIPBOARD,
+                Meta.SelectionSourceMemory.new(saved.mime, saved.bytes));
+        else
+            cb.set_text(St.ClipboardType.CLIPBOARD, saved.text);
     }
 
     SetClipboard(text) {

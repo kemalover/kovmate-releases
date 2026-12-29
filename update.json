@@ -1,10 +1,10 @@
 {
  "version": "26.12",
- "built": "2026-12-28T19:41:54Z",
+ "built": "2026-12-29T05:45:55Z",
  "date": "2026-12-26",
  "zip": {
   "file": "archive/kovmate-v26.12.zip",
-  "sha256": "6fab54379e9176214ddb7ee2fec3d90e8bcc1b0172ce26cd9bf3f494251e6830"
+  "sha256": "369a28b1ee841bde9c276ade80953cb9878fea0a723d6d389907dab32b6d66c0"
  },
  "changes": {
   "tr": [
@@ -67,7 +67,8 @@
    "Çoğaltılan ya da o an görünmeyen monitörler masanızda durdukları tarafta çizilir (monitörlerin en son yan yana göründüğü yerleşimden)",
    "Çoğalt modunda “Yerlerini denetle”: tıklanan monitör masada kısa süre kararır, çizimdeki sıra ters ise değiştirilir",
    "Kenar ve köşelerde yeni tetikleyici masaüstüne bağlanır; istenirse tek bir monitör seçilir",
-   "Çoğalt modunda üç ve daha çok monitör: monitörler sırayla kararır, masadaki yerlerine tıklanır; üst üste duranlar da gösterilebilir"
+   "Çoğalt modunda üç ve daha çok monitör: monitörler sırayla kararır, masadaki yerlerine tıklanır; üst üste duranlar da gösterilebilir",
+   "GNOME'da oturum açılışından sonra Uçan pano kısayolla yapıştırmayı hep yapar; kısayol basılı tutulunca bir kez yapıştırılır ve kendi panonuz korunur"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -129,17 +130,18 @@
    "Duplicated monitors and monitors not visible right now are drawn on the side where they stand (from the arrangement where they were last seen side by side)",
    "“Check their places” in duplicate mode: the monitor you click dims briefly on your desk, and the order in the drawing can be swapped if it is reversed",
    "A new edge or corner trigger is bound to the desktop; a single monitor can be chosen instead",
-   "Duplicate mode with three or more monitors: they dim one after another and you click their places; stacked monitors can be shown too"
+   "Duplicate mode with three or more monitors: they dim one after another and you click their places; stacked monitors can be shown too",
+   "On GNOME, pasting with the flying clipboard shortcut always works after login; holding the shortcut pastes once and your own clipboard is kept"
   ]
  },
  "files": {
   "folder": "kovmate",
   "sha256": {
-   "data/BUILD": "814c151354b5addeaf4c3ebcd356911656cb336933a47a50761448c684325697",
+   "data/BUILD": "030a70f7160c1a58b0c374854515fb880d7b1aea67dae00307221846f2b35196",
    "data/VERSION": "ecded27a6c811c2baef137a0bf34628bfdfe5b3ab91c4d967439de17d3bf6cdf",
    "data/gnome-extension/kovmate@local/extension.js": "ea8f5282726c174b584fec187eee4ca783d1ef3e78fe1acfa89a8871c3604eef",
    "data/gnome-extension/kovmate@local/metadata.json": "f828f70139e577a39e62dd36a237f0af4546405a2c27f419bb63d154c535006e",
-   "data/gnome-extension/kovmate@local/service.js": "ab4b3d620f19819b7caa0ff3912f6d984ff6ec97a06833a9703a2377ccf55854",
+   "data/gnome-extension/kovmate@local/service.js": "b376256078ecd2a702100e30987d483311c09bd9269d14564086a090b44869af",
    "data/gnome-extension/legacy/kovmate@local/extension.js": "251fc9e782b26816504b7d51e248696c6172ac58243a9a11687c7de5fdfb1dfb",
    "data/gnome-extension/legacy/kovmate@local/metadata.json": "d509399be65befe444ade249b4d9b610c0ea8a7e32ded44318d525123caebdc1",
    "data/icons/kovmate-explain-dark.svg": "24138e1c546e2e7bc5010f1921f01120879cc242a8f2e1e4028a6e2a49392982",
@@ -163,9 +165,9 @@
    "scripts/install-linux.sh": "a56c9ae84f83747f9dc4c29ef0973e1781c04f54e04b96035f227f3ff8d6f771",
    "scripts/install-windows.ps1": "9059ecfac049a517f8bbcf5e8b1663ea30c3b831f6975c3338f364734cd97a7c",
    "scripts/install_server.py": "6b83c6c34ef1f1aaa0bbc0a362a374c80cbe4097d99add97a1493640497d26eb",
-   "scripts/kovmate.py": "dae157e1048e8ee88816c139aa7cfd340b985165c03a47b991ce6575167df18e",
+   "scripts/kovmate.py": "73ffba4876098b34a657c79328b31758ce853c79d3b7415c53da04d4799998ac",
    "scripts/kovmate_brief.py": "6ec03eb0a3fe7acf5752953a4732d2c6f370af83ab64a935a28c6e4ed0f497d9",
-   "scripts/kovmate_clipboard.py": "9bfc61ca27b93e56cf1325f148ccb00309113663aa63c9b8db7ed03ac2a70b6c",
+   "scripts/kovmate_clipboard.py": "56fa6a23f7d60a4638703be89b8f84fb5363604fddb7d32556e81fd5025fbcca",
    "scripts/kovmate_history.py": "26a4ff6b6559e3fcac1f40709a50139fdfffcbf896ad209ff36d77c7a60b6414",
    "scripts/kovmate_i18n.py": "01495328460d3e39aeb905e39674cc0a0084fa60f4f688eaebaab07f7e539e87",
    "scripts/kovmate_monitor.py": "1c67fff20775cabcf1df5100b8d8d39fc573e2deb8490363dc69074a174efd16",
@@ -177,7 +179,7 @@
  },
  "setup": {
   "file": "setup/kovmate-setup-v26.12.zip",
-  "sha256": "3758d277fbd53406416c6ed17f84d106946d08cf88c4b9f7b25231bde725f8c5"
+  "sha256": "d91758c27292aee38703c3c628c1cece3891425e4ef5d16a2339005c5282b104"
  },
  "method": "zip",
  "versions": []
