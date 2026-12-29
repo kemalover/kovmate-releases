@@ -1,0 +1,12 @@
+[Unit]
+Description=kovmate: ekran kenarıyla klavye, fare ve monitör geçişi
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/share/kovmate/kovmate run
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

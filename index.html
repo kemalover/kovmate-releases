@@ -101,6 +101,7 @@ footer{background:#0b3d91;color:#d9e6fd;font-size:15px}footer a{color:#fff}foote
 <p data-t="lead">kovmate, klavye ve farenizi bilgisayarlarınız arasında taşır; isterseniz monitörleri de aynı anda o bilgisayara çevirir. Ekran kenarına gidin ya da bir tuşa basın, yeter.</p>
 <a class="dl" id="dl" href="https://github.com/kemalover/kovmate-releases/tree/main/archive" data-t="dl">kovmate'i indir</a>
 <p class="meta"><span id="ver"></span><span data-t="both">Windows ve Linux için aynı dosya</span></p>
+<p class="meta"><a href="#rust" data-t="ruL">Python gerektirmeyen Rust sürümü (deneme)</a></p>
 <p class="meta" id="other" data-t="other" hidden>kovmate Windows ve Linux'ta çalışır. İndirmek için bu sayfayı o bilgisayarda açın.</p>
 </div>
 <div id="desk" data-on="1">
@@ -172,6 +173,14 @@ footer{background:#0b3d91;color:#d9e6fd;font-size:15px}footer a{color:#fff}foote
 <p style="margin-top:18px" data-t="upd">kovmate kuruluysa yeniden indirmeniz gerekmez: <b>Sistem → Hakkında → Güncelle</b>.</p>
 </div>
 <div id="offline">
+<div class="note" id="rust" style="border-top:4px solid #2a7fff;margin:0 0 48px">
+<h3 data-t="ruH">Rust sürümü <small>(deneme)</small></h3>
+<p style="margin-top:8px" data-t="ruP">Aynı kovmate, tek program dosyası olarak: Python gerekmez, daha az işlemci ve bellek kullanır. Gerçek klavye, fare ve monitörlerle henüz denenmedi; günlük kullanım için asıl (Python) sürümü seçin.</p>
+<a class="btn" id="rudl" href="rust/archive/kovmate-rust-v26.12.zip" data-t="ruB">Deneme sürümünü indir</a>
+<p class="dim" id="ruver"></p>
+<p class="dim" style="margin-top:8px" data-t="ruQ">Kurulu kovmate'in üstüne kurulur, yapılandırmanız korunur ve yedeklenir. Uygulamadaki Güncelle düğmesi bu sürüme geçirmez; yalnız buradan indirilir. <a href="https://github.com/kemalover/kovmate-releases/blob/main/rust/kovmate/README.md">Kurulum ve geri dönüş</a></p>
+<details id="rusum" hidden><summary data-t="sum2">Doğrulama özeti (SHA-256)</summary><code></code></details>
+</div>
 <h2 data-t="offH">İnternete kapalı ağlar</h2>
 <p data-t="offP">Güncellemeleri kendi ağınızdaki bir klasörden ya da sunucudan verebilirsiniz.</p>
 <a class="btn" href="https://github.com/kemalover/kovmate-releases/archive/refs/heads/main.zip" data-t="offB">Güncelleme klasörünü indir (zip)</a>
@@ -221,6 +230,8 @@ o1:"Extract the zip and copy its contents to a shared folder or a web server on 
 o2:"On each computer, open <b>System → About</b>, press ⚙, choose <b>Custom source</b> and type the address of that place.",
 o3:"When a new version comes out, download the zip again and copy it over the old one; copy <code>update.json</code> last.",
 offN:"The first installation needs no internet either: copy the setup package you downloaded to that computer; everything it needs is inside.",
+ruL:"Rust version, no Python needed (trial)",ruH:"Rust version <small>(trial)</small>",ruP:"The same kovmate as a single program file: no Python needed, less processor and memory use. Not tried with real keyboards, mice and monitors yet; for daily use choose the main (Python) version.",ruB:"Download the trial version",
+ruQ:"Installs over your current kovmate; your config is kept and backed up. The Update button in the app does not switch to this version; it is only downloaded here. <a href=\"https://github.com/kemalover/kovmate-releases/blob/main/rust/kovmate/README.en.md\">Installing and going back</a>",sum2:"Checksum (SHA-256)",
 guide:"User guide",repo:"Files on GitHub",
 legal:"kovmate is an independent product and is not affiliated with the owners of the brands mentioned. Brand names are used only to indicate compatibility.",
 version:"Version",latest:"Latest",trial:"Release candidate",get:"Download",sum:"Checksum (SHA-256)",
@@ -230,7 +241,7 @@ home:"kovmate ana sayfası: iki monitör, gösterdikleri bilgisayarlar, klavye v
 const $ = (id) => document.getElementById(id), all = (q) => [...document.querySelectorAll(q)], root = document.documentElement;
 for (const e of all("[data-t]")) TR[e.dataset.t] = e.innerHTML;
 const mq = matchMedia("(prefers-color-scheme: dark)");
-let lang = "tr", pkg = null, notes = {};
+let lang = "tr", pkg = null, rust = null, notes = {};
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
 const day = (d) => /^\d{4}-\d\d-\d\d$/.test(d || "") ? new Date(d + "T12:00").toLocaleDateString(lang === "tr" ? "tr-TR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
 // son sürüm: Python içeren kurulum paketi (setup/); yalnız bu sitedeki archive/ altındaki zip'e bağlantı verilir
@@ -258,13 +269,20 @@ function versions() {
     return li;
   }));
 }
+// deneme sürümü ayrı klasörde ve ayrı sürüm dosyasıyla: kurulu Python sürümleri görmez
+function trial() {
+  if (!rust || !rust.zip || !/^archive\/[\w.-]+\.zip$/.test(rust.zip.file)) return;
+  $("rudl").href = "rust/" + rust.zip.file;
+  $("ruver").textContent = `${(lang === "tr" ? TR : EN).version} ${rust.version} · ${day(rust.date)} · Windows, Linux`;
+  $("rusum").hidden = false; $("rusum").querySelector("code").textContent = rust.zip.sha256;
+}
 function setLang(l, save) {
   lang = l; const t = l === "tr" ? TR : EN; root.lang = l; document.title = t.title;
   for (const e of all("[data-t]")) e.innerHTML = t[e.dataset.t];
   for (const x of ["tr", "en"]) $("lang-" + x).setAttribute("aria-pressed", x === l);
   $("guide").href = "https://github.com/kemalover/kovmate-releases/blob/main/kovmate/README" + (l === "tr" ? "" : ".en") + ".md";
   if (save) try { localStorage.setItem("kovmate-lang", l); } catch (e) { /* kayıt kapalıysa dil yalnız bu ziyarette kalır */ }
-  shots(); versions();
+  shots(); versions(); trial();
 }
 function sys(s) { for (const x of ["win", "lin"]) { $("tab-" + x).setAttribute("aria-selected", x === s); $("tab-" + x).tabIndex = x === s ? 0 : -1; $("p-" + x).hidden = x !== s; } }
 function key(k) { $("desk").dataset.on = k; for (const x of ["1", "2"]) $("k" + x).setAttribute("aria-pressed", x === k); }
@@ -288,6 +306,7 @@ let saved = null; try { saved = localStorage.getItem("kovmate-lang"); } catch (e
 setLang(saved === "tr" || saved === "en" ? saved : /^tr/i.test(navigator.language || "tr") ? "tr" : "en");
 const json = (u) => fetch(u, { cache: "no-cache" }).then((r) => r.ok ? r.json() : Promise.reject(r.status));
 json("update.json").then((u) => { pkg = u; versions(); }).catch(() => { /* bağlantılar GitHub klasörüne gider */ });
+json("rust/update.json").then((u) => { rust = u; trial(); }).catch(() => { /* bağlantı son bilinen dosyaya gider */ });
 json("site/notes.json").then((n) => { notes = n; versions(); }).catch(() => { /* yenilikler gösterilmez */ });
 }
 </script>

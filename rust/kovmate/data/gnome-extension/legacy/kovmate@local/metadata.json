@@ -1,0 +1,8 @@
+{
+  "uuid": "kovmate@local",
+  "name": "kovmate helper",
+  "description": "kovmate için imleç konumu, monitör düzeni ve kısayolları D-Bus üzerinden sağlar (GNOME 3.36-44).",
+  "shell-version": ["3.36", "3.38", "40", "41", "42", "43", "44"],
+  "session-modes": ["user", "unlock-dialog"],
+  "version": 2
+}

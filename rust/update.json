@@ -1,0 +1,59 @@
+{
+ "engine": "rust",
+ "version": "26.12",
+ "built": "2026-12-29T05:18:56Z",
+ "date": "2026-12-29",
+ "method": "zip",
+ "zip": {
+  "file": "archive/kovmate-rust-v26.12.zip",
+  "sha256": "ea0d0a9e5a99e53767785c8273f5ba7cad3ebfb8ceb76ccb683658ce9c4f2a67"
+ },
+ "changes": {
+  "tr": [
+   "Deneme sürümü: kovmate artık tek program dosyası; Python gerekmez, kurulum küçük ve hızlı",
+   "Python sürümünün üstüne kurulur: yapılandırma ve ayarlar aynen kalır, önce yedeklenir",
+   "Python sürümüne dönülebilir (README: Python sürümüne dönmek)"
+  ],
+  "en": [
+   "Trial version: kovmate is now a single program file; no Python needed, setup is small and fast",
+   "Installs over the Python version: the config and settings stay as they are and are backed up first",
+   "You can go back to the Python version (README: Going back to the Python version)"
+  ]
+ },
+ "files": {
+  "folder": "kovmate",
+  "sha256": {
+   "bin/kovmate": "5e90c0b22c2dab4c24e830301505b351995d7ed01efd9ba7dbe419f9b86a221e",
+   "bin/kovmate.exe": "9aeb14beeeae7597c4f1d8298b3116578c08dd0a3e08eac3a47acc511d2d718b",
+   "bin/kovmatew.exe": "96987dea6ce4efc9490ce1d03f8ce81fe907bfe74ad9f35222e8ce6e5f903b83",
+   "data/BUILD": "d8668afd740f16c2dd7af4da54e821192f86c60a48f4f15036f9c443a65e9722",
+   "data/VERSION": "ecded27a6c811c2baef137a0bf34628bfdfe5b3ab91c4d967439de17d3bf6cdf",
+   "data/gnome-extension/kovmate@local/extension.js": "ea8f5282726c174b584fec187eee4ca783d1ef3e78fe1acfa89a8871c3604eef",
+   "data/gnome-extension/kovmate@local/metadata.json": "f828f70139e577a39e62dd36a237f0af4546405a2c27f419bb63d154c535006e",
+   "data/gnome-extension/kovmate@local/service.js": "ab4b3d620f19819b7caa0ff3912f6d984ff6ec97a06833a9703a2377ccf55854",
+   "data/gnome-extension/legacy/kovmate@local/extension.js": "251fc9e782b26816504b7d51e248696c6172ac58243a9a11687c7de5fdfb1dfb",
+   "data/gnome-extension/legacy/kovmate@local/metadata.json": "d509399be65befe444ade249b4d9b610c0ea8a7e32ded44318d525123caebdc1",
+   "data/icons/kovmate-explain-dark.svg": "24138e1c546e2e7bc5010f1921f01120879cc242a8f2e1e4028a6e2a49392982",
+   "data/icons/kovmate-explain.svg": "c5a29cc42c884c8c3ab8b8ddb85242ebb4e3da4d6ac5c1da03b20d547e33bd76",
+   "data/icons/kovmate-icon-256.png": "0aa91e372595e0d37b5df7985ad1bedbe445a713c6af12b18be095fbde063230",
+   "data/icons/kovmate-icon.ico": "0102bf044667fee8033558cda88caa2909138c64621e98817f9081c88cfbcaa7",
+   "data/icons/kovmate-icon.svg": "fa65369f210a3c229b7da9f0c65a675eb11c542636ba6736c76fd33d3b98317d",
+   "data/icons/kovmate-logo-dark.svg": "5c96485f37f0ea5cc5e8e7772bc815b6d4a484b158b51d13d7a15cab93d7dfc5",
+   "data/icons/kovmate-logo-text-dark.svg": "da147744cff5bd45b3540d213f2e1304bb68754ec591cac3bcef6a3ab9decf8e",
+   "data/icons/kovmate-logo-text.svg": "79feabf6846036e2f90b81616815a8b6ef80b273f9bae6a2a0bd517cc61ea113",
+   "data/icons/kovmate-logo.svg": "ead100827c9dd7ed9cd5215dbb59ab84a7fd129f8e22109645351d87433b7981",
+   "data/install.html": "87ff4c92f9e79b59f67e1d8f98c0f9d29a734192e62961cee8c431ad8c33108d",
+   "data/lang.tr_en.json": "30fe3747f4371c594064c1280879d226dcf02e88c02b7aabbcb24b8fd919220a",
+   "data/linux/60-kovmate-i2c.rules": "d31d7aace6cd12cf4b2f1df38193c36b60dc7039cfabc76c87db01c4714c65d6",
+   "data/linux/70-kovmate.rules": "664f56a9bbc652d96bd8788e0c9300af418fb648ac225b23f55eb1b27624dfe2",
+   "data/linux/kovmate-setup.desktop": "f919c5082995814513e2eadbd764afbfc572b75b9169e1a126035e15426ce988",
+   "data/linux/kovmate-uninstall.desktop": "c4ec65623b9b9398e0040c37ada7d6ebe08035016c158cb1e781ac4ad7fd6ad2",
+   "data/linux/kovmate.service": "e7df97864d6568183f001c5aca64e73591af94a1e0bde842647138dd58eaf3c7",
+   "data/setup_ui.html": "a63417efbf8f91d14d5486a90c05cea1fb709e41ef57797286ae84dcec141940",
+   "data/ui_layout.js": "4b26a1bf71fed55698ec037019a064f5adb4651dfb778f59d9de5314bcb49b15",
+   "scripts/install-linux.sh": "5c824d183ff8f9e06711c507a83502026a8161dde5a72129189f5dba595572eb",
+   "scripts/install-windows.ps1": "9a07f62b4419b1eaec72ca966bec5993ab3534107b2d3913d1f91741d2ce9bed"
+  }
+ },
+ "versions": []
+}

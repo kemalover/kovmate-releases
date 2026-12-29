@@ -1,0 +1,6 @@
+# kovmate: Logitech Unifying / Bolt alıcılarının ve Bluetooth'a doğrudan bağlı Logitech
+# cihazlarının hidraw düğümlerine oturum açmış (masa başındaki) kullanıcıya erişim ver.
+# 046d:c52b / c532 = Unifying, 046d:c548 = Bolt
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c52b|c532|c548", TAG+="uaccess"
+# Bluetooth (bus 0005, Logitech 046D): MX Keys / MX Master alıcısız bağlıyken (2.1)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", KERNELS=="0005:046D:*", TAG+="uaccess"
