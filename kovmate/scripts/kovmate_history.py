@@ -22,6 +22,7 @@ import datetime
 import hashlib
 import json
 import os
+import platform
 import re
 import socket
 import subprocess
@@ -54,6 +55,17 @@ LOCAL_GENERAL = ("this_channel", "backend", "poll_ms", "dwell_ms", "cooldown_ms"
 
 def host_name():
     return re.sub(r"\s+", "_", socket.gethostname() or "bilinmeyen")
+
+
+def host_id():
+    """Bu bilgisayardaki bu işletim sisteminin değişmez kimliği: bilgisayara kovmate'te verilen ad değişince de aynı kalır."""
+    return hashlib.sha256(f"{host_name()}|{platform.system()}".encode("utf-8")).hexdigest()[:8]
+
+
+def by_me(st, this_host=None):
+    """Damgalı dosyayı bu bilgisayar mı yazdı? Kimliksiz (eski) damgada yazan, bilgisayarın ağ adıdır."""
+    st = st or {}
+    return st["id"] == host_id() if st.get("id") else st.get("writer") == (this_host or host_name())
 
 
 def now_text():
@@ -100,12 +112,14 @@ def verify(text):
     return st, st.get("sig") != body_hash(text)
 
 
-def stamp(text, kind, rev, channel=None, base=None, writer=None, when=None):
-    """Metnin başına (eski damgayı silerek) yeni damga yazar."""
+def stamp(text, kind, rev, channel=None, base=None, writer=None, when=None, ident=None):
+    """Metnin başına (eski damgayı silerek) yeni damga yazar. writer: bilgisayarın kovmate'teki adı, ident: host_id()."""
     body = _body(text)
     kind = _OLD_KINDS.get(kind, kind)
     fields = [f"file={kind}", f"rev={int(rev)}", f"date={when or now_text()}",
-              f"writer={writer or host_name()}"]
+              "writer=" + re.sub(r"\s+", "_", str(writer or host_name()))]
+    if ident or not writer:
+        fields.append(f"id={ident or host_id()}")
     if channel is not None:
         fields.append(f"channel={channel}")
     fields.append(f"sig={hashlib.sha256(body.encode('utf-8')).hexdigest()[:12]}")
@@ -159,6 +173,19 @@ _CH_RE = re.compile(r"^\s*this_channel\s*=\s*(\d+)", re.M)
 def text_channel(text):
     m = _CH_RE.search(text or "")
     return int(m.group(1)) if m else None
+
+
+def config_system(text, name=""):
+    """config_<Ad>.toml hangi işletim sistemi için: this_os, yoksa dosya adının sonu; bilinmiyorsa None (çift açılış)."""
+    m = re.search(r'^[ \t]*this_os[ \t]*=[ \t]*["\'](windows|linux)["\']', text or "", re.M) or \
+        re.search(r"-(windows|linux)(?:-\d)?\.toml$", name or "", re.I)
+    return m.group(1).lower() if m else None
+
+
+def _key_of(ch, text, name):
+    """Çift açılışlı bilgisayarın iki dosyası aynı kanaldadır; geçmişleri karışmaz."""
+    system = config_system(text, name)
+    return config_key(ch if ch is not None else "?") + (":" + system if system else "")
 
 
 class History:
@@ -230,7 +257,7 @@ class History:
             key, name = "common", SHARED_FILE
         else:
             ch = channel if channel is not None else text_channel(text)
-            key = config_key(ch if ch is not None else "?")
+            key = _key_of(ch, text, name)
             name = name or (f"config_{ch}.toml" if ch is not None else "config.toml")
         data = self._load()
         h = body_hash(text)
@@ -343,7 +370,7 @@ def compare(kind, text, hist, this_host=None, name=None):
         key, name = "common", SHARED_FILE
     else:
         ch = text_channel(text)
-        key = config_key(ch if ch is not None else "?")
+        key = _key_of(ch, text, name)
         name = name or "config"
     es = hist.entries(key)
     if not es:
@@ -363,7 +390,7 @@ def compare(kind, text, hist, this_host=None, name=None):
         out.append(("uyari", T('{0} daha eski bir sürümle değiştirildi: şimdi {1}; bu bilgisayarda daha önce {2} kullanılıyordu').format(name, describe_stamp(st), describe_stamp(_entry_stamp(max_e)))))
     elif same_rev:
         out.append(("uyari", T('{0}: aynı revizyon ({1}) farklı içerikle geldi ({2} ile {3}). Dosya iki bilgisayarda ayrı ayrı değiştirilmiş olabilir').format(name, st['rev'], st.get('writer', '?'), same_rev[-1].get('writer') or '?')))
-    if kind == "config" and st.get("writer") and st.get("writer") != this_host:
+    if kind == "config" and st.get("writer") and not by_me(st, this_host):
         if st.get("base") and st["base"] == last["hash"]:
             out.append(("bilgi", T('{0} {1} bilgisayarında, bu bilgisayardaki son hâl temel alınarak hazırlanmış').format(name, st['writer'])))
         else:

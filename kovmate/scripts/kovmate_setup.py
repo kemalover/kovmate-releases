@@ -11,6 +11,7 @@ kısayollar, Hızlı Geçiş tuşları) tek bir modelde tutar. Bu dosya:
   - bu bilgisayarın config'ini kaydeder (eskisi config_<Ad>.toml.bak olur).
 """
 
+import contextlib
 import copy
 import datetime
 import hashlib
@@ -234,6 +235,65 @@ def new_computer(channel, name=None, os_name="unknown", enabled=True):
     }
 
 
+# ---------------------------------------------------------------------------
+# çift açılış: bilgisayarın modelinde o an seçili sistemin (sys) yapılandırması durur, ötekininki parked[sistem]'dedir
+# ---------------------------------------------------------------------------
+LOCAL_PARTS = {"screens": list, "screens_guess": bool, "zones": list, "general": dict, "devices": dict, "extra": dict, "local_hotkeys": list,
+               "stamp": None, "base_hash": None, "base_sem": None, "export_stamp": None, "file": None}
+
+
+def is_dual(comp):
+    return (comp or {}).get("os") == core.DUAL_OS
+
+
+def use_system(comp, system):
+    """Bilgisayarın modelinde o işletim sisteminin yapılandırmasını öne alır."""
+    if not is_dual(comp) or system not in core.SYSTEMS or comp.get("sys") == system:
+        return
+    parked = comp.setdefault("parked", {})
+    if comp.get("sys"):
+        parked[comp["sys"]] = {k: comp.get(k) for k in LOCAL_PARTS}
+    new = parked.pop(system, {})
+    for k, empty in LOCAL_PARTS.items():
+        v = new.get(k)
+        comp[k] = v if v is not None else empty() if empty else None
+    comp["sys"] = system
+
+
+def set_os(comp, os_name, system=None):
+    """İşletim sistemini yazar. Çift açılışa geçince eldeki yapılandırma system'in (yoksa eski işletim sisteminin) olur."""
+    if os_name == comp.get("os") and (is_dual(comp) or "sys" not in comp):
+        return
+    if os_name == core.DUAL_OS:
+        old = comp.get("os")
+        comp["os"], comp["parked"] = os_name, {}
+        comp["sys"] = system or (old if old in core.SYSTEMS else "linux")
+        return
+    use_system(comp, os_name)
+    comp["os"] = os_name
+    comp.pop("sys", None)
+    comp.pop("parked", None)
+
+
+@contextlib.contextmanager
+def on_system(comp, system):
+    """Kısa süre öteki sistemin yapılandırmasıyla çalışır (dosyası üretilirken, okunurken)."""
+    prev = comp.get("sys")
+    use_system(comp, system)
+    try:
+        yield comp
+    finally:
+        use_system(comp, prev)
+
+
+def systems(comp):
+    """Bilgisayarın yapılandırmaları: [None] ya da çift açılışta [seçili sistem, dosyası bilinen öteki sistem]."""
+    if not is_dual(comp):
+        return [None]
+    return [comp.get("sys")] + [q for q, v in sorted((comp.get("parked") or {}).items())
+                                if v.get("base_hash") or v.get("stamp") or v.get("zones")]
+
+
 def find_computer(model, channel):
     for c in model["computers"]:
         if int(c["channel"]) == int(channel):
@@ -299,6 +359,8 @@ def sem_hash(text):
         data = parse_config_text(text)
     except SetupError:
         return None
+    if isinstance(data.get("general"), dict):          # dosya adından da bilinir; yalnız bunun yazılması değişiklik değildir
+        data["general"].pop("this_os", None)
     raw = json.dumps(data, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12]
 
@@ -519,7 +581,7 @@ def import_shared(model, data, text=None):
         if c.get("name"):
             comp["name"] = str(c["name"])
         if c.get("os"):
-            comp["os"] = str(c["os"])
+            set_os(comp, str(c["os"]))
         ff = str(c.get("form_factor") or "desktop").lower()
         comp["form_factor"] = ff if ff in core.FORM_FACTORS else "desktop"
     old_desk = {m["name"]: m["desk"] for m in model["monitors"]}
@@ -615,8 +677,16 @@ def import_local(model, data, text=None, os_name=None, name=None, screens=None, 
     else:
         if name:
             comp["name"] = name
-        if os_name:
+        if os_name and not is_dual(comp):
             comp["os"] = os_name
+    system = general.pop("this_os", None) or (os_name if is_dual(comp) else None)
+    if is_dual(comp) and system in core.SYSTEMS and comp.get("sys") != system:
+        with on_system(comp, system):
+            return _fill_local(model, comp, ch, data, general, text, screens, legacy, notes)
+    return _fill_local(model, comp, ch, data, general, text, screens, legacy, notes)
+
+
+def _fill_local(model, comp, ch, data, general, text, screens, legacy, notes):
     channels = general.pop("channels", None)
     excl = SHARED_KEYS if legacy else SHARED_ONLY
     comp["general"] = {k: v for k, v in general.items() if k not in excl}
@@ -648,6 +718,7 @@ def import_local(model, data, text=None, os_name=None, name=None, screens=None, 
                             "w": int(sc["w"]), "h": int(sc["h"]), "primary": bool(sc.get("primary")),
                             **({"mirror": [str(n) for n in sc["mirror"]]} if sc.get("mirror") else {})}
                            for sc in scr]
+        comp["screens_guess"] = any(sc.get("draft") for sc in scr)
     elif not comp["screens"]:
         comp["screens"] = _guess_screens(model, comp, data.get("zone", []))
     defaults = dict(core.DEFAULTS)
@@ -682,7 +753,7 @@ def inspect_file(text):
     kind = file_kind(text, data)
     ch = (data.get("general") or {}).get("this_channel") if kind != "common" else None
     st = kovmate_history.parse_stamp(text) or {}
-    return {"kind": kind, "channel": int(ch) if isinstance(ch, int) else None,
+    return {"kind": kind, "channel": int(ch) if isinstance(ch, int) else None, "system": core.config_system(text),
             "rev": st.get("rev"), "writer": st.get("writer"), "date": st.get("date")}
 
 
@@ -989,6 +1060,8 @@ def generate_local(model, channel):
          T("# düzenlenebilir. Değişiklikten sonra:  kovmate check  ve  kovmate restart"),
          "", "[general]",
          _line("this_channel", ch, T("bu bilgisayarın kanal numarası (klavyedeki 1/2/3)"))]
+    if is_dual(comp) and comp.get("sys"):
+        L.append(_line("this_os", comp["sys"], T("çift açılışlı bilgisayar: bu dosyanın işletim sistemi")))
     g = dict(comp.get("general") or {})
     for k, default, comment in LOCAL_GENERAL_FIELDS:
         v = g.pop(k, default)
@@ -1022,6 +1095,8 @@ def generate_local(model, channel):
                   _line("h", int(sc["h"]))]
             if sc.get("primary"):
                 L.append(_line("primary", True))
+            if comp.get("screens_guess"):
+                L.append(_line("draft", True, T("taslak: başka bilgisayarda hazırlandı, gerçek yerleşim bu bilgisayarda alınır")))
     _sep(L, T("BÖLGELER: imleç bu alanda dwell_ms kadar kalınca geçiş olur."),
          T("  target_channel = bu bilgisayarın kendi kanalı ise klavye/fare geçmez, yalnız"),
          T("  displays/layout uygulanır (monitörü bu bilgisayara almak için)."))
@@ -1057,7 +1132,12 @@ def generate_config(model, channel):
 
 def _restamp(body, kind, st, base=None):
     return kovmate_history.stamp(body, kind, st.get("rev", 0), st.get("channel"),
-                            base or st.get("base"), st.get("writer"), st.get("date"))
+                            base or st.get("base"), st.get("writer") or "?", st.get("date"), st.get("id"))
+
+
+def _writer(model, this_ch):
+    """Damgaya yazılan ad: bu bilgisayarın yapılandırmadaki adı (kullanıcı ağ adını değil onu tanır)."""
+    return (find_computer(model, this_ch) or {}).get("name") or kovmate_history.host_name()
 
 
 def shared_sem_changed(model, text):
@@ -1082,7 +1162,7 @@ def stamped_shared(model, this_ch, assign=False):
     if st and h == model.get("shared_hash"):
         return _restamp(body, "common", st), False
     rev = (st or {}).get("rev", 0) + 1
-    text = kovmate_history.stamp(body, "common", rev, this_ch)
+    text = kovmate_history.stamp(body, "common", rev, this_ch, writer=_writer(model, this_ch), ident=kovmate_history.host_id())
     if assign:
         model["shared_stamp"] = kovmate_history.parse_stamp(text)
         model["shared_hash"] = h
@@ -1102,7 +1182,7 @@ def stamped_local(model, channel, this_ch, assign=False):
         return _restamp(body, "config", st), False
     rev = (st or {}).get("rev", 0) + 1
     base = comp.get("base_hash") if int(channel) != int(this_ch) else None
-    text = kovmate_history.stamp(body, "config", rev, this_ch, base)
+    text = kovmate_history.stamp(body, "config", rev, this_ch, base, _writer(model, this_ch), ident=kovmate_history.host_id())
     if assign:
         comp["stamp"], comp["base_hash"], comp["export_stamp"] = kovmate_history.parse_stamp(text), h, None
         comp["base_sem"] = sem_hash(body)
@@ -1538,7 +1618,7 @@ def layout_change(model, channel, live):
         return sorted((r[0] - x0, r[1] - y0, r[2], r[3], name_of(i), i == primary) for i, r in enumerate(rects))
     now = norm(screens, lambda i: group([n for n, r in names.items() if r == tuple(screens[i])]), live.get("primary", 0))
     was = [] if not saved else norm(saved, lambda i: group([comp["screens"][i].get("monitor")] + (comp["screens"][i].get("mirror") or [])), primary_index(comp))
-    same = len(now) == len(was) and all(a[:4] == b[:4] and a[5] == b[5] and (not a[4] or a[4] == b[4]) for a, b in zip(now, was))
+    same = not comp.get("screens_guess") and len(now) == len(was) and all(a[:4] == b[:4] and a[5] == b[5] and (not a[4] or a[4] == b[4]) for a, b in zip(now, was))
     return None if same else [r[4] or f"{r[2]}×{r[3]}" for r in now]
 
 
@@ -1631,6 +1711,44 @@ def fill_unchanged_from_disk(res, cfg_dir):
     return res
 
 
+def _preview_one(model, c, this_ch, shared, shared_err):
+    ch = c["channel"]
+    if not c.get("enabled", True):
+        return {"ok": True, "skipped": True, "text": "", "warnings": [],
+                           "check": T("Bu bilgisayar kullanılmıyor; yapılandırma üretilmez.")}
+    if shared_err:
+        chk = T('HATA: common_config.toml: {0}').format(shared_err)
+        return {"ok": False, "text": "", "check": chk, "warnings": [], "failed": True,
+                           "file": _safe_computer_file(model, c),
+                           "errors": locate_errors(chk, "", "")}
+    try:
+        text, changed = stamped_local(model, ch, this_ch)
+        if changed and not local_sem_changed(c, text):
+            changed = False
+            if c.get("stamp"):      # 2.1-rc44: damga kayıtlı hâliyle (yukarıdaki gibi)
+                text = _restamp(kovmate_history._body(text), "config", c["stamp"])
+    except (SetupError, KeyError, TypeError, ValueError) as e:
+        chk = T('HATA: {0}').format(e)
+        return {"ok": False, "text": "", "check": chk, "warnings": [], "failed": True,
+                           "file": _safe_computer_file(model, c),
+                           "errors": locate_errors(chk, "", shared)}
+    ok, out = check_text(text, shared, here=int(ch) == int(this_ch))
+    # o bilgisayarın config_<Ad>.toml'u hiç okunmadıysa ve burada da tasarlanmadıysa (bölge yok),
+    # üretilen dosya oradaki gerçek ayarların yerine geçer: indirilmesine izin verilmez
+    known = (int(ch) == int(this_ch) or c.get("base_hash") is not None
+             or c.get("stamp") is not None or bool(c.get("zones")))
+    return {"ok": ok, "text": text, "check": out, "changed": changed, "known": known,
+                       "errors": [] if ok else locate_errors(out, text, shared),
+                       "file": computer_file(model, c),
+                       "unsaved": local_unsaved(c, text, int(ch) == int(this_ch)),
+                       "rev": kovmate_history.parse_stamp(text)["rev"] if changed or not c.get("stamp")
+                       else c["stamp"].get("rev"),
+                       "warnings": zone_warnings(model, ch)
+                       + screenless_warnings(model, ch, int(ch) == int(this_ch))
+                       + key_warnings(model, ch, int(ch) == int(this_ch))
+                       + (serial_warnings(model) if int(ch) == int(this_ch) else [])}
+
+
 def preview(model, this_ch=None):
     this_ch = this_ch or next((c["channel"] for c in model["computers"]), 1)
     result = {}
@@ -1645,44 +1763,12 @@ def preview(model, this_ch=None):
     except (SetupError, KeyError, TypeError, ValueError) as e:
         shared, sh_changed, shared_err = "", False, str(e)
     for c in model["computers"]:
-        ch = c["channel"]
-        if not c.get("enabled", True):
-            result[str(ch)] = {"ok": True, "skipped": True, "text": "", "warnings": [],
-                               "check": T("Bu bilgisayar kullanılmıyor; yapılandırma üretilmez.")}
-            continue
-        if shared_err:
-            chk = T('HATA: common_config.toml: {0}').format(shared_err)
-            result[str(ch)] = {"ok": False, "text": "", "check": chk, "warnings": [], "failed": True,
-                               "file": _safe_computer_file(model, c),
-                               "errors": locate_errors(chk, "", "")}
-            continue
-        try:
-            text, changed = stamped_local(model, ch, this_ch)
-            if changed and not local_sem_changed(c, text):
-                changed = False
-                if c.get("stamp"):      # 2.1-rc44: damga kayıtlı hâliyle (yukarıdaki gibi)
-                    text = _restamp(kovmate_history._body(text), "config", c["stamp"])
-        except (SetupError, KeyError, TypeError, ValueError) as e:
-            chk = T('HATA: {0}').format(e)
-            result[str(ch)] = {"ok": False, "text": "", "check": chk, "warnings": [], "failed": True,
-                               "file": _safe_computer_file(model, c),
-                               "errors": locate_errors(chk, "", shared)}
-            continue
-        ok, out = check_text(text, shared, here=int(ch) == int(this_ch))
-        # o bilgisayarın config_<Ad>.toml'u hiç okunmadıysa ve burada da tasarlanmadıysa (bölge yok),
-        # üretilen dosya oradaki gerçek ayarların yerine geçer: indirilmesine izin verilmez
-        known = (int(ch) == int(this_ch) or c.get("base_hash") is not None
-                 or c.get("stamp") is not None or bool(c.get("zones")))
-        result[str(ch)] = {"ok": ok, "text": text, "check": out, "changed": changed, "known": known,
-                           "errors": [] if ok else locate_errors(out, text, shared),
-                           "file": computer_file(model, c),
-                           "unsaved": local_unsaved(c, text, int(ch) == int(this_ch)),
-                           "rev": kovmate_history.parse_stamp(text)["rev"] if changed or not c.get("stamp")
-                           else c["stamp"].get("rev"),
-                           "warnings": zone_warnings(model, ch)
-                           + screenless_warnings(model, ch, int(ch) == int(this_ch))
-                           + key_warnings(model, ch, int(ch) == int(this_ch))
-                           + (serial_warnings(model) if int(ch) == int(this_ch) else [])}
+        for i, system in enumerate(systems(c)):
+            with on_system(c, system):
+                r = _preview_one(model, c, this_ch, shared, shared_err)
+            if system:
+                r["system"] = system
+            result[str(c["channel"]) if i == 0 else "%s:%s" % (c["channel"], system)] = r
     return {"computers": result,
             "shared": {"text": shared, "changed": sh_changed, "unsaved": sh_changed, "error": shared_err,
                        "file": core.SHARED_FILE,
@@ -1752,12 +1838,22 @@ def detect(cfg):
 
 def computer_file(model, comp):
     """Bilgisayarın config dosyasının adı: config_<Ad>.toml (aynı ada düşen iki bilgisayar
-    varsa kanal eklenir)."""
-    fname = core.config_file_name(comp["name"])
-    same = [c for c in model["computers"] if core.config_file_name(c["name"]) == fname]
-    if len(same) > 1:
-        fname = f"{core.CONFIG_PREFIX}{core.safe_name(comp['name'])}-{comp['channel']}.toml"
-    return fname
+    varsa kanal eklenir). Çift açılışta config_<Ad>-Windows.toml / config_<Ad>-Linux.toml."""
+    def base(c, system):
+        return core.safe_name(c["name"]) + ("-" + core.SYSTEMS[system] if system in core.SYSTEMS else "")
+    mine = base(comp, comp.get("sys") if is_dual(comp) else None)
+    taken = [n for c in model["computers"] for n in ([base(c, q) for q in core.SYSTEMS] if is_dual(c) else [base(c, None)])]
+    if taken.count(mine) > 1:
+        mine += "-%s" % comp["channel"]
+    return core.CONFIG_PREFIX + mine + ".toml"
+
+
+def left_files(comp):
+    """Çift açılıştan vazgeçilen bilgisayarın klasörde kalmış olabilecek config_<Ad>-<Sistem>.toml dosyaları."""
+    if is_dual(comp):
+        return []
+    c = dict(comp, os=core.DUAL_OS)
+    return [computer_file({"computers": [c]}, dict(c, sys=q)) for q in core.SYSTEMS]
 
 
 def name_from_file(fname):
@@ -1903,10 +1999,11 @@ def load_state(cfg_path):
             data = parse_config_text(cfg_text)
             ch = (data.get("general") or {}).get("this_channel")
             comp = find_computer(model, ch) if ch is not None else None
+            use_system(comp, core.config_system(cfg_text) or this_os)
             if comp is None or kovmate_history.body_hash(cfg_text) != comp.get("base_hash"):
                 fname_name = name_from_file(cfg_path)
                 model, this_ch, n, kind = import_config(
-                    model, cfg_text, os_name=this_os,
+                    model, cfg_text, os_name=core.config_system(cfg_text) if is_dual(comp) and core.config_system(cfg_text) else this_os,
                     name=None if comp and comp.get("name") and not comp["name"].startswith(("Bilgisayar ", "Computer "))
                     else (fname_name or default_computer_name(this_os)),
                     screens=comp["screens"] if comp and comp.get("screens") else None,
@@ -1924,13 +2021,21 @@ def load_state(cfg_path):
             me = find_computer(model, this_ch)
             if me is not None:
                 me["file"] = os.path.basename(cfg_path)
+                use_system(me, this_os)
         # klasördeki diğer bilgisayarların config dosyaları
         for fname, fch in core.list_configs(d):
             path = os.path.join(d, fname)
-            if os.path.abspath(path) == os.path.abspath(cfg_path) or fch is None or fch == this_ch:
+            if os.path.abspath(path) == os.path.abspath(cfg_path) or fch is None:
                 continue
             text = _read(path)
             comp = find_computer(model, fch)
+            system = core.config_system(text, fname) if is_dual(comp) else None
+            if fch == this_ch and system in (None, comp.get("sys")):
+                continue
+            if comp and not is_dual(comp) and fname in left_files(comp):
+                continue                     # çift açılıştan vazgeçilmiş: kalan öteki sistemin dosyası
+            prev = (comp or {}).get("sys")
+            use_system(comp, system)
             if comp is None or kovmate_history.body_hash(text) != comp.get("base_hash"):
                 model, _, n, _ = import_config(model, text, split=True,
                                                name=None if comp else name_from_file(fname))
@@ -1940,12 +2045,16 @@ def load_state(cfg_path):
             comp = find_computer(model, fch)
             if comp is not None:
                 comp["file"] = fname
+                use_system(comp, prev)
     except SetupError as e:
         notes.append(T('yapılandırma okunamadı: {0}').format(e))
+    for c in model["computers"]:              # dosyası olan sistem öne gelir, boş olan değil
+        if c["channel"] != this_ch and len(systems(c)) > 1 and not (c.get("base_hash") or c.get("zones")):
+            use_system(c, systems(c)[1])
     # ayar imzası diskteki (modelle aynı) dosyadan hesaplanır: önceki sürümün imzası başka türlü alınmış olabilir
     if sh_text is not None and kovmate_history.body_hash(sh_text) == model.get("shared_hash"):
         model["shared_sem"] = sem_hash(sh_text)
-    for c in model["computers"]:
+    for c in [q for c in model["computers"] for q in [c] + list((c.get("parked") or {}).values())]:
         f = c.get("file")
         if f and os.path.exists(os.path.join(d, f)):
             t = _read(os.path.join(d, f))
@@ -1999,6 +2108,21 @@ def restart_service(d):
         return {"ok": False, "output": str(e)}
 
 
+def _save_text(model, c, ch, d, shared, mine):
+    """Kaydedilecek dosya: (ad, metin, geçerli mi, denetim çıktısı). Ayarları değişmemişse diskteki metin."""
+    fname, text = computer_file(model, c), None
+    cur = os.path.join(d, c.get("file") or fname)
+    if os.path.exists(cur) and c.get("stamp"):
+        old = _read(cur)
+        if kovmate_history.body_hash(old) == c.get("base_hash") \
+                and not local_sem_changed(c, stamped_local(model, c["channel"], ch)[0]) and not _old_app_keys(old):
+            text = old
+    if text is None:
+        text, _ = stamped_local(model, c["channel"], ch, assign=True)
+    ok, out = check_text(text, shared, here=mine)
+    return fname, text, ok, out
+
+
 def save_this(cfg_path, model, channel, restart=False):
     """Klasöre yazar: common_config.toml ve bilinen tüm bilgisayarların config_<Ad>.toml'u
     (ayarları değişmeyen dosya olduğu gibi kalır). Bilgisayar adı değiştiyse eski dosya silinir
@@ -2010,6 +2134,7 @@ def save_this(cfg_path, model, channel, restart=False):
     me = find_computer(model, ch)
     if me is None:
         raise SetupError(T("kanal {0} için bilgisayar yok").format(ch))
+    use_system(me, default_os_name())
     core.move_app_settings(d, cfg_path)       # dosyalar yazılınca eski yerindeki değerler kalkar
     # Ayarları değişmeyen dosya (yalnız açıklaması farklı olsa da) olduğu gibi bırakılır
     shared = None
@@ -2022,26 +2147,18 @@ def save_this(cfg_path, model, channel, restart=False):
     if shared is None:
         shared, _ = stamped_shared(model, ch, assign=True)
     # yazılacak config'ler: bu bilgisayar + bilinen, kullanılan diğerleri
-    files = []        # (bilgisayar, dosya adı, metin)
-    for c in sorted(model["computers"], key=lambda c: c["channel"] != ch):
-        if c["channel"] != ch and (not c.get("enabled", True) or not _known(c, ch)):
-            continue
-        fname = computer_file(model, c)
-        text = None
-        cur = os.path.join(d, c.get("file") or fname)
-        if os.path.exists(cur) and c.get("stamp"):
-            old = _read(cur)
-            if kovmate_history.body_hash(old) == c.get("base_hash") \
-                    and not local_sem_changed(c, stamped_local(model, c["channel"], ch)[0]) and not _old_app_keys(old):
-                text = old
-        if text is None:
-            text, _ = stamped_local(model, c["channel"], ch, assign=True)
-        ok, out = check_text(text, shared, here=c["channel"] == ch)
+    files = []        # (bilgisayar, işletim sistemi, dosya adı, metin)
+    for c, system in [(c, q) for c in sorted(model["computers"], key=lambda c: c["channel"] != ch) for q in systems(c)]:
+        mine = c is me and system == me.get("sys")
+        with on_system(c, system):
+            if c is not me and (not c.get("enabled", True) or not _known(c, ch)):
+                continue
+            fname, text, ok, out = _save_text(model, c, ch, d, shared, mine)
         if not ok:
             return {"ok": False, "check": out, "file": fname}
-        if c["channel"] == ch:
+        if mine:
             my_out = out
-        files.append((c, fname, text))
+        files.append((c, system, fname, text))
     os.makedirs(d, exist_ok=True)
     hist = kovmate_history.History(cfg_dir=d)
     written, removed = [], []
@@ -2069,9 +2186,10 @@ def save_this(cfg_path, model, channel, restart=False):
     if old_sp != sp and os.path.exists(old_sp):        # v1.x common_config.toml kaldıysa
         os.remove(old_sp)
         removed.append(old_sp)
-    for c, fname, text in files:
+    for c, system, fname, text in files:
         path = os.path.join(d, fname)
-        old_f = c.get("file")
+        with on_system(c, system):
+            old_f, c["file"] = c.get("file"), fname
         write(path, text, "config", name=fname, channel=c["channel"])
         if old_f and old_f != fname and os.path.exists(os.path.join(d, old_f)):
             try:
@@ -2081,7 +2199,17 @@ def save_this(cfg_path, model, channel, restart=False):
                 pass
             os.remove(os.path.join(d, old_f))
             removed.append(os.path.join(d, old_f))
-        c["file"] = fname
+    names = {fname for _, _, fname, _ in files}
+    for c in model["computers"]:                       # çift açılıştan vazgeçilen bilgisayarın öteki sistemdeki dosyası
+        for old_f in left_files(c):
+            path = os.path.join(d, old_f)
+            if old_f in names or not os.path.exists(path):
+                continue
+            text = _read(path)
+            if kovmate_history.text_channel(text) == c["channel"]:
+                hist.record("config", text, T("çift açılıştan vazgeçilmeden önce ({0})").format(old_f), name=old_f, channel=c["channel"])
+                os.remove(path)
+                removed.append(path)
     my_path = os.path.join(d, computer_file(model, me))
     if os.path.abspath(cfg_path) != os.path.abspath(my_path) and os.path.exists(cfg_path) \
             and os.path.basename(cfg_path) == core.LEGACY_LOCAL_FILE:
@@ -2107,7 +2235,7 @@ def save_this(cfg_path, model, channel, restart=False):
     return res
 
 
-def export_files(model, channel, this_ch, cfg_dir=None):
+def export_files(model, channel, this_ch, cfg_dir=None, system=None):
     """Bir bilgisayar için common_config.toml + config_<Ad>.toml (kaydedilmiş hâl: klasörde varsa
     oradan). O bilgisayarın config'i hiç okunmadıysa (ve burada bölge tasarlanmadıysa) verilmez."""
     model = _migrate_model(copy.deepcopy(model))
@@ -2115,6 +2243,7 @@ def export_files(model, channel, this_ch, cfg_dir=None):
     c = find_computer(model, channel)
     if c is None:
         raise SetupError(T('kanal {0} için bilgisayar yok').format(channel))
+    use_system(c, system)
     fname = computer_file(model, c)
     local = None
     if _known(c, this_ch):
@@ -2147,12 +2276,13 @@ def config_zip(model, this_ch, cfg_dir=None):
     for c in sorted(model.get("computers", []), key=lambda c: c["channel"]):
         if not c.get("enabled", True):
             continue
-        r = export_files(model, c["channel"], this_ch, cfg_dir)
-        files[r["common_name"]] = r["common"]
-        if r["config"]:
-            files[r["config_name"]] = r["config"]
-        else:
-            skipped.append(c["name"])
+        for system in systems(c):
+            r = export_files(model, c["channel"], this_ch, cfg_dir, system)
+            files[r["common_name"]] = r["common"]
+            if r["config"]:
+                files[r["config_name"]] = r["config"]
+            else:
+                skipped.append(c["name"])
     if not any(core.is_config_file(n) for n in files):
         raise SetupError(T("dışa aktarılacak yapılandırma yok; önce kaydedin"))
     buf = io.BytesIO()
@@ -2209,13 +2339,14 @@ def import_zip(model, data):
                 model, ch, notes, kind = m, None, [], "common"
             else:
                 ch = inspect_file(text)["channel"]
-                if ch in seen:
-                    raise SetupError(T("kanal {0} zaten {1} dosyasından alındı").format(ch, seen[ch]))
                 known = find_computer(model, ch) if ch is not None else None
+                system = core.config_system(text, n) if is_dual(known) else None
+                if (ch, system) in seen:
+                    raise SetupError(T("kanal {0} zaten {1} dosyasından alındı").format(ch, seen[ch, system]))
                 model, ch, notes, kind = import_config(
                     model, text, split=split, name=None if known else name_from_file(n),
-                    os_name=None if known or not re.search("LOCALAPPDATA|Windows", n + text) else "windows")
-                seen[ch] = n
+                    os_name=system if known or not re.search("LOCALAPPDATA|Windows", n + text) else "windows")
+                seen[ch, system] = n
             items.append({"file": n, "kind": kind, "channel": ch, "notes": notes})
         except (SetupError, KeyError, TypeError, ValueError, AttributeError) as e:
             items.append({"file": n, "error": str(e)})
@@ -2301,8 +2432,9 @@ def bundle_inspect(text, scan=None):
                     chk = core.hardware_check(core.load_config(os.path.join(tmp, n)), **scan)
                 except Exception as e:
                     chk = {"ok": False, "problems": [T("yapılandırma okunamadı: {0}").format(e)], "warnings": []}
+                system = core.config_system(files[n], n) if c.get("os") == core.DUAL_OS else None
                 out.append({"file": n, "channel": ch, "name": c.get("name") or name_from_file(n),
-                            "os": c.get("os"), "check": chk})
+                            "os": system or c.get("os"), "check": chk})
         finally:
             logging.disable(lvl)
     finally:
@@ -2312,7 +2444,34 @@ def bundle_inspect(text, scan=None):
             "computers": out, "suggested": ok[0]["file"] if len(ok) == 1 else None}
 
 
-def bundle_apply(cfg_dir, text, fname, force=False):
+def add_system(model, channel):
+    """Bilgisayarda bu işletim sistemi de var: eldeki yapılandırma öteki sistemin olarak kalır, bununki onun kopyasıyla başlar.
+    Ekranlar kopyalanmaz (yer bu işletim sisteminden alınır); yere değil koordinata bağlı kenar ve köşeler geçmez."""
+    model, now = _migrate_model(copy.deepcopy(model)), default_os_name()
+    comp = find_computer(model, channel)
+    if comp is None:
+        raise SetupError(T('kanal {0} için bilgisayar yok').format(channel))
+    other = next(q for q in core.SYSTEMS if q != now)
+    if not is_dual(comp):
+        set_os(comp, core.DUAL_OS, other)
+    use_system(comp, other)
+    src = copy.deepcopy({k: comp.get(k) for k in LOCAL_PARTS})
+    use_system(comp, now)
+    if comp["zones"] or comp.get("base_hash"):
+        return model                      # bu sistemin yapılandırması zaten var
+    comp["devices"], comp["local_hotkeys"], comp["extra"] = src["devices"] or {}, src["local_hotkeys"] or [], src["extra"] or {}
+    comp["general"] = {k: v for k, v in (src["general"] or {}).items() if k != "backend"}
+    for z in src["zones"] or []:
+        i = z.get("screen")
+        if not z.get("desktop") and not z.get("monitor") and i is not None and not z.get("legacy") and i < len(src["screens"] or []):
+            z["monitor"] = src["screens"][i].get("monitor")
+        z["screen"] = None
+        if z.get("desktop") or z.get("monitor") and not z.get("legacy"):
+            comp["zones"].append(z)
+    return model
+
+
+def bundle_apply(cfg_dir, text, fname, force=False, dual=False):
     """Ayar dosyasını config klasörüne yazar (üzerine yazılanlar geçmişe), fname'i bu bilgisayarın
     config'i yapar ve devreye almayı denetler."""
     _, files = bundle_parse(text)
@@ -2348,6 +2507,12 @@ def bundle_apply(cfg_dir, text, fname, force=False):
         pass
     path = os.path.join(cfg_dir, fname)
     core.set_local_settings(cfg_dir, active_config=fname, channel=kovmate_history.text_channel(files[fname]))
+    if dual:                                  # dosya aynı bilgisayarın öteki işletim sistemi için: buna da yapılandırma açılır
+        st = load_state(path)
+        r = save_this(path, add_system(st["model"], st["this_channel"]), st["this_channel"])
+        if not r["ok"]:
+            raise SetupError(r["check"])
+        path = r["path"]
     a = core.activate(path, force=force)
     return {"ok": True, "path": path, "written": written, "activation": a}
 
@@ -2935,7 +3100,12 @@ def write_file(cfg_path, name, text):
     old = _read(path) if os.path.exists(path) else None
     st = (kovmate_history.parse_stamp(old) if old else None) or kovmate_history.parse_stamp(text) or {}
     this_ch = kovmate_history.text_channel(_read(cfg_path)) if os.path.exists(cfg_path) else None
-    new = kovmate_history.stamp(text, kind, st.get("rev", 0) + 1, this_ch, st.get("base") if kind == "config" else None)
+    try:
+        me = core.this_computer_name(core.load_config(cfg_path)) if os.path.exists(cfg_path) else None
+    except (SystemExit, Exception):      # kayıtlı yapılandırma bozuksa ağ adı yazılır
+        me = None
+    new = kovmate_history.stamp(text, kind, st.get("rev", 0) + 1, this_ch, st.get("base") if kind == "config" else None, me,
+                                ident=kovmate_history.host_id())
     hist = kovmate_history.History(cfg_dir=d)
     if old is not None:
         try:
@@ -3469,6 +3639,8 @@ class SetupServer:
                                                    channel=int(ch) if ch is not None else None)
             self.log("import", T("{0} içe aktarıldı ({1})").format(fname or "?", kind if ch is None else T("kanal {0}").format(ch)))
             return {"model": model, "channel": ch, "notes": notes, "kind": kind}
+        if path == "/api/add_system":
+            return {"model": add_system(req["model"], int(req["channel"]))}
         if path == "/api/gnome_ext_reload":
             st = core.gnome_ext_reload()
             self.log("gnome_ext", T("GNOME eklentisi yeniden yüklendi"), bool(st and st["state"] == "ok"))
@@ -3497,7 +3669,7 @@ class SetupServer:
             self.jobs.get(req.get("id")).cancel()
             return {"ok": True}
         if path == "/api/export":
-            r = export_files(req["model"], int(req["channel"]), int(req["this_channel"]), self.cfg_dir)
+            r = export_files(req["model"], int(req["channel"]), int(req["this_channel"]), self.cfg_dir, req.get("system"))
             self.log("export", T("indirildi: {0}").format(req.get("which") or ""))
             return r
         if path == "/api/config_zip":
@@ -3593,7 +3765,7 @@ class SetupServer:
             text = bundle_from_zip(req["zip"]) if req.get("zip") else req.get("text") or ""
             return dict(bundle_inspect(text), text=text)
         if path == "/api/bundle_apply":
-            r = bundle_apply(self.cfg_dir, req.get("text") or "", req.get("file"), bool(req.get("force")))
+            r = bundle_apply(self.cfg_dir, req.get("text") or "", req.get("file"), bool(req.get("force")), bool(req.get("dual")))
             self.cfg_path = r["path"]
             self.log("import", T("yapılandırma yedeği içe aktarıldı: {0} ({1})").format(
                 req.get("file"), r["activation"]["state"]), r["activation"]["state"] != "blocked")

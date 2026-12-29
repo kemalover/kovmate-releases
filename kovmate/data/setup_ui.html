@@ -258,7 +258,7 @@ svg text { font-family: var(--font); }
 .scr:hover .handle, .handle:focus { opacity: 1; }
 .handle:hover circle, .handle:hover rect { filter: brightness(1.15); }
 .zoneshape { cursor: pointer; }
-.cable { cursor: pointer; } .cable:hover path:first-child { stroke-width: 5; } .desktabs { margin-bottom: 6px; } .desktabs .tabs { margin: 0; }
+.cable { cursor: pointer; } .cable:hover path:first-child { stroke-width: 5; } .desktabs { margin-bottom: 6px; } .placecheck { margin: 6px 0; } #deskcard .placecheck { justify-content: center; } .desktabs .tabs { margin: 0; }
 .conn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 10px; } .conn > .chip { flex: 1 0 100%; border: 0; padding: 0; background: none; justify-content: flex-start; }
 .linkhandle { cursor: crosshair; } .linkhandle:hover circle { stroke-width: 3; }
 .linkok > rect:first-child { stroke: var(--accent) !important; stroke-width: 3 !important; } .linkhandle.linkok { filter: drop-shadow(0 0 4px var(--accent)); }
@@ -961,13 +961,35 @@ function setUsed(c, name, on) {
 }
 const scrMons = (q) => [q.monitor, ...(q.mirror || [])].filter(Boolean);
 const scrOff = (c, q) => scrMons(q).length > 0 && scrMons(q).every((n) => unusedOf(c).includes(n));
+// Çift açılış: bilgisayarın modelinde seçili sistemin (sys) yapılandırması durur, ötekininki parked[sistem]'de (kovmate_setup.use_system)
+const DUAL_OS = "windows+linux", OS_NAME = { windows: "Windows", linux: "Linux" };
+const LOCAL_PARTS = { screens: () => [], screens_guess: () => false, zones: () => [], general: () => ({}), devices: () => ({}), extra: () => ({}), local_hotkeys: () => [],
+  stamp: () => null, base_hash: () => null, base_sem: () => null, export_stamp: () => null, file: () => null };
+const isDual = (c) => !!c && c.os === DUAL_OS;
+const otherOs = (o) => o === "windows" ? "linux" : "windows";
+const osText = (c) => isDual(c) ? T("Windows ve Linux") : OS_NAME[c.os] || T("Bilinmiyor");
+const allParts = (m) => m.computers.flatMap((c) => [c, ...Object.values(c.parked || {})]);
+function useSystem(c, sys) {
+  if (!isDual(c) || c.sys === sys) return;
+  const parked = c.parked = c.parked || {};
+  if (c.sys) parked[c.sys] = Object.fromEntries(Object.keys(LOCAL_PARTS).map((k) => [k, c[k]]));
+  const next = parked[sys] || {}; delete parked[sys];
+  for (const [k, empty] of Object.entries(LOCAL_PARTS)) c[k] = next[k] == null ? empty() : next[k];
+  c.sys = sys;
+}
+function setOs(c, os) {
+  if (os === c.os) return;
+  if (os === DUAL_OS) { const sys = c.channel === S.thisCh ? S.os : OS_NAME[c.os] ? c.os : "linux"; Object.assign(c, { os, sys, parked: {} }); return; }
+  if (isDual(c) && OS_NAME[os]) useSystem(c, os);
+  c.os = os; delete c.sys; delete c.parked;
+}
 function renameMonitor(oldN, newN) {
   const m = M(); liveRename(oldN, newN);
   for (const x of m.monitors) if (x.name === oldN) x.name = newN;
-  for (const g of [m.shared_general, ...m.computers.map((c) => c.general)]) if (g && g.manual_switch_display === oldN) g.manual_switch_display = newN;
+  for (const g of [m.shared_general, ...allParts(m).map((c) => c.general)]) if (g && g.manual_switch_display === oldN) g.manual_switch_display = newN;
   for (const l of m.layouts) if (oldN in l.displays) { l.displays[newN] = l.displays[oldN]; delete l.displays[oldN]; }
   const fix = (arr) => (arr || []).map((d) => (d === oldN ? newN : d));
-  for (const c of m.computers) {
+  for (const c of allParts(m)) {
     for (const z of c.zones) { z.displays = fix(z.displays); if (z.monitor === oldN) z.monitor = newN; }
     for (const sc of c.screens) { if (sc.monitor === oldN) sc.monitor = newN; if (sc.mirror) sc.mirror = fix(sc.mirror); }
     if (unusedOf(c).length) c.general.unused_displays = fix(unusedOf(c));
@@ -980,13 +1002,13 @@ function deleteMonitor(name) {
   m.monitors = m.monitors.filter((x) => x.name !== name);
   for (const l of m.layouts) delete l.displays[name];
   const fix = (arr) => (arr || []).filter((d) => d !== name);
-  for (const c of m.computers) { for (const z of c.zones) { z.displays = fix(z.displays); if (z.monitor === name) z.monitor = null; } for (const sc of c.screens) { if (sc.monitor === name) sc.monitor = null; if (sc.mirror) sc.mirror = fix(sc.mirror); } setUsed(c, name, true); }
+  for (const c of allParts(m)) { for (const z of c.zones) { z.displays = fix(z.displays); if (z.monitor === name) z.monitor = null; } for (const sc of c.screens) { if (sc.monitor === name) sc.monitor = null; if (sc.mirror) sc.mirror = fix(sc.mirror); } setUsed(c, name, true); }
   for (const hk of m.hotkeys) hk.displays = fix(hk.displays);
   for (const e of Object.values(m.quick_switch)) { e.displays = fix(e.displays); e.repeat_displays = fix(e.repeat_displays); }
 }
 function renameLayout(oldN, newN) {
   const m = M();
-  for (const c of m.computers) for (const z of c.zones) if (z.layout === oldN) z.layout = newN;
+  for (const c of allParts(m)) for (const z of c.zones) if (z.layout === oldN) z.layout = newN;
   for (const hk of m.hotkeys) if (hk.layout === oldN) hk.layout = newN;
   for (const e of Object.values(m.quick_switch)) { if (e.layout === oldN) e.layout = newN; if (e.repeat_layout === oldN) e.repeat_layout = newN; }
 }
@@ -995,14 +1017,14 @@ function deleteLayout(name) {
   m.layouts = m.layouts.filter((l) => l.name !== name);
   renameLayout(name, null);
   m.hotkeys = m.hotkeys.filter((hk) => !(hk.target == null && hk.layout == null));
-  for (const c of m.computers) c.zones = c.zones.filter((z) => !(z.target == null && z.layout == null));
+  for (const c of allParts(m)) c.zones = c.zones.filter((z) => !(z.target == null && z.layout == null));
 }
 function deleteComputer(ch) {
   const m = M();
   m.computers = m.computers.filter((c) => c.channel !== ch);
   for (const mon of m.monitors) delete mon.inputs[String(ch)];
   for (const l of m.layouts) for (const k of Object.keys(l.displays)) if (l.displays[k] === ch) delete l.displays[k];
-  for (const c of m.computers) {
+  for (const c of allParts(m)) {
     c.zones = c.zones.filter((z) => z.target !== ch);
     c.local_hotkeys = (c.local_hotkeys || []).filter((hk) => hk.target !== ch);
   }
@@ -1087,8 +1109,8 @@ function computeDirty() {
   if (S.forceDirty) return true;                      // config yok ya da tek dosya düzeni: kaydedince yazılır
   if (!S.preview || S.preview._err || !S.shared) return true;
   if (S.shared.unsaved) return true;
-  return comps().some((c) => {
-    const p = S.preview[String(c.channel)];
+  return comps().flatMap(fileKeys).some((k) => {
+    const p = S.preview[String(k)];
     return p && !p.skipped && p.known !== false && p.unsaved;
   });
 }
@@ -1112,6 +1134,8 @@ async function runPreview() {
 // çerçeve içinde göstermeli"): sayfa + öğe seçilir, hatalı alan (data-ef) .errfield ile çerçevelenir ve görünür yapılır.
 // İşaret ilk değişiklikte ya da başka sayfaya geçince kalkar.
 function fixError(ch, e) {
+  const [n, sys] = String(ch).split(":");
+  if (sys && Number(n) !== S.thisCh) useSystem(comp(Number(n)), sys);
   go(e.page);
   const f = e.field || null;
   if (e.sel) S.sel = e.sel;
@@ -1200,7 +1224,7 @@ function errRanges(file, ch) {
 }
 function previewErrors() {
   const out = [];
-  for (const [ch, p] of Object.entries(S.preview || {})) if (ch !== "_err" && !p.ok) out.push(Number(ch));
+  for (const [ch, p] of Object.entries(S.preview || {})) if (ch !== "_err" && !p.ok) out.push(isNaN(ch) ? ch : Number(ch));     // "2:linux": öteki sistemin dosyası
   return out;
 }
 
@@ -1972,7 +1996,7 @@ function modelFacts(m, now) {       // now: bilgisayar adları bu modelden (adı
     // bilgisayarın kendi değeri ortak değerden ayrı durur: varsayılanla aynı olsa da yazılır
     const own = {}, gen = {};
     for (const [k, v] of Object.entries(c.general || {})) (k in SETTING_DEFS ? own : gen)[k] = v;
-    add(T("Bilgisayarlar"), c.channel, c.name, settings(c.devices, settings(gen, settings(own, { [T("Ad")]: c.name, [T("İşletim sistemi")]: c.os,
+    add(T("Bilgisayarlar"), c.channel, c.name, settings(c.devices, settings(gen, settings(own, { [T("Ad")]: c.name, [T("İşletim sistemi")]: osText(c),
       [T("Tür")]: c.form_factor === "laptop" ? T("Dizüstü") : "", [T("Kullanılıyor")]: c.enabled === false ? T("hayır") : "",
       [T("Ekran düzeni")]: (c.screens || []).map((s) => `${scrMons(s).join(" | ") || T("kendi ekranı")} ${s.w}×${s.h} (${s.x}, ${s.y})`).join("; ") }, true))));
     for (const z of c.zones || []) add(T("Kenar ve köşeler"), c.channel + "/" + z.name, z.name + " · " + c.name, {
@@ -2424,8 +2448,11 @@ function deskBoxes(c, extra) {
   const boxes = osScreens(c).map((q) => ({ x: q.x, y: q.y, w: q.w, h: q.h, primary: q.primary, mons: q.mons.map(by).filter(Boolean) }));
   // Çoğaltmada yarıların sırası ve görünmeyen monitörün yeri, iki monitörü yan yana gösteren ilk kayıttan gelir: bu bilgisayarın son gördüğü
   // yerleşim, kayıtlı ekranları, sonra diğer bilgisayarlarınki (masa aynı masa). Çoğaltma kaydı (ikisi tek kutuda) yer söylemez.
-  const known = [...(c && c.channel === S.thisCh && S.osSeen ? [S.osSeen] : []), savedScreens(c), ...comps().filter((x) => x !== c).map(savedScreens)];
+  const known = [savedScreens(c), ...comps().filter((x) => x !== c).map(savedScreens)];
+  if (S.osSeen) known.splice(c && c.channel === S.thisCh ? 0 : 1, 0, S.osSeen);
   const rect = (l, m) => l.find((k) => k.mons.includes(m.name));
+  // hiçbir ekranı bilinmeyen (ör. burada hazırlanan) bilgisayar da masayı bilinen yerleşimle gösterir; ekleme sırasıyla çizilirse iki bilgisayar farklı görünürdü
+  if (!boxes.length) { const l = known.find((k) => k.filter((q) => q.mons.length).length > 1); if (l) for (const q of l) { const ms = q.mons.map(by).filter(Boolean); if (ms.length) boxes.push({ x: q.x, y: q.y, w: q.w, h: q.h, mons: ms }); } }
   for (const b of boxes) if (b.mons.length > 1) {
     const l = known.find((k) => new Set(b.mons.map((m) => rect(k, m))).size === b.mons.length && b.mons.every((m) => rect(k, m)));
     b.sure = !!l;
@@ -2506,7 +2533,7 @@ function deskCard() {
       style: { "--cc": c ? ccolor(c.channel) : "var(--c0)" }, onclick: (e) => deskClick(e, "mon", m.match, targets) },
       h("div", { class: "scr" }, lb, h("b", {}, big), small ? h("small", {}, small) : null));
   };
-  card.append(osDesk(here, cell, Math.max(0, 2 - M().monitors.length)) || "", mirrorNote(here) || "");
+  card.append(osDesk(here, cell, Math.max(0, 2 - M().monitors.length)) || "", placeCheck() || "");
   // 2.1-rc46 (kullanıcı: "monıtor yerleri gibi bilgisayar yerleride olsa ... Tüm masaüstü tek bir ekranda görünür"): bilgisayarlar
   // masanın altında, rengi monitörlerle aynı; boş kanal (Hızlı Geçiş tuşu) yerine tıklayınca bilgisayar eklenir
   const pcrow = h("div", { class: "hpcs" });
@@ -4029,7 +4056,7 @@ function setComputerChannel(c, n) {
   for (const mon of m.monitors) mon.inputs = swKeys(mon.inputs);
   for (const l of m.layouts) for (const k of Object.keys(l.displays)) l.displays[k] = sw(l.displays[k]);
   const tg = (o) => { if (o.target != null) o.target = sw(o.target); };
-  for (const x of m.computers) { x.zones.forEach(tg); (x.local_hotkeys || []).forEach(tg); }
+  for (const x of allParts(m)) { x.zones.forEach(tg); (x.local_hotkeys || []).forEach(tg); }
   m.hotkeys.forEach(tg);
   m.quick_switch = swKeys(m.quick_switch);
   if (S.thisCh === a || S.thisCh === n) S.thisCh = sw(S.thisCh);
@@ -4048,8 +4075,8 @@ function qsDesk() {
     h("p", { class: "hint keep", style: { marginTop: 0 } }, T("Bağlamak için + işaretinden kablo çekin: monitörden bilgisayara ya da tersi. Klavyedeki 1, 2, 3 tuşu da bilgisayara böyle bağlanır. Kabloya tıklayınca girişi değişir ya da bağlantı kalkar.")),
     cs.length > 1 && M().monitors.length ? h("div", { class: "row desktabs" }, h("span", { class: "hint", style: { margin: 0 } }, T("Monitör yerleri:")),
       h("div", { class: "tabs" }, cs.map((x) => h("button", { class: x === c ? "on" : "", onclick: () => { S.deskTab = x.channel; renderPage(); } }, qsKey(x.channel), " ", x.name)))) : null,
+    placeCheck(),
     deskSvg(c),
-    mirrorNote(c, true),
     M().monitors.length ? h("p", { class: "hint keep" }, mine ? T("Yerler bu bilgisayarın ekran ayarlarından gelir; orada değişince burada da değişir.")
       : savedScreens(c).length ? T("{0} bilgisayarında en son kaydedilen yerler.", c.name) : T("{0} bilgisayarındaki yerler, kovmate orada açılıp kaydedilince görünür.", c.name)) : null,
     h("div", { class: "row" },
@@ -4183,6 +4210,17 @@ async function pickConfig(file, c, fallback) {
   catch (e) { if (e.name !== "AbortError") fallback.click(); return; }
   await importToComputer(f, c);
 }
+// Çift açılış: tuş ve monitör girişleri ortak; ekranlar, kenar ve köşeler her işletim sisteminde ayrı
+function systemPick(c) {
+  const mine = c.channel === S.thisCh;
+  return h("div", { id: "syspick" },
+    h("div", { class: "hint keep" }, T("Tuş, ad ve monitör girişleri ortaktır. Ekranlar, kenarlar ve köşeler her işletim sisteminde ayrıdır.")),
+    mine ? h("div", { class: "hint keep" }, T("Burada {0} yapılandırılıyor. {1} için olanı, o sistem açıkken kovmate'i açıp yapılandırın.", OS_NAME[c.sys], OS_NAME[otherOs(c.sys)]))
+      : h("div", { class: "row", style: { marginTop: "6px" } }, h("span", { class: "hint keep", style: { margin: 0 } }, T("Gösterilen yapılandırma:")),
+        ["windows", "linux"].map((o) => h("button", { class: "btn small" + (c.sys === o ? " primary" : ""), "aria-pressed": c.sys === o ? "true" : "false", onclick: () => { useSystem(c, o); changed(); } }, OS_NAME[o]))));
+}
+// önizlemedeki dosyaları: "2" ve çift açılışta "2:linux" gibi öteki sisteminki
+const fileKeys = (c) => [c.channel, ...Object.keys(S.preview || {}).filter((k) => k.startsWith(c.channel + ":"))];
 function computerPanel(c) {
   const box = h("div", { class: "card" });
   box.append(h("div", { class: "sectiontitle" }, h("h2", {}, c.name), h("span", { class: "chip" }, h("span", { class: "dot", style: { background: ccolor(c.channel) } }), T("Kanal ") + c.channel)));
@@ -4191,8 +4229,12 @@ function computerPanel(c) {
   box.append(h("div", { class: "field" }, h("label", {}, T("Klavyede hangi tuş?")),
     h("select", { onchange: (e) => setComputerChannel(c, Number(e.target.value)) }, [1, 2, 3].map((n) => h("option", { value: n, selected: n === c.channel ? "" : null }, comp(n) && n !== c.channel ? T("{0} ({1} ile yer değişir)", n, comp(n).name) : n)))));
   box.append(h("div", { class: "field" }, h("label", {}, T("İşletim sistemi")),
-    h("select", { onchange: (e) => { c.os = e.target.value; changed(); } },
-      ["windows", "linux", "unknown"].map((o) => h("option", { value: o, selected: c.os === o ? "" : null }, ({ windows: "Windows", linux: "Linux", unknown: T("Bilinmiyor") })[o])))));
+    h("select", { id: "compos", onchange: async (e) => {
+      const os = e.target.value, lost = isDual(c) && OS_NAME[os] && fileKeys(c).length > 1;
+      if (lost && !await askConfirm(T("{0} bilgisayarının {1} için olan yapılandırması silinecektir.", c.name, OS_NAME[otherOs(os)]))) { renderPage(); return; }
+      setOs(c, os); changed(); } },
+      ["windows", "linux", DUAL_OS, "unknown"].map((o) => h("option", { value: o, selected: c.os === o ? "" : null }, ({ windows: "Windows", linux: "Linux", [DUAL_OS]: T("Windows ve Linux (çift açılış)"), unknown: T("Bilinmiyor") })[o]))),
+    isDual(c) ? systemPick(c) : null));
   box.append(h("div", { class: "field" }, h("label", {}, T("Tür")),
     h("select", { onchange: (e) => { c.form_factor = e.target.value; changed(); } },
       ["desktop", "laptop"].map((o) => h("option", { value: o, selected: (c.form_factor || "desktop") === o ? "" : null }, o === "laptop" ? T("Dizüstü") : T("Masaüstü")))),
@@ -4213,7 +4255,7 @@ function computerPanel(c) {
     h("div", { class: "hint" }, T("Ya da dosyayı soldaki çizimde bu bilgisayarın üzerine sürükleyip bırakın. O bilgisayardaki dosya: {0}", configDirFor(c) + file))));
   if (S.thisCh !== c.channel) {
     box.append(h("div", { class: "row" },
-      h("button", { class: "btn small", onclick: () => { S.thisCh = c.channel; changed(); } }, T("Bu bilgisayar bu")),
+      h("button", { class: "btn small", onclick: () => { S.thisCh = c.channel; useSystem(c, S.os); changed(); } }, T("Bu bilgisayar bu")),
       h("button", { class: "btn small danger", onclick: async () => {
         if (await askConfirm(T(`{0} silinecektir. Ona giden bölgeler, kısayollar ve monitör bağlantıları da silinir.`, c.name))) { deleteComputer(c.channel); S.sel = null; changed(); } } }, T("Sil"))));
   } else box.append(h("div", { class: "hint" }, T("kovmate uygulaması şu an bu bilgisayarda açık; “Kaydet” bu bilgisayarın yapılandırmasını yazar.")));
@@ -5762,16 +5804,16 @@ function othersPart() {
   if (!others.length) rc.append(h("div", { class: "empty" }, T("Başka bilgisayar yok.")));
   rc.append(h("p", { class: "hint" }, T("En kolayı: kaydettikten sonra bu bilgisayarın yapılandırma klasöründeki dosyaları (common_config.toml ve config_*.toml) diğer bilgisayarın yapılandırma klasörüne kopyalayın, orada uygulamadan Servis → Yeniden başlat. Tek tek indirmek için:")));
   if (S.dirty) rc.append(h("div", { class: "note warn" }, T("Önce kaydedin: indirilen dosyalar kaydedilmiş hâli yansıtır.")));
-  for (const o of others) {
-    const pp = S.preview[String(o.channel)];
+  for (const o of others) for (const key of fileKeys(o)) {
+    const pp = S.preview[String(key)];
     const known = pp && pp.known;
     const ok = !S.dirty && pp && pp.ok && S.shared && !S.shared.error;
     rc.append(h("div", { style: { marginBottom: "14px" } },
-      h("div", { class: "row" }, stBadge(fileState(pp, false)), h("b", {}, o.name), pp && pp.file ? (pp.known ? fileLink(pp.file, "cfg/" + pp.file, "mono muted") : h("span", { class: "mono muted" }, pp.file)) : ""),
-      h("div", { class: "hint" }, T("Klasör: "), h("span", { class: "mono" }, configDirFor(o))),
+      h("div", { class: "row" }, stBadge(fileState(pp, false)), h("b", {}, o.name + (pp && pp.system ? ` (${OS_NAME[pp.system]})` : "")), pp && pp.file ? (pp.known ? fileLink(pp.file, "cfg/" + pp.file, "mono muted") : h("span", { class: "mono muted" }, pp.file)) : ""),
+      h("div", { class: "hint" }, T("Klasör: "), h("span", { class: "mono" }, configDirFor(pp && pp.system ? { os: pp.system } : o))),
       h("div", { class: "row", style: { marginTop: "6px" } },
         h("button", { class: "btn small", disabled: ok ? null : "", onclick: () => exportFor(o, "common") }, T("common_config.toml indir")),
-        h("button", { class: "btn small", disabled: ok && known ? null : "", onclick: () => exportFor(o, "config") }, T("{0} indir", (pp && pp.file) || "config")))));
+        h("button", { class: "btn small", disabled: ok && known ? null : "", onclick: () => exportFor(o, "config", pp && pp.system) }, T("{0} indir", (pp && pp.file) || "config")))));
   }
   return rc;
 }
@@ -5807,7 +5849,7 @@ function filesView() {
   if (!adv()) S.edit = null;
   if (S.preview._err) wrap.append(h("div", { class: "note err" }, S.preview._err));
   const cs = comps();
-  if (S.saveTab == null || (S.saveTab !== "common" && !comp(S.saveTab))) S.saveTab = "common";
+  if (S.saveTab == null || (S.saveTab !== "common" && !comp(parseInt(S.saveTab)))) S.saveTab = "common";
   const grid = h("div", { class: "grid2" });
   const left = h("div");
   const fileCard = h("div", { class: "card" });
@@ -5815,9 +5857,9 @@ function filesView() {
   const sh = S.shared;
   tabs.append(h("button", { class: S.saveTab === "common" ? "on" : "", onclick: () => { S.saveTab = "common"; S.edit = null; renderPage(); } },
     stBadge(fileState(sh, true)), "common_config.toml" + (sh && sh.rev ? ` · rev ${sh.rev}` : "")));
-  for (const c of cs) {
-    const p = S.preview[String(c.channel)];
-    tabs.append(h("button", { class: S.saveTab === c.channel ? "on" : "", onclick: () => { S.saveTab = c.channel; S.edit = null; renderPage(); } },
+  for (const c of cs) for (const key of fileKeys(c)) {
+    const p = S.preview[String(key)];
+    tabs.append(h("button", { class: S.saveTab === key ? "on" : "", onclick: () => { S.saveTab = key; S.edit = null; renderPage(); } },
       stBadge(fileState(p, false)), (p && p.file) || c.name, p && p.rev && p.known !== false && !p.skipped ? ` · rev ${p.rev}` : ""));
   }
   fileCard.append(legend(), tabs);
@@ -5846,17 +5888,17 @@ function filesView() {
         const pv = codeView(sh.text, cr); pv.classList.add("full"); fileCard.append(pvBox(tools, pv)); focusErrLine(pv);
       }
     } else {
-      const c = comp(S.saveTab); const p = c && S.preview[String(c.channel)];
+      const c = comp(parseInt(S.saveTab)); const p = c && (S.preview[String(S.saveTab)] || S.preview[String(c.channel)]);
       if (c && p && p.skipped) {
         fileCard.append(h("div", { class: "empty" }, T(`{0} kullanılmıyor; yapılandırma üretilmez. “Masamı düzenle” sayfasında açabilirsiniz.`, c.name)));
       } else if (c && p) {
         if (p.known === false) fileCard.append(h("div", { class: "note info" }, T("{0} bilgisayarının yapılandırması henüz okunmadı. Oradaki bölgeler ve ince ayarlar bilinmediği için dosyası yazılmaz ve indirilmez (yerine geçip onları silerdi). O bilgisayarın {1} dosyasını “İçe/dışa aktar” bölümünden ya da bilgisayarın üzerine sürükleyerek alın.", c.name, p.file)));
-        if (!p.ok) fileCard.append(errorNote(c.channel));
+        if (!p.ok) fileCard.append(errorNote(S.saveTab));
         for (const w of p.warnings || []) fileCard.append(h("div", { class: "note warn" }, (w.zone != null ? `“${w.zone}”: ` : "") + w.message, fixBtn(w)));
         if (p.known !== false && adv() && p.file) tools.append(h("button", { class: "btn small", onclick: () => startEdit(p.file) }, T("✎ Elle düzenle")));
         if (p.from_disk) fileCard.append(diskInfo());
         else if (p.failed) fileCard.append(h("div", { class: "hint diskinfo" }, T("Bu dosya henüz kaydedilmedi; hata düzelince içeriği burada görünür.")));
-        const pv = codeView(p.text || "", p.from_disk ? [] : errRanges("local", c.channel));
+        const pv = codeView(p.text || "", p.from_disk ? [] : errRanges("local", S.saveTab));
         pv.classList.add("full"); fileCard.append(pvBox(tools, pv)); focusErrLine(pv);
         fileCard.append(h("details", { style: { marginTop: "10px" } }, h("summary", { class: "hint", style: { cursor: "pointer" } }, T("Denetim çıktısı (common_config.toml ile birlikte, kovmate check)")), h("pre", { class: "code" }, p.check || "")));
       } else fileCard.append(h("div", { class: "empty" }, T("Önizleme hazırlanıyor…")));
@@ -5873,7 +5915,7 @@ function filesView() {
       if (!S.split) rc.append(h("div", { class: "note info" }, T("Şu an tek dosya düzeni kullanılıyor. Kaydedince yapılandırma common_config.toml ve config_<Ad>.toml olarak ikiye ayrılır; eski dosya geçmişte saklanır.")));
       const mine = (S.preview[String(me.channel)] || {}).file;
       const toWrite = [["common_config.toml", fileState(S.shared, true)], ...cs.filter((c) => c.enabled || c.channel === me.channel)
-        .map((c) => { const p = S.preview[String(c.channel)] || {}; return [p.file || c.name, fileState(p, false)]; })];
+        .flatMap((c) => fileKeys(c).map((k) => { const p = S.preview[String(k)] || {}; return [p.file || c.name, fileState(p, false)]; }))];
       rc.append(h("p", { class: "hint" }, T("{0} (kanal {1}). Klasör: ", me.name, me.channel), fileLink(S.cfgDir || "", "configdir", "mono")),
         ...(adv() ? [] : [legend(), h("div", { class: "steps" }, toWrite.map(([f, st]) => peekRow(f, st, f === mine)))]),
         h("label", { class: "chk", style: { margin: "10px 0" } }, h("input", { type: "checkbox", checked: S.restart, onchange: (e) => { S.restart = e.target.checked; } }), T("Kaydettikten sonra servisi yeniden başlat")),
@@ -5923,7 +5965,7 @@ function peekRow(f, st, mine) {
   if (!open) return row;
   const txt = peekText(f);
   const ch = f === "common_config.toml" ? null : (Object.entries(S.preview).find(([, x]) => x && x.file === f) || [])[0];
-  const pv = codeView(txt == null ? T("Önizleme hazırlanıyor…") : txt, ch == null ? errRanges("common") : errRanges("local", Number(ch)));
+  const pv = codeView(txt == null ? T("Önizleme hazırlanıyor…") : txt, ch == null ? errRanges("common") : errRanges("local", ch));
   // 2.1-rc30 (kullanıcı: "pencere kucultuldunde X pencere ile beraber hareket etmiyor"): başlık ve dosya tek kutuda boyutlanır
   const inner = h("div", { class: "fbox" },
     h("div", { class: "row", style: { justifyContent: "space-between" } }, fileLink(f, "cfg/" + f, "mono hint"),
@@ -5934,7 +5976,7 @@ function peekRow(f, st, mine) {
   return out;
 }
 function configDirFor(c) {
-  return c.os === "windows" ? "%LOCALAPPDATA%\\kovmate\\config\\" : "~/.config/kovmate/config/";
+  return (isDual(c) ? c.sys : c.os) === "windows" ? "%LOCALAPPDATA%\\kovmate\\config\\" : "~/.config/kovmate/config/";
 }
 // 26.12 (kullanıcı: "configlerde ortak klasore kopyalayayim ve buradan alabilsin bilgisayarlar"): kaydedilmiş profil ortak
 // klasöre gönderilir, diğer bilgisayar farkları görüp Al ile uygular. Hiçbir profil onaysız uygulanmaz
@@ -6093,9 +6135,9 @@ async function zipData(file) {
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
   return btoa(s);
 }
-async function exportFor(o, which) {
+async function exportFor(o, which, system) {
   try {
-    const r = await api("/api/export", { model: M(), channel: o.channel, this_channel: S.thisCh, which: which === "common" ? r0("common") : o.name });
+    const r = await api("/api/export", { model: M(), channel: o.channel, this_channel: S.thisCh, system: system || null, which: which === "common" ? r0("common") : o.name });
     if (which === "common") download(r.common_name, r.common);
     else if (r.config) download(r.config_name, r.config);
     else toast(T(`{0} yapılandırması bilinmiyor; önce içe aktarın`, o.name), 5000);
@@ -6273,10 +6315,17 @@ function activationNote() {
     h("ul", { style: { margin: "6px 0" } }, (a.problems || []).map((p) => h("li", {}, p))),
     h("div", { class: "hint", style: { marginBottom: "8px" } }, T("Yapılandırma başka bir bilgisayardan gelmiş olabilir. Bu bilgisayar için yeni yapılandırma oluşturun, kendi yapılandırma yedeğinizi içe aktarın ya da donanımı takıp yeniden denetleyin.")),
     h("div", { class: "row" },
-      h("button", { class: "btn small primary", onclick: () => go("wizard") }, pageTitle("wizard")),
+      a.other_os && comp(S.thisCh) ? h("button", { class: "btn small primary", id: "adddual", title: T("Çift açılış: {0} için olan durur, {1} için onun kopyasıyla ayrı bir yapılandırma açılır.", OS_NAME[otherOs(S.os)], OS_NAME[S.os]),
+        onclick: addSystem }, T("Bu bilgisayarda {0} da var", OS_NAME[S.os])) : null,
+      h("button", { class: "btn small" + (a.other_os ? "" : " primary"), onclick: () => go("wizard") }, pageTitle("wizard")),
       h("button", { class: "btn small", onclick: () => activation("check") }, T("Yeniden denetle")),
       h("button", { class: "btn small", onclick: () => {
         if (confirm(T("Yapılandırma bu bilgisayarın donanımına uymuyor. Yine de devreye alınsın mı? Servis bu yapılandırmayla geçiş yapar."))) activation("force"); } }, T("Yine de devreye al"))));
+}
+async function addSystem() {
+  try { S.model = (await api("/api/add_system", { model: M(), channel: S.thisCh })).model; }
+  catch (e) { toast(e.message, 5000); return; }
+  changed(); toast(T("{0} için ayrı yapılandırma hazır. Kaydedince devreye alınır.", OS_NAME[S.os]), 5000);
 }
 async function activation(action) {
   try { S.activation = await api("/api/activation", { action }); }
@@ -6394,10 +6443,10 @@ async function wizShared() {
   } catch (e) { w.sharedErr = e.message; }
   w.sharedBusy = false; render();
 }
-async function wizApply(c, force) {
+async function wizApply(c, force, dual) {
   if (force && !confirm(T("{0} bu bilgisayarın donanımına uymuyor. Yine de bu bilgisayarın yapılandırması olarak devreye alınsın mı?", c.name))) return;
   let r;
-  try { r = await api("/api/bundle_apply", { text: S.wiz.text, file: c.file, force: !!force }); }
+  try { r = await api("/api/bundle_apply", { text: S.wiz.text, file: c.file, force: !!force, dual: !!dual }); }
   catch (e) { toast(e.message, 6000); return; }
   applyState(await api("/api/state", {})); S.snap = snapshot(); S.savedSnap = S.snap;
   // 2.1-rc41: içe aktarınca aradaki bölümler atlanır, "Dene ve kaydet"e gelinir
@@ -6472,6 +6521,8 @@ function pageWizard() {
         h("div", { class: "row" }, h("span", { class: "keycap", style: { background: ccolor(c.channel) } }, c.channel || "?"),
           h("b", {}, c.name || c.file), h("span", { class: "muted mono" }, c.file + (c.os ? " · " + c.os : ""))),
         wizChecks(c),
+        c.check.other_os ? h("div", { class: "row", style: { marginTop: "6px" } }, h("button", { class: "btn small primary", "data-dual": c.file, onclick: () => wizApply(c, false, true) }, T("Bu bilgisayarda {0} da var", OS_NAME[S.os])),
+          h("span", { class: "hint keep" }, T("Çift açılış: {0} için olan durur, {1} için onun kopyasıyla ayrı bir yapılandırma açılır.", OS_NAME[c.os] || c.os, OS_NAME[S.os]))) : null,
         h("div", { class: "row", style: { marginTop: "6px" } }, c.check.ok
           ? h("button", { class: "btn small" + (b.suggested === c.file ? " primary" : ""), onclick: () => wizApply(c, false) }, T("Bu bilgisayar bu"))
           : h("button", { class: "btn small", onclick: () => wizApply(c, true) }, T("Uymasa da bunu kullan")))));
@@ -6594,6 +6645,7 @@ async function watchLayout(now) {
   S.osLive = r.live || null; S.osSeen = r.seen || null;
   if (lay && S.snap === snapshot()) {
     const clean = !S.dirty && !S.pending, lost = takeScreens(lay);
+    syncDrafts();
     if (lost.length) { changed(); toast(T("Ekran yerleşimi değişti. Şu bölgelerin ekranı artık yok, serbest alan olarak bırakıldı: {0}", lost.join(", ")), 8000); return; }
     S.snap = snapshot(); if (clean) S.autoSnap = S.savedSnap = S.snap;
     markChanged();
@@ -6603,10 +6655,12 @@ async function watchLayout(now) {
 // ---------- çoğaltmada hangi monitör solda? ----------
 // İşletim sistemi çoğaltılan monitörlerin yerini bildirmez: tıklanan monitör masada kısa süre karartılır, kullanıcı sırayı onaylar ya da değiştirir
 const mirrorBoxes = (c) => (c && c.channel === S.thisCh && S.osLive ? deskBoxes(c).filter((b) => b.mons.length > 1) : []);
-function mirrorNote(c, always) {
-  const all = mirrorBoxes(c), l = always ? all : all.filter((b) => !b.sure); if (!l.length) return null;
+// Monitörlerin hemen yanında, çoğaltmada da genişletmede de durur (kullanıcı: "daha gorunur bir yerde ve her durumda olsun")
+function placeCheck() {
+  const c = comp(S.thisCh), all = mirrorBoxes(c), l = all.length ? all : [{ mons: liveBoxes().map((b) => b.mons[0]), sure: true }];
+  if (l[0].mons.length < 2) return null;
   const btns = l.map((b, i) => h("button", { class: "btn small", id: i ? null : "mirrorcheck", onclick: () => mirrorDialog(b.mons) }, T("Yerlerini denetle") + (all.length > 1 ? ": " + b.mons.map((m) => m.name).join(" | ") : "")));
-  return l.every((b) => b.sure) ? h("div", { class: "row" }, h("span", { class: "hint", style: { margin: 0 } }, T("Çoğaltma açık. Sıra ters duruyorsa:")), ...btns)
+  return l.every((b) => b.sure) ? h("div", { class: "row placecheck" }, h("span", { class: "hint", style: { margin: 0 } }, T("Sıra masanızdakiyle aynı mı?")), ...btns)
     : h("div", { class: "note" }, T("Çoğaltma açık. Hangi monitörün nerede durduğunu işletim sistemi bildirmez; kısa bir denemeyle gösterebilirsiniz."), " ", ...btns);
 }
 const blinkMon = async (n) => { try { return !!(await api("/api/monitor_blink", { serial: M().monitors.find((x) => x.name === n).match })).ok; } catch (e) { return false; } };
@@ -6615,11 +6669,31 @@ async function saveMirror(places) {
   const other = {}; for (const b of mirrorBoxes(comp(S.thisCh))) if (b.sure && !b.mons.some((m) => places[m.name])) b.mons.forEach((m, i) => { other[m.name] = b.at[i]; });
   let r = null; try { r = await api("/api/mirror_order", { model: S.model, live: S.osLive, places: { ...other, ...places } }); } catch (e) { /* aşağıda söylenir */ }
   if (!r) { toast(T("Sıra kaydedilemedi."), 6000); return; }
-  S.osSeen = r.seen; renderPage(); toast(T("Monitörlerin sırası kaydedildi."), 4000);
+  S.osSeen = r.seen; if (syncDrafts()) changed(); renderPage(); toast(T("Monitörlerin sırası kaydedildi."), 4000);
+}
+// Başka bilgisayar için burada hazırlanan taslak ekranlar, masadaki sıra öğrenilince ona uyar
+function syncDrafts() {
+  let any = false;
+  for (const c of comps()) {
+    if (c.channel === S.thisCh || !c.screens_guess) continue;
+    const l = monitorsOf(c);
+    for (const q of c.screens) { const i = l.findIndex((m) => m.name === q.monitor); if (i >= 0 && q.x !== i * 1920) { q.x = i * 1920; any = true; } }
+    c.screens.forEach((q) => { q.primary = q.x === 0; });
+  }
+  return any;
+}
+// Genişletmede yer işletim sisteminden gelir: deneme yalnız denetler, farklıysa ekran ayarlarına yönlendirir
+const liveBoxes = () => (S.osLive ? deskBoxes(comp(S.thisCh)).filter((b) => b.mons.length === 1 && !b.out).sort((a, b) => a.x - b.x || a.y - b.y) : []);
+function donePlaces(places) {
+  if (Object.keys(places).some((n) => mirrorBoxes(comp(S.thisCh)).some((b) => b.mons.some((m) => m.name === n)))) return saveMirror(places);
+  const bs = liveBoxes().filter((b) => places[b.mons[0].name]), now = gridOf(bs), said = bs.map((b) => places[b.mons[0].name]);
+  const same = bs.every((_, i) => bs.every((_, j) => [0, 1].every((k) => Math.sign(now[i][k] - now[j][k]) === Math.sign(said[i][k] - said[j][k]))));
+  if (same) { toast(T("Monitörlerin yeri doğru: ekran ayarları masanızla aynı."), 5000); return; }
+  modal(T("Ekran ayarlarındaki sıra farklı"), h("div", { id: "placediff" }, h("p", {}, T("Monitörler masanızda, işletim sisteminin ekran ayarlarındakinden farklı duruyor. Kenar geçişleri doğru yerde çalışsın diye monitörleri ekran ayarlarında masanızdaki gibi sıralayın; kovmate yeni yerleri kendiliğinden alır.")), displaySettingsBtn()));
 }
 // Üç ve daha çok (ya da üst üste duran) monitör: her biri sırayla kararır, kullanıcı masadaki yerini çizimde gösterir
 function mirrorSteps(mons, stacked) {
-  const m = document.getElementById("modal"), names = mons.map((x) => x.name), at = new Map();
+  const m = document.getElementById("modal"), names = mons.map((x) => x.name), at = new Map(), dup = mirrorBoxes(comp(S.thisCh)).length > 0;
   let rows = stacked ? 2 : 1, cur = null, alive = true, chain = Promise.resolve(), say = "";
   const close = () => { alive = false; m.innerHTML = ""; document.removeEventListener("keydown", key, true); };
   const key = (e) => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); close(); } };
@@ -6648,14 +6722,16 @@ function mirrorSteps(mons, stacked) {
       h("label", { class: "chk" }, h("input", { type: "checkbox", checked: rows > 1 ? "" : null, onchange: (e) => { rows = e.target.checked ? 2 : 1; if (say) start(); else draw(); } }), T("Üst üste duran monitör var")),
       h("div", { class: "row", style: { justifyContent: "flex-end", marginTop: "14px", gap: "8px" } }, h("button", { class: "btn", onclick: close }, T("Vazgeç")),
         say && !done ? h("button", { class: "btn", onclick: blink }, T("Yeniden karart")) : null, say && at.size ? h("button", { class: "btn", onclick: start }, T("Baştan başla")) : null,
-        say ? h("button", { class: "btn primary", disabled: done ? null : "", onclick: () => { close(); saveMirror(Object.fromEntries(at)); } }, T("Yerleri doğru, kaydet")) : h("button", { class: "btn primary", onclick: start }, T("Başla"))));
+        say ? h("button", { class: "btn primary", disabled: done ? null : "", onclick: () => { close(); donePlaces(Object.fromEntries(at)); } }, dup ? T("Yerleri doğru, kaydet") : T("Yerleri doğru")) : h("button", { class: "btn primary", onclick: start }, T("Başla"))));
   };
   draw();
   m.append(h("div", { class: "modal-bg", onclick: (e) => { if (e.target === e.currentTarget) close(); } }, h("div", { class: "modal confirm monsteps" }, h("h2", {}, T("Monitörler masanızda nerede?")),
     h("p", {}, T("Monitörler sırayla iki saniye kararır. Her seferinde masanızda kararan monitörün yerine aşağıda tıklayın.")), body)));
 }
 function mirrorDialog(mons) {
+  const dup = mirrorBoxes(comp(S.thisCh)).length > 0;
   if (mons.length > 2) return mirrorSteps(mons);
+  if (!dup && gridOf(liveBoxes()).some((p) => p[1])) return mirrorSteps(mons, true);
   const m = document.getElementById("modal"), order = mons.map((x) => x.name); let busy = false, from = null;
   const row = h("div", { class: "monorder" }), info = h("p", { class: "hint keep", role: "status" }, "\u00a0");
   const close = () => { m.innerHTML = ""; document.removeEventListener("keydown", key, true); };
@@ -6674,11 +6750,11 @@ function mirrorDialog(mons) {
     return i ? [h("button", { class: "btn small", title: T("Yerlerini değiştir"), "aria-label": T("Yerlerini değiştir"), onclick: () => swap(i - 1, i) }, "⇄"), el] : [el];
   }));
   draw();
-  const save = () => { close(); saveMirror(Object.fromEntries(order.map((n, i) => [n, [i, 0]]))); };
+  const save = () => { close(); donePlaces(Object.fromEntries(order.map((n, i) => [n, [i, 0]]))); };
   m.append(h("div", { class: "modal-bg", onclick: (e) => { if (e.target === e.currentTarget) close(); } }, h("div", { class: "modal confirm" }, h("h2", {}, T("Hangi monitör solda?")),
     h("p", {}, T("Bir monitöre tıklayın: masanızdaki o monitör iki saniye kararır. Çizimdeki sıra masanızla aynı değilse ⇄ ile ya da sürükleyerek değiştirin.")), row, info,
     h("div", { class: "row", style: { justifyContent: "flex-end", marginTop: "14px", gap: "8px" } }, h("button", { class: "btn", onclick: () => { close(); mirrorSteps(mons, true); } }, T("Üst üste duruyorlar")),
-      h("button", { class: "btn", onclick: close }, T("Vazgeç")), h("button", { class: "btn primary", onclick: save }, T("Sıra doğru, kaydet"))))));
+      h("button", { class: "btn", onclick: close }, T("Vazgeç")), h("button", { class: "btn primary", onclick: save }, dup ? T("Sıra doğru, kaydet") : T("Sıra doğru"))))));
 }
 function displaySettingsBtn() {
   return h("button", { class: "btn small", onclick: async () => { let r = null; try { r = await api("/api/display_settings", {}); } catch (e) { /* aşağıda söylenir */ }

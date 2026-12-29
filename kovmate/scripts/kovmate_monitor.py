@@ -646,10 +646,18 @@ class WinAPI:
     def _edid_for(self, device_name, index=0):
         """\\\\.\\DISPLAY1 altındaki index'inci monitörün EDID'i (kayıt defterinden)."""
         c = self.c
-        dd = self.DD()
-        dd.cb = c.sizeof(dd)
-        if not self.user32.EnumDisplayDevicesW(device_name, index, c.byref(dd), 1):
+        found = []
+        for i in range(16):
+            dd = self.DD()
+            dd.cb = c.sizeof(dd)
+            if not self.user32.EnumDisplayDevicesW(device_name, i, c.byref(dd), 1):
+                break
+            found.append(dd)
+        # Çoğalt'tan Genişlet'e geçince eski monitör etkin olmadan listede kalabilir (DISPLAY_DEVICE_ACTIVE = 1)
+        found = [d for d in found if d.StateFlags & 1] or found
+        if index >= len(found):
             return b""
+        dd = found[index]
         parts = dd.DeviceID.split("#")     # \\?\DISPLAY#DEL41A2#5&..&UID4352#{guid}
         if len(parts) < 3:
             return b""

@@ -214,8 +214,9 @@ def _look(cfg_path):
         st["state"] = "unsaved"
         return st, None
     there = _on_folder(_read_folder, folder)
+    own_name = _own_name(mine, own, own_name)
     remote, backup = there.get(core.SHARED_FILE), there.get(own_name)
-    prepared = _prepared(local, folder, own, backup)
+    prepared = _prepared(local, folder, own, backup, mine)
     if prepared:
         st["prepared"] = prepared
     elif backup is not None and S.sem_hash(backup) == S.sem_hash(own):
@@ -227,6 +228,8 @@ def _look(cfg_path):
     for name, who in _others(mine, own_name):
         text = _read(os.path.join(d, name))
         if text is None:
+            if who.endswith(tuple(" (%s)" % q for q in core.SYSTEMS.values())) and there.get(name) is None:
+                continue                # çift açılışlı bilgisayarın hiç kurulmamış öteki sistemi
             state = "missing"
         elif not _differs(there.get(name), text):
             state = "same"
@@ -235,7 +238,7 @@ def _look(cfg_path):
         elif _rev(there[name]) > _rev(text) and S.sem_hash(there[name]) is not None:
             # o bilgisayarda değişmiş (kullanıcı: "daha guncel olani ... kkullaniciyi yeni dosya var al demesi gerekmiyor mu?")
             state, stamp = "update", kovmate_history.parse_stamp(there[name])
-            updates.append({"name": name, "computer": who, "hash": S.sem_hash(there[name]), "writer": stamp.get("writer"), "date": stamp.get("date"),
+            updates.append({"name": name, "computer": who, "hash": S.sem_hash(there[name]), "writer": _who(stamp, mine), "date": stamp.get("date"),
                             "rev": [_rev(text), _rev(there[name])], "changes": shared_diff(text, there[name])})
         else:
             state = "theirs"
@@ -253,7 +256,7 @@ def _look(cfg_path):
         synced = local.get("profile_synced") or {}
         base = synced.get("hash") if synced.get("folder") == folder else None
         stamp = kovmate_history.parse_stamp(remote) or {}
-        st.update(hash=h_there, writer=stamp.get("writer"), date=stamp.get("date"))
+        st.update(hash=h_there, writer=_who(stamp, remote, mine), date=stamp.get("date"))
         if h_mine == h_there:
             st["state"] = "same"
             if base != h_there:
@@ -275,18 +278,38 @@ def _rev(text):
 
 
 def _by_me(text):
-    """Dosyayı en son bu bilgisayar mı yazdı (damgadaki ad)."""
-    return (kovmate_history.parse_stamp(text) or {}).get("writer") == kovmate_history.host_name()
+    """Dosyayı en son bu bilgisayar mı yazdı (damgadaki kimlik)."""
+    return kovmate_history.by_me(kovmate_history.parse_stamp(text))
+
+
+def _who(stamp, *shared):
+    """Dosyayı yazan bilgisayarın adı. Eski damgalarda ağ adı yazar: kanalından yapılandırmadaki adı bulunur."""
+    if not stamp.get("id"):
+        for text in shared:
+            for c in _setup().parse_config_text(text).get("computer") or [] if text else ():
+                if c.get("name") and str(c.get("channel")) == stamp.get("channel"):
+                    return c["name"]
+    return stamp.get("writer")
 
 
 def _others(shared, own_name):
     """Ortak yapılandırmadaki diğer bilgisayarlar: (dosya adı, bilgisayar adı)."""
     S = _setup()
     cs = [c for c in S.parse_config_text(shared).get("computer") or [] if c.get("name")]
-    return [(n, c["name"]) for c in cs for n in [S.computer_file({"computers": cs}, c)] if n != own_name]
+    return [(n, c["name"] + (" (%s)" % _core().SYSTEMS[q] if q else "")) for c in cs
+            for q in (_core().SYSTEMS if S.is_dual(c) else [None]) for n in [S.computer_file({"computers": cs}, dict(c, sys=q))] if n != own_name]
 
 
-def _prepared(local, folder, own, backup):
+def _own_name(shared, own, name):
+    """Bu bilgisayarın dosyasının klasördeki adı. Çift açılışta çalışan sistemin adı eklidir; dosya burada henüz eski
+    adıyla duruyor olabilir (ad, sonraki kaydetmede değişir)."""
+    S = _setup()
+    cs = [c for c in S.parse_config_text(shared).get("computer") or [] if c.get("name")]
+    me = next((c for c in cs if c.get("channel") == kovmate_history.text_channel(own)), None)
+    return S.computer_file({"computers": cs}, dict(me, sys=S.default_os_name())) if S.is_dual(me) else name
+
+
+def _prepared(local, folder, own, backup, shared):
     """Klasördeki dosya bu bilgisayar için başka bilgisayarda hazırlanmışsa özeti, değilse None. Burada daha önce
     alınmış, gönderilmiş ya da istenmemiş hâl (profile_own_synced) yeni sayılmaz."""
     S = _setup()
@@ -296,7 +319,7 @@ def _prepared(local, folder, own, backup):
     h, seen = S.sem_hash(backup), local.get("profile_own_synced") or {}
     if h is None or h == S.sem_hash(own) or seen == {"folder": folder, "hash": h}:
         return None
-    return {"hash": h, "writer": stamp.get("writer"), "date": stamp.get("date"), "changes": shared_diff(own, backup)}
+    return {"hash": h, "writer": _who(stamp, shared), "date": stamp.get("date"), "changes": shared_diff(own, backup)}
 
 
 def _synced(d, folder, h):
@@ -348,7 +371,7 @@ def keep_own(cfg_path, seen):
         return dict(st, ok=False)
     own, backup = texts[2:4]
     _record(d, backup, T("ortak klasörde bu bilgisayar için hazırlanan (alınmadı)"), name)
-    _on_folder(_write_folder, st["folder"], {name: own})
+    _on_folder(_write_folder, st["folder"], {_own_name(texts[0], own, name): own})
     _own_synced(d, {}, st["folder"], _setup().sem_hash(own))
     return status(cfg_path)
 

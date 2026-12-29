@@ -86,14 +86,44 @@ def announce(path, me, now=None):
     now = time.time() if now is None else now
     try:
         os.makedirs(d, exist_ok=True)
+        was = _drop_old_names(d, str(me))
         _write_json(os.path.join(d, file_stem(me) + ".json"),
-                    {"name": str(me), "os": platform.system().lower(), "version": _version(), "seen": now})
+                    {"name": str(me), "os": platform.system().lower(), "version": _version(), "seen": now, "id": host_id(), "was": was})
     except OSError as e:
         raise SharedError(T("Ortak klasöre yazılamadı: {0}").format(e))
     return hosts(path)
 
 
-def hosts(path):
+def host_id():
+    import kovmate_history
+    return kovmate_history.host_id()
+
+
+def _drop_old_names(d, me):
+    """Bu bilgisayarın eski adıyla (ad verilmeden önceki ağ adı dahil) kalmış kimlik dosyalarını siler; yoksa ayrı bir bilgisayar
+    gibi görünürdü. Eski adları döndürür: diğer bilgisayarlar da onları unutur."""
+    import kovmate_history
+    was = []
+    for n in os.listdir(d):
+        if not n.endswith(".json") or n.startswith("."):
+            continue
+        try:
+            with open(os.path.join(d, n), encoding="utf-8") as f:
+                rec = json.load(f)
+            mine = rec["id"] == host_id() if rec.get("id") else \
+                rec.get("name") == kovmate_history.host_name() and rec.get("os") == platform.system().lower()
+            if not mine:
+                continue
+            was += list(rec.get("was") or []) + [str(rec.get("name") or n[:-5])]
+            if n != file_stem(me) + ".json":
+                os.remove(os.path.join(d, n))
+        except (OSError, ValueError, TypeError, AttributeError):
+            continue
+    return sorted(set(was) - {me})[:20]
+
+
+def hosts(path, was=None):
+    """Klasördeki bilgisayarlar {ad: son görülme}; was listesi verilirse adı değişenlerin eski adları eklenir."""
     d = os.path.join(path, HOSTS_DIR)
     out = {}
     try:
@@ -111,6 +141,8 @@ def hosts(path):
         except (OSError, ValueError, TypeError, AttributeError):
             continue
         out[name] = max(seen, out.get(name, 0))
+        if was is not None:
+            was += [str(x) for x in rec.get("was") or []]
     return out
 
 
@@ -128,7 +160,7 @@ def load_state(path):
         return {}
 
 
-def remember(path, folder, me, seen, error=None, now=None):
+def remember(path, folder, me, seen, error=None, now=None, gone=()):
     """Görülen bilgisayarları birleştirir. Klasör değiştiyse eski liste atılır. Yeni durumu döndürür."""
     now = time.time() if now is None else now
     st = load_state(path) if path else {}
@@ -137,6 +169,8 @@ def remember(path, folder, me, seen, error=None, now=None):
     h = st.setdefault("hosts", {})
     for name, t in (seen or {}).items():
         h[name] = max(float(t or 0), float(h.get(name) or 0))
+    for name in gone:
+        h.pop(name, None)
     st["me"] = me
     if error:
         st["error"], st["error_time"] = str(error), now
@@ -254,8 +288,14 @@ def check(folder, me, settings_dir, timeout=8.0):
     if not folder:
         return summary({}, None, me)
     try:
-        seen = _timed(lambda: announce(resolve_folder(folder), me), timeout)
-        st = remember(sp, folder, me, seen)
+        was = []
+
+        def look():
+            p = resolve_folder(folder)
+            announce(p, me)
+            return hosts(p, was)
+        seen = _timed(look, timeout)
+        st = remember(sp, folder, me, seen, gone=[n for n in was if n not in seen])
         out = summary(st, folder, me)
         out["ok"] = True
     except SharedError as e:

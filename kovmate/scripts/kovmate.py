@@ -2043,6 +2043,21 @@ def set_app_settings(d, cfg_path=None, **kw):
     set_local_settings(d, **kw)
 
 
+# Aynı bilgisayarda iki işletim sistemi (çift açılış): [[computer]] os = "windows+linux". Tuş, ad ve monitör girişleri ortaktır;
+# her sistemin kendi config_<Ad>-<Sistem>.toml'u vardır ([general] this_os).
+SYSTEMS = {"windows": "Windows", "linux": "Linux"}
+DUAL_OS = "windows+linux"
+
+
+def my_os():
+    return "windows" if IS_WINDOWS else "linux"
+
+
+def config_system(text, fname=""):
+    """config_<Ad>.toml hangi işletim sistemi için; bilinmiyorsa None."""
+    return kovmate_history.config_system(text, fname) if kovmate_history else None
+
+
 def list_configs(d):
     """Klasördeki config_<Ad>.toml dosyaları: [(dosya adı, kanal ya da None)]."""
     out = []
@@ -2074,6 +2089,11 @@ def resolve_active_config(d, channel=None):
     pick = None
     if ch is not None:
         same = [n for n, c in cfgs if c == int(ch)]
+        if len(same) > 1:           # çift açılış: aynı kanalın öteki sistemdeki dosyası değil
+            def system(n):
+                with open(os.path.join(d, n), encoding="utf-8-sig", errors="replace") as f:
+                    return config_system(f.read(), n)
+            same = [n for n in same if system(n) == my_os()]
         pick = same[0] if len(same) == 1 else None
     elif len(cfgs) == 1:
         pick = cfgs[0][0]
@@ -2114,17 +2134,18 @@ def hardware_check(cfg, monitors=None, receivers=None, directs=None):
     Engelleyen (kesin) uyuşmazlıklar: config başka işletim sisteminin bilgisayarı; monitörler
     okunabildiği hâlde config'teki monitörlerin hiçbiri yok; Logitech alıcısı da Bluetooth
     cihazı da yok; config belirli bir alıcı türü istiyor ama bu bilgisayardaki başka tür."""
-    problems, warnings = [], []
-    my_os = "windows" if IS_WINDOWS else "linux"
+    problems, warnings, other = [], [], False
     ch = cfg.get("this_channel")
     for c in cfg.get("computer_defs") or []:
         try:
             same = ch is not None and int(c.get("channel")) == int(ch)
         except (TypeError, ValueError):
             same = False
-        if same and c.get("os") in ("windows", "linux") and c.get("os") != my_os:
+        made_for = cfg.get("this_os") if c.get("os") == DUAL_OS else c.get("os")
+        if same and made_for in SYSTEMS and made_for != my_os():
+            other = True
             problems.append(T("Yapılandırma bir {0} bilgisayarı için ({1}), bu bilgisayar {2}.").format(
-                c["os"].capitalize(), c.get("name") or T("kanal {0}").format(ch), my_os.capitalize()))
+                SYSTEMS[made_for], c.get("name") or T("kanal {0}").format(ch), SYSTEMS[my_os()]))
     want = [str(d.get("match", "")).strip() for d in cfg.get("display_defs") or []]
     want = [w for w in want if w]
     if want:
@@ -2161,7 +2182,7 @@ def hardware_check(cfg, monitors=None, receivers=None, directs=None):
             not any(rk in (r["kind"].lower(), "%04x" % r["pid"]) for r in receivers):
         problems.append(T("Yapılandırma {0} alıcısı istiyor, bu bilgisayardaki: {1}.").format(
             rk.capitalize(), ", ".join(sorted({r["kind"] for r in receivers}))))
-    return {"ok": not problems, "problems": problems, "warnings": warnings}
+    return {"ok": not problems, "problems": problems, "warnings": warnings, "other_os": other}
 
 
 def activation_gated(d):
@@ -2194,7 +2215,7 @@ def activate(cfg_path, force=False, cfg=None, **scan):
     res = hardware_check(cfg, **scan)
     rec = {"config": os.path.basename(cfg_path),
            "state": "ok" if res["ok"] else ("forced" if force else "blocked"),
-           "problems": res["problems"], "warnings": res["warnings"],
+           "problems": res["problems"], "warnings": res["warnings"], "other_os": bool(res.get("other_os")),
            "date": datetime.datetime.now().isoformat(timespec="seconds")}
     try:
         set_local_settings(d, activation=rec)
@@ -2380,9 +2401,8 @@ def cmd_init_config(args):
     if not ch and not local_settings(d).get("active_config"):
         # işletim sistemine göre: common_config.toml'da bu işletim sisteminden tek bilgisayar varsa
         try:
-            my_os = "windows" if IS_WINDOWS else "linux"
             cands = [int(c["channel"]) for c in toml_load(os.path.join(d, SHARED_FILE)).get("computer", [])
-                     if c.get("os") == my_os]
+                     if c.get("os") in (my_os(), DUAL_OS)]
             ch = cands[0] if len(cands) == 1 else None
         except Exception:
             ch = None
@@ -2893,6 +2913,7 @@ def load_config(path):
         cfg["quick_switch_cfg"] = data.get("quick_switch", {})
         cfg["computer_defs"] = data.get("computer", [])
         cfg["screen_defs"] = data.get("screen", [])
+        cfg["this_os"] = general.get("this_os") or config_system("", os.path.basename(path))
         app = app_settings(os.path.dirname(os.path.abspath(path)), path)
         cfg.update(dict({k: DEFAULTS.get(k) for k in APP_KEYS}, **app))
         if app.get("language"):
@@ -4477,6 +4498,8 @@ class App:
 
         monitors, zones, engine, mon_t, primary = None, [], None, 0.0, 0
         self.desk_away, away, look_at = set(), None, None   # başka bilgisayarı gösteren monitörler; yeniden bakma zamanı
+        # masaüstünün köşesi/kenarı eksik monitörle hesaplanmışsa imleç oraya girince monitörlere yeniden sorulur
+        doubt, in_doubt, probe = [], True, False
         relay = None   # klavye takibi yönlendirmesi: {"src": kanal, "deadline": zaman}
         follow_ms = bool(cfg.get("follow_mouse", True))
         ms_watch = None    # fare takibi (A): {"until": zaman, "next": zaman}
@@ -4593,8 +4616,8 @@ class App:
                 next_setup, setup_wait = 0.0, 1.0
 
             # monitör yerleşimi her 2 sn'de bir kontrol edilir
-            if now - mon_t > 2.0:
-                mon_t = now
+            if now - mon_t > 2.0 or probe:
+                mon_t, asked, probe = now, probe, False
                 try:
                     m = backend.monitors()
                     p = backend.primary_index(m) if m else 0
@@ -4604,6 +4627,10 @@ class App:
                         LOG.warning(T("Monitör bilgisi alınamadı: %s"), e)
                         warned = True
                 moved_away = None
+                if self.displays and (m != monitors or len(m or []) < 2):
+                    self.displays.recent = {}       # girişler zaten yeniden okunur: eski geçiş sonradan sayılmasın
+                if m and m != monitors:
+                    look_at, asked = now + 3.0, False   # yerleşim değişirken monitör yanlış giriş bildirebilir
                 if m and m == monitors and self.displays and len(m) > 1:
                     # masaüstü alanı: servisin geçirdiği monitör hemen bilinir; diğer bilgisayarın geçirdiğine
                     # klavye ya da fare gelince bakılır (monitöre sürekli sorulmaz)
@@ -4639,6 +4666,10 @@ class App:
                     # başka yere taşıyabilir; kenara düşerse istemeden geçiş olmasın diye
                     # imleç önce bölgelerden çıkmalı.
                     engine = ZoneEngine(zones, int(cfg["cooldown_ms"]))
+                    engine.armed = asked            # imleç köşeye kendisi girdi: çıkıp girmesi beklenmez
+                    doubt = [z for z in build_zones_safe(cfg["zones"], monitors, cfg, primary, names)
+                             if z.place == "desktop"] + [z for z in zones if z.place == "desktop"] if area else []
+                    in_doubt = in_doubt or not asked
                     LOG.info(T("Monitörler: %s  (birincil: %d)"), monitors, primary)
                     if away:
                         LOG.info(T("  başka bilgisayarı gösteren monitörler: %s"), ", ".join(sorted(away)))
@@ -4955,6 +4986,10 @@ class App:
                 if pointer_lost:
                     LOG.info(T("İmleç yeniden okunuyor, bölgeler devam ediyor"))
                     pointer_lost = False
+                was, in_doubt = in_doubt, any(z.contains(x, y) for z in doubt)
+                if in_doubt and not was and engine.armed:
+                    look_at, probe = now, True
+                    continue
                 z = engine.step(x, y, now)
                 if z:
                     moves = z.moves_devices(this_ch)
@@ -7563,10 +7598,12 @@ def cmd_restore(args, cfg_path):
         ch = kovmate_history.text_channel(text)
         mine = kovmate_history.text_channel(open(cfg_path, encoding="utf-8").read()) if os.path.exists(cfg_path) else None
         # bu bilgisayarın config'i: dosya adı sonradan değişmiş olsa da etkin dosyaya yazılır
-        if ch is not None and ch == mine:
+        both = open(cfg_path, encoding="utf-8").read() if ch is not None and ch == mine else ""
+        if both and config_system(text, e.get("name")) in (None, config_system(both, os.path.basename(cfg_path)) or my_os()):
             target = cfg_path
         else:
             same = [n for n, c in list_configs(d) if c == ch and ch is not None]
+            same = [n for n in same if n == e.get("name")] or same       # çift açılışta aynı kanalın iki dosyası olur
             target = os.path.join(d, same[0] if same else (e.get("name") or f"config_{ch}.toml"))
     if os.path.exists(target):
         with open(target, "rb") as f:
@@ -7587,11 +7624,12 @@ def clipboard_state_path():
 
 
 def this_computer_name(cfg):
-    """Bu bilgisayarın config'teki adı (uçan pano kayıtlarında kaynak / alan); yoksa makine adı."""
+    """Bu bilgisayarın config'teki adı (uçan pano kayıtlarında kaynak / alan); yoksa makine adı. Çift açılışta
+    çalışan sistem de yazılır: ortak klasörde her sistemin kendi dosyası olur."""
     ch = cfg.get("this_channel")
     for c in cfg.get("computer_defs") or []:
         if ch is not None and c.get("channel") == ch and c.get("name"):
-            return str(c["name"])
+            return str(c["name"]) + (" (%s)" % SYSTEMS[my_os()] if c.get("os") == DUAL_OS else "")
     return machine_name()
 
 

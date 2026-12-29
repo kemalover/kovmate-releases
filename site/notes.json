@@ -61,7 +61,12 @@
    "Çoğalt modunda “Yerlerini denetle”: tıklanan monitör masada kısa süre kararır, çizimdeki sıra ters ise değiştirilir",
    "Kenar ve köşelerde yeni tetikleyici masaüstüne bağlanır; istenirse tek bir monitör seçilir",
    "Çoğalt modunda üç ve daha çok monitör: monitörler sırayla kararır, masadaki yerlerine tıklanır; üst üste duranlar da gösterilebilir",
-   "GNOME'da oturum açılışından sonra Uçan pano kısayolla yapıştırmayı hep yapar; kısayol basılı tutulunca bir kez yapıştırılır ve kendi panonuz korunur"
+   "GNOME'da oturum açılışından sonra Uçan pano kısayolla yapıştırmayı hep yapar; kısayol basılı tutulunca bir kez yapıştırılır ve kendi panonuz korunur",
+   "“Yerlerini denetle” artık her durumda, monitörlerin hemen yanında; genişletmede sıra ekran ayarlarından farklıysa haber verir",
+   "Diğer bilgisayar için hazırlanan masa, monitörleri masanızdaki sırayla gösterir",
+   "Dosyalarda ve ortak klasörde bilgisayarın ağ adı yerine verdiğiniz ad yazar",
+   "Çift açılışlı bilgisayar: aynı tuşta Windows ve Linux, her birinin kendi yapılandırması",
+   "Çoğaltmadan genişletmeye geçince masaüstünün köşesi yanlış monitörde kalmaz"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -124,7 +129,12 @@
    "“Check their places” in duplicate mode: the monitor you click dims briefly on your desk, and the order in the drawing can be swapped if it is reversed",
    "A new edge or corner trigger is bound to the desktop; a single monitor can be chosen instead",
    "Duplicate mode with three or more monitors: they dim one after another and you click their places; stacked monitors can be shown too",
-   "On GNOME, pasting with the flying clipboard shortcut always works after login; holding the shortcut pastes once and your own clipboard is kept"
+   "On GNOME, pasting with the flying clipboard shortcut always works after login; holding the shortcut pastes once and your own clipboard is kept",
+   "“Check their places” is now always available, right next to the monitors; with extended monitors it tells you if the display settings show a different order",
+   "The desk prepared for another computer shows the monitors in the order on your desk",
+   "Files and the shared folder show the name you gave the computer instead of its network name",
+   "Dual-boot computers: Windows and Linux on the same key, each with its own configuration",
+   "After switching from duplicate to extend, the desktop corner no longer stays on the wrong monitor"
   ]
  }
 }
