@@ -209,7 +209,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1 -Lang en 
 
 The installation:
 
-- The Python it needs is in the package and goes only into the kovmate folder (`%LOCALAPPDATA%\kovmate\python`); Python already on the computer is not touched.
+- If the computer has a compatible Python (64-bit, 3.11 - 3.15), kovmate uses it and installs nothing into it. Otherwise the Python in the kovmate-setup package goes only into the kovmate folder (`%LOCALAPPDATA%\kovmate\python`). If you later remove the Python that kovmate uses, run the installation again.
 - The installation never connects to the internet, so it also completes on a computer in a closed network.
 - Puts the files under `%LOCALAPPDATA%\kovmate\`: scripts in `scripts\`, data files in `data\`,
   the config in `config\`, settings files in `settings\`; only `kovmate.cmd` at the top (see [Config files](#config-dosyasi)).

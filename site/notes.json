@@ -71,7 +71,8 @@
    "Monitör adları yazarken, kaydederken ya da geri alırken kaybolmaz; bir monitöre ad verip hemen diğerine geçebilirsiniz",
    "Hata ve uyarılara tıklayınca düzeltilecek yer açılır",
    "Ortak klasörden ortak dosya ve bilgisayarın dosyası birlikte ya da seçerek alınır",
-   "Windows'ta kurulum ve kaldırma, açık kalan kovmate'i kendisi kapatır"
+   "Windows'ta kurulum ve kaldırma, açık kalan kovmate'i kendisi kapatır",
+   "Windows'ta bilgisayardaki uyumlu Python (3.11 - 3.15) kullanılır, ikinci bir Python kurulmaz; yoksa kurulum paketindeki kurulur"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -144,7 +145,8 @@
    "Monitor names are no longer lost while typing, saving or undoing; name one monitor and move straight on to the next",
    "Click an error or warning to open the place to fix",
    "Take the shared file and this computer's file from the shared folder together, or pick one",
-   "On Windows, install and uninstall close a running kovmate by themselves"
+   "On Windows, install and uninstall close a running kovmate by themselves",
+   "On Windows, a compatible Python on the computer (3.11 - 3.15) is used and no second one is installed; otherwise the one in the setup package is"
   ]
  }
 }

@@ -1,10 +1,10 @@
 {
  "version": "26.12",
- "built": "2026-12-30T16:41:59Z",
+ "built": "2026-12-30T18:54:22Z",
  "date": "2026-12-30",
  "zip": {
   "file": "archive/kovmate-v26.12.zip",
-  "sha256": "85aca711327e75a83f0d816e6addadd30331b81a50821ef0d18b23a9468e8984"
+  "sha256": "6a4ba2b66fe903aa3125d8cd1ab61dc524231edcf58c53f5fbff2233a7cd5373"
  },
  "changes": {
   "tr": [
@@ -78,7 +78,8 @@
    "Monitör adları yazarken, kaydederken ya da geri alırken kaybolmaz; bir monitöre ad verip hemen diğerine geçebilirsiniz",
    "Hata ve uyarılara tıklayınca düzeltilecek yer açılır",
    "Ortak klasörden ortak dosya ve bilgisayarın dosyası birlikte ya da seçerek alınır",
-   "Windows'ta kurulum ve kaldırma, açık kalan kovmate'i kendisi kapatır"
+   "Windows'ta kurulum ve kaldırma, açık kalan kovmate'i kendisi kapatır",
+   "Windows'ta bilgisayardaki uyumlu Python (3.11 - 3.15) kullanılır, ikinci bir Python kurulmaz; yoksa kurulum paketindeki kurulur"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -151,13 +152,14 @@
    "Monitor names are no longer lost while typing, saving or undoing; name one monitor and move straight on to the next",
    "Click an error or warning to open the place to fix",
    "Take the shared file and this computer's file from the shared folder together, or pick one",
-   "On Windows, install and uninstall close a running kovmate by themselves"
+   "On Windows, install and uninstall close a running kovmate by themselves",
+   "On Windows, a compatible Python on the computer (3.11 - 3.15) is used and no second one is installed; otherwise the one in the setup package is"
   ]
  },
  "files": {
   "folder": "kovmate",
   "sha256": {
-   "data/BUILD": "2c183a3185960e1f49396c8542e773ab2ffa459fbbbccd79ea45247274cb7455",
+   "data/BUILD": "c4f3613eeda1b73099d7cad01fc894f397b54a17ea9d77d25d96c5203dc954eb",
    "data/VERSION": "ecded27a6c811c2baef137a0bf34628bfdfe5b3ab91c4d967439de17d3bf6cdf",
    "data/gnome-extension/kovmate@local/extension.js": "ea8f5282726c174b584fec187eee4ca783d1ef3e78fe1acfa89a8871c3604eef",
    "data/gnome-extension/kovmate@local/metadata.json": "f828f70139e577a39e62dd36a237f0af4546405a2c27f419bb63d154c535006e",
@@ -182,10 +184,15 @@
    "data/linux/kovmate.service": "1718f9883863da1e2e83ea02b10c6d169ceeeef9e9e775b2187f8f8918a69437",
    "data/setup_ui.html": "173e21310da3fb76db808030ba3e16503efeb7a8fd0a86544d732eec17299eb4",
    "data/ui_layout.js": "4b26a1bf71fed55698ec037019a064f5adb4651dfb778f59d9de5314bcb49b15",
+   "data/winlib/hid.cp311-win_amd64.pyd": "2722f38140455bd921eb7bf9cd2009f4abe4110bc481df879f118c8139318016",
+   "data/winlib/hid.cp312-win_amd64.pyd": "d0d247c06235f07cfc05ad5098b24357808823483c9da9ed1b97a0b9e899349a",
+   "data/winlib/hid.cp313-win_amd64.pyd": "a8413efcc014acf92f6821236ca59b3e71f90051c63988202d4e5b8f921fb057",
+   "data/winlib/hid.cp314-win_amd64.pyd": "b4e8c06f2e823ac393fbef32351cdbc252d8fa4a56a490978bb8a6d624b4ab5c",
+   "data/winlib/hid.cp315-win_amd64.pyd": "981996b724ccb1930c0c485af3c7c17477713c5068d228cde4066c8ba9a4e31e",
    "scripts/install-linux.sh": "a56c9ae84f83747f9dc4c29ef0973e1781c04f54e04b96035f227f3ff8d6f771",
-   "scripts/install-windows.ps1": "e1d95aeeda2af5e47dc0b8c4acce84b90a91581c9b83a4c45b54828b00114dc7",
+   "scripts/install-windows.ps1": "3b6593c425a1d7751682c9d82921f018371b2fca4b786882a3fa04a583399247",
    "scripts/install_server.py": "6b83c6c34ef1f1aaa0bbc0a362a374c80cbe4097d99add97a1493640497d26eb",
-   "scripts/kovmate.py": "45e61bc14615d07b32ab58afa2ed2214d5a9d532c69f2b7d16c7ea2f73a5c6f6",
+   "scripts/kovmate.py": "fd8e6498eb7e5313cf8e5db41b735146b141d2dee4bc8566bced703708665afa",
    "scripts/kovmate_brief.py": "ad6fd86438dcdc44c070ba0a62c0b1777ab544dbde54283b9d4a1cae4c047f62",
    "scripts/kovmate_clipboard.py": "56fa6a23f7d60a4638703be89b8f84fb5363604fddb7d32556e81fd5025fbcca",
    "scripts/kovmate_history.py": "ce1127c892f461f80f29754ef51e703b3dbdd1392a52cbfa6fbf2924caa605ba",
@@ -199,7 +206,7 @@
  },
  "setup": {
   "file": "setup/kovmate-setup-v26.12.zip",
-  "sha256": "3fba2afda814e7a983b50fb70fe970703bc20bd3375c56ca2a94e1cd0db43af6"
+  "sha256": "109733a67b9a361d1a395939a149aa85f55315b31ea8a4f77d5afcd8988b35fd"
  },
  "method": "zip",
  "versions": []

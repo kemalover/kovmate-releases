@@ -239,6 +239,9 @@ class LinuxHidrawTransport:
             pass
 
 
+WINLIB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "winlib")
+
+
 class WindowsHidapiTransport:
     """Windows: 'hidapi' paketi (pip install hidapi). Alıcının HID++ arayüzü
     Windows'ta iki ayrı koleksiyondur: usage 0x0001 (kısa) ve 0x0002 (uzun)."""
@@ -259,7 +262,11 @@ class WindowsHidapiTransport:
         try:
             import hid
         except ImportError:
-            raise SystemExit("'hidapi' paketi yüklenemedi; kovmate kurulum paketini yeniden çalıştırın")
+            sys.path.append(WINLIB)       # bilgisayardaki Python'da yoksa paketteki; Python kendi sürümünün dosyasını seçer
+            try:
+                import hid
+            except ImportError:
+                raise SystemExit("'hidapi' paketi yüklenemedi; kovmate kurulum paketini yeniden çalıştırın")
         return hid
 
     def _open(self, path):
@@ -6141,9 +6148,11 @@ def win_delete_script(d, purge):
     cmd yolu tanımaz (rc7 ve öncesinde kaldırmada hiçbir dosya silinmiyordu)."""
     L = ["@echo off", "chcp 65001 >nul", "set n=0", ":again", "ping -n 4 127.0.0.1 >nul", "set /a n+=1"]
     # Açık kalan ayar uygulaması python klasörünü kilitler: ~9 sn'de kapanmayanı kapat (önce sayfa sonucu göstersin)
-    py = (os.path.join(d, "python") + os.sep).replace("'", "''")
-    L.append(f"if %n% equ 3 powershell -NoProfile -Command \"Get-Process python* | Where-Object {{ $_.Path -and $_.Path.StartsWith('{py}', "
-             "[StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force\" >nul 2>nul")
+    # (bilgisayardaki Python'la çalışıyorsa paketteki hidapi'yi, data klasörünü kilitler)
+    py, data = ((os.path.join(d, x) + os.sep).replace("'", "''") for x in ("python", "data"))
+    L.append("if %n% equ 3 powershell -NoProfile -Command \"Get-Process python* | Where-Object { @($_.Path) + @($_.Modules.FileName) | "
+             f"Where-Object {{ $_ -and ($_.StartsWith('{py}', [StringComparison]::OrdinalIgnoreCase) -or $_.StartsWith('{data}', "
+             "[StringComparison]::OrdinalIgnoreCase)) } } | Stop-Process -Force\" >nul 2>nul")
     if purge:
         L.append(f'rmdir /s /q "{d}" 2>nul')
         checks = [d]

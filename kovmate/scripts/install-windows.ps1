@@ -321,11 +321,17 @@ function Invoke-Py {
 
 # ---------------------------------------------------------------------------
 # Python: kurulum internete çıkmaz (kullanıcı: "kurulumda hic internete cikis yapmasin")
-# Kurulum paketinde runtime\python-win-amd64.zip var (Python + hidapi + cryptography; tools/make_runtime.py);
-# %LOCALAPPDATA%\kovmate\python'a açılır, sistemdeki Python'lara dokunulmaz.
+# Bilgisayarda uyumlu Python varsa o kullanılır (kullanıcı: "uyumlu bir python var ise ekstra python kurmaya gerek olmamali");
+# hidapi iki pakette de data\winlib'de gelir. Yoksa kurulum paketindeki runtime\python-win-amd64.zip (Python + hidapi + cryptography;
+# tools/make_runtime.py) %LOCALAPPDATA%\kovmate\python'a açılır. Sistemdeki Python'lara hiçbir şey kurulmaz.
 # ---------------------------------------------------------------------------
 $PrivPy = Join-Path $AppDir "python"
 $Runtime = Join-Path (Split-Path $PSScriptRoot) "runtime\python-win-amd64.zip"
+$WinLib = Join-Path $DataDir "winlib"
+# Uçan pano şifrelemesi açıksa Python'da cryptography de olmalı (yalnız paketteki Python'la gelir)
+$NeedMods = "hid"
+$sj = Join-Path $SetDir "settings.json"
+if ((Test-Path -LiteralPath $sj) -and (Get-Content -LiteralPath $sj -Raw) -match '"clipboard_key"\s*:\s*"[^"]') { $NeedMods = "hid, cryptography.fernet" }
 
 function Test-PythonExe($exe) {
     # 3.11+ ise sys.executable yolunu döndür, değilse $null
@@ -340,7 +346,8 @@ function Find-Python {
     if (Get-Command py -ErrorAction SilentlyContinue) {
         try {
             $out = & py -3 -c "import sys; print(sys.executable if sys.version_info >= (3,11) else '')" 2>$null
-            if ($LASTEXITCODE -eq 0 -and $out) { return ([string]$out).Trim() }
+            # Microsoft Store'un Python'u AppData'ya yazılanları kendi klasörüne yönlendirir; kovmate dosyalarını bulamaz
+            if ($LASTEXITCODE -eq 0 -and $out -and "$out" -notlike "*\WindowsApps\*") { return ([string]$out).Trim() }
         } catch { }
     }
     foreach ($c in @(Get-Command python, python3 -All -ErrorAction SilentlyContinue)) {
@@ -363,27 +370,47 @@ function Find-Python {
 }
 
 function Test-PyReady($exe) {
-    # Python 3.11+ ve hidapi yükleniyorsa yolu, değilse $null
+    # Python 3.11+ ve hidapi (kendisinde ya da data\winlib'de) yükleniyorsa yolu, değilse $null
     if (-not $exe -or -not (Test-Path -LiteralPath $exe)) { return $null }
     $p = Test-PythonExe $exe
     if (-not $p) { return $null }
-    try { & $p -c "import hid" 2>$null | Out-Null; if ($LASTEXITCODE -eq 0) { return $p } } catch { }
+    try { & $p -c "import sys; sys.path.append(sys.argv[1]); import $NeedMods" $WinLib 2>$null | Out-Null; if ($LASTEXITCODE -eq 0) { return $p } } catch { }
     return $null
 }
 
+function Test-RuntimeNewer {
+    # Paketteki Python, kovmate'in kendi klasöründekinden farklı sürümdeyse yenilenir (RUNTIME: sürümlerin listesi)
+    $have = Join-Path $PrivPy "RUNTIME"
+    if (-not (Test-Path -LiteralPath $Runtime) -or -not (Test-Path -LiteralPath $have)) { return $false }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $z = [System.IO.Compression.ZipFile]::OpenRead($Runtime)
+    try {
+        $e = $z.GetEntry("RUNTIME")
+        if (-not $e) { return $false }
+        $r = New-Object System.IO.StreamReader($e.Open())
+        return ($r.ReadToEnd().Trim() -ne (Get-Content -LiteralPath $have -Raw).Trim())
+    } finally { $z.Dispose() }
+}
+
 function Expand-Runtime {
-    # Yarım kalan açma çalışır sanılmasın: önce yan klasöre açılır, sonra adı değişir
+    # Önce yan klasöre açılır ve denenir: yarım kalan açma çalışır sanılmasın, yenisi çalışmıyorsa eskisi silinmesin
     $new = "$PrivPy.new"
+    if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($Runtime, $new)
+    if (-not (Test-PyReady (Join-Path $new "python.exe"))) { Remove-Item -LiteralPath $new -Recurse -Force; return $null }
+    Remove-PrivPython
+    Rename-Item -LiteralPath $new -NewName "python"
+    return (Test-PyReady (Join-Path $PrivPy "python.exe"))
+}
+
+function Remove-PrivPython {
     # Açık kalan servis ya da uygulama klasörü kilitler ("Access to the path 'libcrypto-3.dll' is denied"): yalnız buradan çalışanlar kapatılır
     $busy = @(Get-Process -Name "python*" -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -and $_.Path.StartsWith($PrivPy + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) })
     foreach ($b in $busy) { try { $b.Kill(); [void]$b.WaitForExit(5000) } catch { } }
-    foreach ($d in $new, $PrivPy) { if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force } }
-    New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [System.IO.Compression.ZipFile]::ExtractToDirectory($Runtime, $new)
-    Rename-Item -LiteralPath $new -NewName "python"
-    return (Test-PyReady (Join-Path $PrivPy "python.exe"))
+    if (Test-Path -LiteralPath $PrivPy) { Remove-Item -LiteralPath $PrivPy -Recurse -Force }
 }
 
 # Kaldırma: kurulu programın kendi kaldırma komutu (yoksa paketteki) kullanılır
@@ -427,24 +454,30 @@ switch ($Cmp) {
 }
 Progress 5
 Write-Host "==> Python"
-# Kurulu kovmate'in çalışan Python'u değişmez; yoksa paketteki, o da çalışmazsa bilgisayardaki (hidapi'si olan) Python
+# Sıra: kurulu kovmate'in çalışan Python'u; bilgisayardaki uyumlu Python; kurulum paketindeki. Kovmate'in kendi klasöründeki Python
+# kurulum paketindekinden eskiyse bırakılır (yerine geçen yoksa kalır)
 $pyExe = Test-PyReady (Join-Path $PrivPy "python.exe")
 foreach ($pp in (Join-Path $SetDir "python-path.txt"), (Join-Path $AppDir "python-path.txt")) {
     if (-not $pyExe -and (Test-Path -LiteralPath $pp)) { $pyExe = Test-PyReady ((Get-Content -LiteralPath $pp -Raw).Trim()) }
 }
+$old = $pyExe
+if ($pyExe -and $pyExe.StartsWith($PrivPy + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) -and (Test-RuntimeNewer)) { $pyExe = $null }
+if (-not $pyExe) { $sysPy = Find-Python; $pyExe = Test-PyReady $sysPy }
 if (-not $pyExe -and (Test-Path -LiteralPath $Runtime)) {
     Say "    paketteki Python kuruluyor (internet gerekmez)..." "    installing the Python in the package (no internet needed)..."
     Progress 8
     try { $pyExe = Expand-Runtime } catch { Write-Host "    $($_.Exception.Message)" }
-    if (-not $pyExe) { Say "    paketteki Python çalıştırılamadı; bilgisayardaki aranıyor" "    the Python in the package could not run; looking for one on this computer" Yellow }
+    if (-not $pyExe) { $pyExe = Test-PyReady $old }
 }
-if (-not $pyExe) { $pyExe = Test-PyReady (Find-Python) }
 if (-not $pyExe) {
     if (Test-Path -LiteralPath $Runtime) {
         Say "!! Python çalıştırılamadı. Güvenlik yazılımı şu dosyayı engelliyor olabilir: $PrivPy\python.exe" "!! Python could not be started. Security software may be blocking this file: $PrivPy\python.exe" Red
     } else {
-        Say "!! Bu paket yalnız kurulu kovmate'i günceller, içinde Python yok." "!! This package only updates an installed kovmate; it does not contain Python." Red
-        Say "   İlk kurulum için adı kovmate-setup ile başlayan paketi kullanın." "   For a first installation use the package whose name starts with kovmate-setup."
+        if ($sysPy) { Say "!! Bu bilgisayardaki Python kovmate ile uyumlu değil: $sysPy" "!! The Python on this computer is not compatible with kovmate: $sysPy" Red }
+        else { Say "!! Bu bilgisayarda Python 3.11 ya da üstü bulunamadı ve bu pakette Python yok." "!! Python 3.11 or later was not found on this computer, and this package does not contain Python." Red }
+        $vers = @(Get-ChildItem -LiteralPath $WinLib -Filter "hid.cp3*.pyd" -ErrorAction SilentlyContinue | ForEach-Object { if ($_.Name -match "cp3(\d+)-") { [int]$Matches[1] } } | Sort-Object)
+        $span = if ($vers) { "3.$($vers[0]) - 3.$($vers[-1])" } else { "3.11+" }
+        Say "   Adı kovmate-setup ile başlayan paketi kullanın (Python içindedir) ya da 64 bit Python ($span) kurup yeniden deneyin." "   Use the package whose name starts with kovmate-setup (it contains Python), or install 64-bit Python ($span) and try again."
     }
     exit 1
 }
@@ -473,6 +506,11 @@ $oldMx = Join-Path $AppDir "kovmate.py"
 if ($Installed -and (Test-Path -LiteralPath $oldMx)) { Invoke-Py $oldMx --config $AppDir stop }
 elseif ($Installed -and (Test-Path -LiteralPath $Mx)) { Invoke-Py $Mx --config $CfgDir stop }
 
+# bilgisayardaki Python'a geçildiyse kovmate'in eski Python'u gereksiz
+if ($old -and $pyExe -ne $old -and (Test-Path -LiteralPath $PrivPy) -and -not $pyExe.StartsWith($PrivPy + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+    try { Remove-PrivPython } catch { Write-Host "    $($_.Exception.Message)" }
+}
+
 Progress 55
 Say "==> Dosyalar: $AppDir" "==> Files: $AppDir"
 New-Item -ItemType Directory -Force -Path $AppScripts, $AppData, $SetDir | Out-Null
@@ -481,6 +519,14 @@ Copy-Item -Force (Join-Path $DataDir "lang.tr_en.json"), (Join-Path $DataDir "se
 # paketin çıkış zamanı (2.2); pakette yoksa eskisi de kalmasın
 if (Test-Path (Join-Path $DataDir "BUILD")) { Copy-Item -Force (Join-Path $DataDir "BUILD") $AppData }
 else { Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $AppData "BUILD") }
+# hidapi: açık uygulama yüklediği dosyayı kilitler, değişmeyen dosya yeniden yazılmaz
+if (Test-Path -LiteralPath $WinLib) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $AppData "winlib") | Out-Null
+    foreach ($f in Get-ChildItem -LiteralPath $WinLib -File) {
+        $to = Join-Path $AppData "winlib\$($f.Name)"
+        if (-not (Test-Path -LiteralPath $to) -or (Get-FileHash -LiteralPath $to).Hash -ne (Get-FileHash -LiteralPath $f.FullName).Hash) { Copy-Item -Force -LiteralPath $f.FullName -Destination $to }
+    }
+}
 # 2.1-rc25: logo ve simgeler (Başlat menüsü kısayolunun simgesi data\icons\kovmate-icon.ico)
 $AppIcons = Join-Path $AppData "icons"
 if (Test-Path (Join-Path $DataDir "icons")) {

@@ -202,7 +202,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1 -Web     
 
 Kurulum şunları yapar:
 
-- Gereken Python pakettedir ve yalnız kovmate klasörüne (`%LOCALAPPDATA%\kovmate\python`) açılır; bilgisayardaki Python'a dokunulmaz.
+- Bilgisayarda uyumlu bir Python (64 bit, 3.11 - 3.15) varsa kovmate onu kullanır, içine bir şey kurmaz. Yoksa kovmate-setup paketindeki Python yalnız kovmate klasörüne (`%LOCALAPPDATA%\kovmate\python`) kurulur. Kovmate'in kullandığı Python'u sonradan kaldırırsanız kurulumu yeniden çalıştırın.
 - Kurulum internete çıkmaz; kapalı ağdaki bilgisayarda da tamamlanır.
 - Dosyaları `%LOCALAPPDATA%\kovmate\` altına koyar: betikler `scripts\`, veri dosyaları `data\`,
   yapılandırma `config\`, uygulama ayarları `settings\` altında; kökte yalnız `kovmate.cmd` (bkz. [Yapılandırma dosyaları](#config-dosyasi)).
