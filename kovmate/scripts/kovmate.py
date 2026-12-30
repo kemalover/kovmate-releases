@@ -6140,6 +6140,10 @@ def win_delete_script(d, purge):
     Not: komut tek dize olarak cmd'ye verilir; liste olarak verilirse Python tırnakları \" yapar ve
     cmd yolu tanımaz (rc7 ve öncesinde kaldırmada hiçbir dosya silinmiyordu)."""
     L = ["@echo off", "chcp 65001 >nul", "set n=0", ":again", "ping -n 4 127.0.0.1 >nul", "set /a n+=1"]
+    # Açık kalan ayar uygulaması python klasörünü kilitler: ~9 sn'de kapanmayanı kapat (önce sayfa sonucu göstersin)
+    py = (os.path.join(d, "python") + os.sep).replace("'", "''")
+    L.append(f"if %n% equ 3 powershell -NoProfile -Command \"Get-Process python* | Where-Object {{ $_.Path -and $_.Path.StartsWith('{py}', "
+             "[StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force\" >nul 2>nul")
     if purge:
         L.append(f'rmdir /s /q "{d}" 2>nul')
         checks = [d]

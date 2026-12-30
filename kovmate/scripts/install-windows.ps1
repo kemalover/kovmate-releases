@@ -374,6 +374,10 @@ function Test-PyReady($exe) {
 function Expand-Runtime {
     # Yarım kalan açma çalışır sanılmasın: önce yan klasöre açılır, sonra adı değişir
     $new = "$PrivPy.new"
+    # Açık kalan servis ya da uygulama klasörü kilitler ("Access to the path 'libcrypto-3.dll' is denied"): yalnız buradan çalışanlar kapatılır
+    $busy = @(Get-Process -Name "python*" -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and $_.Path.StartsWith($PrivPy + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) })
+    foreach ($b in $busy) { try { $b.Kill(); [void]$b.WaitForExit(5000) } catch { } }
     foreach ($d in $new, $PrivPy) { if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force } }
     New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
     Add-Type -AssemblyName System.IO.Compression.FileSystem

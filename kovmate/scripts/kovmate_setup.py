@@ -659,7 +659,7 @@ def _import_legacy_shared(model, data, ch, notes):
     return hks
 
 
-def import_local(model, data, text=None, os_name=None, name=None, screens=None, legacy=False):
+def import_local(model, data, text=None, os_name=None, name=None, legacy=False):
     """Bir bilgisayarın config_<Ad>.toml'unu modele katar. legacy: tek dosya düzeni (ortak ayarlar
     da bu dosyada). Dönüş: (kanal, notlar)."""
     notes = []
@@ -682,11 +682,11 @@ def import_local(model, data, text=None, os_name=None, name=None, screens=None, 
     system = general.pop("this_os", None) or (os_name if is_dual(comp) else None)
     if is_dual(comp) and system in core.SYSTEMS and comp.get("sys") != system:
         with on_system(comp, system):
-            return _fill_local(model, comp, ch, data, general, text, screens, legacy, notes)
-    return _fill_local(model, comp, ch, data, general, text, screens, legacy, notes)
+            return _fill_local(model, comp, ch, data, general, text, legacy, notes)
+    return _fill_local(model, comp, ch, data, general, text, legacy, notes)
 
 
-def _fill_local(model, comp, ch, data, general, text, screens, legacy, notes):
+def _fill_local(model, comp, ch, data, general, text, legacy, notes):
     channels = general.pop("channels", None)
     excl = SHARED_KEYS if legacy else SHARED_ONLY
     comp["general"] = {k: v for k, v in general.items() if k not in excl}
@@ -711,9 +711,7 @@ def _fill_local(model, comp, ch, data, general, text, screens, legacy, notes):
                 notes.append(T("config_<Ad>.toml [{0}] bölümü common_config.toml'da olmalı; yok sayıldı").format(t))
     comp = find_computer(model, ch)
     scr = data.get("screen")
-    if screens:
-        comp["screens"] = screens
-    elif scr:
+    if scr:
         comp["screens"] = [{"monitor": sc.get("monitor") or None, "x": int(sc["x"]), "y": int(sc["y"]),
                             "w": int(sc["w"]), "h": int(sc["h"]), "primary": bool(sc.get("primary")),
                             **({"mirror": [str(n) for n in sc["mirror"]]} if sc.get("mirror") else {})}
@@ -757,7 +755,7 @@ def inspect_file(text):
             "rev": st.get("rev"), "writer": st.get("writer"), "date": st.get("date")}
 
 
-def import_config(model, text, os_name=None, name=None, screens=None, split=None, channel=None):
+def import_config(model, text, os_name=None, name=None, split=None, channel=None):
     """Bir dosyayı (common_config.toml, config_<Ad>.toml ya da tek dosya düzeni) modele katar.
     channel: config dosyası bu kanaldaki bilgisayara aktarılır (dosyadaki this_channel yerine).
     Dönüş: (model, kanal ya da None, notlar, tür)."""
@@ -773,7 +771,7 @@ def import_config(model, text, os_name=None, name=None, screens=None, split=None
     if split is None:
         st = kovmate_history.parse_stamp(text)
         split = bool(st and st.get("file") == "config")
-    ch, notes = import_local(model, data, text, os_name, name, screens, legacy=not split)
+    ch, notes = import_local(model, data, text, os_name, name, legacy=not split)
     return model, ch, notes, ("config" if split else "tek")
 
 
@@ -1324,6 +1322,50 @@ def locate_errors(check, local_text, shared_text):
             elif re.search(r"kısayol|hotkey", msg):
                 e["page"] = "hotkeys"
         out.append(e)
+    return out
+
+
+def screen_warnings(model):
+    """[[screen]] altında tanımlı olmayan monitör adı (elle ad değiştirilince diğer bilgisayarların dosyasında kalır)."""
+    known, out = {m["name"] for m in model.get("monitors", [])}, []
+    for c in model["computers"]:
+        for q in [c] + list((c.get("parked") or {}).values()):
+            names = [n for s in q.get("screens") or [] for n in [s.get("monitor")] + list(s.get("mirror") or []) if n and n not in known]
+            for n in dict.fromkeys(names) if q.get("file") else ():
+                out.append(T("{0}: [[screen]] altında “{1}” yazıyor, bu adda tanımlı monitör yok").format(q["file"], n))
+    return out
+
+
+def locate_lines(lines, local_text, shared_text, edited=None, read=lambda name: ""):
+    """Arayüzde görünen hata ve uyarı satırlarının yeri (locate_errors sırasıyla); yeri olmayan satır için None.
+    Yazım hatasında dosya ve satır. edited: düzenleyicide açık dosya (local | common). İleti "config_<Ad>.toml: " ile
+    başlıyorsa yer o dosyada aranır (read)."""
+    out = []
+    for raw in lines:
+        msg = re.sub(r"^.*?(?:\b(?:HATA|ERROR|UYARI|WARNING)\b\s*:?|!!)\s*", "", str(raw)).strip()
+        own = re.match(r"(config_[^:]+\.toml): ", msg)
+        texts = (("local", read(own.group(1)) if own else local_text), ("common", "" if own else shared_text))
+        rest, e = msg, None
+        while e is None or not e["page"] and ": " in rest:      # "yapılandırma okunamadı: [[display]] 'x': ..." gibi ön yazılar atlanır
+            rest = rest if e is None else rest.split(": ", 1)[1]
+            e = locate_errors("HATA: " + rest, local_text, shared_text)[0]
+        n = re.search(r"\bline (\d+)|(\d+)\. satır", msg)
+        if not e["page"] and (n or core.SHARED_FILE in msg):
+            i = int(n.group(1) or n.group(2)) - 1 if n else None
+            e.update(file="common" if core.SHARED_FILE in msg else edited or "local", **{"from": i, "to": i})
+        elif not e["page"] and re.match(r"(Yapılandırmadaki (şu )?monitörler|The(se)? monitors in the config)", msg):
+            e["page"] = "quick"
+        elif not e["page"] and re.match(r"(Yapılandırma \S+ alıcısı|The config wants a)", msg):
+            e.update(page="settings", field={"t": "setting", "name": "receiver", "f": "receiver"})
+        elif not e["page"] and re.search(r"“(.+?)”", msg):       # tırnaktaki adın geçtiği satır
+            q = '"%s"' % re.search(r"“(.+?)”", msg).group(1)
+            for f, text in texts:
+                i = next((i for i, l in enumerate((text or "").split("\n")) if q in l.split("#")[0]), None)
+                if i is not None:
+                    e.update(file=f, **{"from": i, "to": i})
+                    break
+        e["msg"], e["name"] = msg, own.group(1) if own else None
+        out.append(e if e["page"] or e["file"] else None)
     return out
 
 
@@ -2006,7 +2048,6 @@ def load_state(cfg_path):
                     model, cfg_text, os_name=core.config_system(cfg_text) if is_dual(comp) and core.config_system(cfg_text) else this_os,
                     name=None if comp and comp.get("name") and not comp["name"].startswith(("Bilgisayar ", "Computer "))
                     else (fname_name or default_computer_name(this_os)),
-                    screens=comp["screens"] if comp and comp.get("screens") else None,
                     split=sh_text is not None)
                 notes += n
                 if not fresh:
@@ -2072,7 +2113,7 @@ def load_state(cfg_path):
                 warnings.append(msg)
     except Exception:
         pass
-    return {"model": model, "this_channel": this_ch, "notes": notes, "warnings": warnings,
+    return {"model": model, "this_channel": this_ch, "notes": notes, "warnings": warnings + screen_warnings(model),
             "os": this_os, "hostname": socket.gethostname(), "host": kovmate_history.host_name(),
             "config_path": cfg_path, "config_dir": d, "shared_path": sp,
             "config_exists": cfg_text is not None,
@@ -2219,7 +2260,7 @@ def save_this(cfg_path, model, channel, restart=False):
     os.makedirs(os.path.dirname(setup_path(my_path)), exist_ok=True)
     with open(setup_path(my_path), "w", encoding="utf-8") as f:
         json.dump(model, f, ensure_ascii=False, indent=1)
-    res = {"ok": True, "check": my_out, "path": my_path, "shared_path": sp, "written": written,
+    res = {"ok": True, "warnings": screen_warnings(model), "check": my_out, "path": my_path, "shared_path": sp, "written": written,
            "removed": removed, "model": model, "history": hist.dir}
     # devreye alma: henüz denetlenmediyse ya da engellendiyse (donanım değişmiş olabilir) yeniden
     # denetlenir; kullanıcının "yine de devreye al" kararı korunur
@@ -3783,6 +3824,16 @@ class SetupServer:
             self.log("delete", T("günlükler silindi: {0}").format(", ".join(res["deleted"]) or "–"), not res["failed"],
                      ", ".join(res["failed"]) or None)
             return res
+        if path == "/api/locate":             # tıklanan hata ya da uyarı nerede: sayfa ve alan ya da dosyadaki satır
+            d = os.path.dirname(os.path.abspath(self.cfg_path))
+            sp, name, text = os.path.join(d, core.SHARED_FILE), req.get("name"), req.get("text") or ""
+            edited = None if not name else "common" if name == core.SHARED_FILE else "local"
+            loc, sh = (text if edited == k else _read(p) if os.path.exists(p) else "" for k, p in (("local", self.cfg_path), ("common", sp)))
+
+            def read(n):
+                p = os.path.join(d, os.path.basename(n))
+                return text if n == name else _read(p) if os.path.exists(p) else ""
+            return {"found": locate_lines(list(req.get("lines") or [])[:2000], loc, sh, edited, read)}
         if path == "/api/open_folder":
             return {"ok": True, "path": open_in_file_manager(open_key_path(self.cfg_path, str(req.get("key") or "")))}
         if path == "/api/view_file":

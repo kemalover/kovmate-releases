@@ -67,7 +67,11 @@
    "Dosyalarda ve ortak klasörde bilgisayarın ağ adı yerine verdiğiniz ad yazar",
    "Çift açılışlı bilgisayar: aynı tuşta Windows ve Linux, her birinin kendi yapılandırması",
    "Çoğaltmadan genişletmeye geçince masaüstünün köşesi yanlış monitörde kalmaz",
-   "İmleç kenarlardan uzaktayken servis daha az işlemci kullanır"
+   "İmleç kenarlardan uzaktayken servis daha az işlemci kullanır",
+   "Monitör adları yazarken, kaydederken ya da geri alırken kaybolmaz; bir monitöre ad verip hemen diğerine geçebilirsiniz",
+   "Hata ve uyarılara tıklayınca düzeltilecek yer açılır",
+   "Ortak klasörden ortak dosya ve bilgisayarın dosyası birlikte ya da seçerek alınır",
+   "Windows'ta kurulum ve kaldırma, açık kalan kovmate'i kendisi kapatır"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -136,7 +140,11 @@
    "Files and the shared folder show the name you gave the computer instead of its network name",
    "Dual-boot computers: Windows and Linux on the same key, each with its own configuration",
    "After switching from duplicate to extend, the desktop corner no longer stays on the wrong monitor",
-   "The service uses less CPU while the pointer is away from the edges"
+   "The service uses less CPU while the pointer is away from the edges",
+   "Monitor names are no longer lost while typing, saving or undoing; name one monitor and move straight on to the next",
+   "Click an error or warning to open the place to fix",
+   "Take the shared file and this computer's file from the shared folder together, or pick one",
+   "On Windows, install and uninstall close a running kovmate by themselves"
   ]
  }
 }

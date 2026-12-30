@@ -1,10 +1,10 @@
 {
  "version": "26.12",
- "built": "2026-12-30T07:13:25Z",
+ "built": "2026-12-30T16:41:59Z",
  "date": "2026-12-30",
  "zip": {
   "file": "archive/kovmate-v26.12.zip",
-  "sha256": "472dc2da1ee5673c88e3088af9b49b15483b10c3b1f2b769916cb0fb8faf79e7"
+  "sha256": "85aca711327e75a83f0d816e6addadd30331b81a50821ef0d18b23a9468e8984"
  },
  "changes": {
   "tr": [
@@ -74,7 +74,11 @@
    "Dosyalarda ve ortak klasörde bilgisayarın ağ adı yerine verdiğiniz ad yazar",
    "Çift açılışlı bilgisayar: aynı tuşta Windows ve Linux, her birinin kendi yapılandırması",
    "Çoğaltmadan genişletmeye geçince masaüstünün köşesi yanlış monitörde kalmaz",
-   "İmleç kenarlardan uzaktayken servis daha az işlemci kullanır"
+   "İmleç kenarlardan uzaktayken servis daha az işlemci kullanır",
+   "Monitör adları yazarken, kaydederken ya da geri alırken kaybolmaz; bir monitöre ad verip hemen diğerine geçebilirsiniz",
+   "Hata ve uyarılara tıklayınca düzeltilecek yer açılır",
+   "Ortak klasörden ortak dosya ve bilgisayarın dosyası birlikte ya da seçerek alınır",
+   "Windows'ta kurulum ve kaldırma, açık kalan kovmate'i kendisi kapatır"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -143,13 +147,17 @@
    "Files and the shared folder show the name you gave the computer instead of its network name",
    "Dual-boot computers: Windows and Linux on the same key, each with its own configuration",
    "After switching from duplicate to extend, the desktop corner no longer stays on the wrong monitor",
-   "The service uses less CPU while the pointer is away from the edges"
+   "The service uses less CPU while the pointer is away from the edges",
+   "Monitor names are no longer lost while typing, saving or undoing; name one monitor and move straight on to the next",
+   "Click an error or warning to open the place to fix",
+   "Take the shared file and this computer's file from the shared folder together, or pick one",
+   "On Windows, install and uninstall close a running kovmate by themselves"
   ]
  },
  "files": {
   "folder": "kovmate",
   "sha256": {
-   "data/BUILD": "28d4eb434f76c0163fe169d3d134f35f3761cdf6741484549dc0e2146bdd31ee",
+   "data/BUILD": "2c183a3185960e1f49396c8542e773ab2ffa459fbbbccd79ea45247274cb7455",
    "data/VERSION": "ecded27a6c811c2baef137a0bf34628bfdfe5b3ab91c4d967439de17d3bf6cdf",
    "data/gnome-extension/kovmate@local/extension.js": "ea8f5282726c174b584fec187eee4ca783d1ef3e78fe1acfa89a8871c3604eef",
    "data/gnome-extension/kovmate@local/metadata.json": "f828f70139e577a39e62dd36a237f0af4546405a2c27f419bb63d154c535006e",
@@ -166,32 +174,32 @@
    "data/icons/kovmate-logo-text.svg": "79feabf6846036e2f90b81616815a8b6ef80b273f9bae6a2a0bd517cc61ea113",
    "data/icons/kovmate-logo.svg": "ead100827c9dd7ed9cd5215dbb59ab84a7fd129f8e22109645351d87433b7981",
    "data/install.html": "154790d2cfc6d2c99c586a8df1bb3f28d97114d60d473934b3783acdc423de11",
-   "data/lang.tr_en.json": "00c436a52a2d050f73ec5163491440ab42d61a19ec2a108e54417ff6c0dccb82",
+   "data/lang.tr_en.json": "99f1ceeb534f91fd63523592443968e347a4997c7c224fb55e35f50314d43d88",
    "data/linux/60-kovmate-i2c.rules": "d31d7aace6cd12cf4b2f1df38193c36b60dc7039cfabc76c87db01c4714c65d6",
    "data/linux/70-kovmate.rules": "664f56a9bbc652d96bd8788e0c9300af418fb648ac225b23f55eb1b27624dfe2",
    "data/linux/kovmate-setup.desktop": "f919c5082995814513e2eadbd764afbfc572b75b9169e1a126035e15426ce988",
    "data/linux/kovmate-uninstall.desktop": "c4ec65623b9b9398e0040c37ada7d6ebe08035016c158cb1e781ac4ad7fd6ad2",
    "data/linux/kovmate.service": "1718f9883863da1e2e83ea02b10c6d169ceeeef9e9e775b2187f8f8918a69437",
-   "data/setup_ui.html": "413bab65cff09fc16dd5b563b817431e5a1b13281832de8d438a751644ccd6f0",
+   "data/setup_ui.html": "173e21310da3fb76db808030ba3e16503efeb7a8fd0a86544d732eec17299eb4",
    "data/ui_layout.js": "4b26a1bf71fed55698ec037019a064f5adb4651dfb778f59d9de5314bcb49b15",
    "scripts/install-linux.sh": "a56c9ae84f83747f9dc4c29ef0973e1781c04f54e04b96035f227f3ff8d6f771",
-   "scripts/install-windows.ps1": "9059ecfac049a517f8bbcf5e8b1663ea30c3b831f6975c3338f364734cd97a7c",
+   "scripts/install-windows.ps1": "e1d95aeeda2af5e47dc0b8c4acce84b90a91581c9b83a4c45b54828b00114dc7",
    "scripts/install_server.py": "6b83c6c34ef1f1aaa0bbc0a362a374c80cbe4097d99add97a1493640497d26eb",
-   "scripts/kovmate.py": "89021cf06fbc2125cf476ebf0597ba998d87caa74b0038b188da800a4d8d14e3",
+   "scripts/kovmate.py": "45e61bc14615d07b32ab58afa2ed2214d5a9d532c69f2b7d16c7ea2f73a5c6f6",
    "scripts/kovmate_brief.py": "ad6fd86438dcdc44c070ba0a62c0b1777ab544dbde54283b9d4a1cae4c047f62",
    "scripts/kovmate_clipboard.py": "56fa6a23f7d60a4638703be89b8f84fb5363604fddb7d32556e81fd5025fbcca",
    "scripts/kovmate_history.py": "ce1127c892f461f80f29754ef51e703b3dbdd1392a52cbfa6fbf2924caa605ba",
    "scripts/kovmate_i18n.py": "01495328460d3e39aeb905e39674cc0a0084fa60f4f688eaebaab07f7e539e87",
    "scripts/kovmate_monitor.py": "2a86bd9d06b491d50b036402a51e7e678e129bf4f5920e5b9c31be6bc20c816d",
    "scripts/kovmate_profile.py": "2be661595a38c03b8dc398077ef99327d0fa1b145500035e8253774b9e1887f0",
-   "scripts/kovmate_setup.py": "7db8ba73848c0f8f41b5785aa5ca44401c44f1b11e60e32ee1f395a7c5defbbd",
+   "scripts/kovmate_setup.py": "fa29e33b375d9945bfaa80fb1788bd645088c436b2b0cedf24b673c8bd5a8d40",
    "scripts/kovmate_shared.py": "b14e2e9fe05277fad84ec7b55aefb9111383ef9ae7b42351eb375869873b4361",
    "scripts/kovmate_update.py": "c4427d6f6994545767fd9de2351ccd02625f0823868a7f3008550576e5011ca9"
   }
  },
  "setup": {
   "file": "setup/kovmate-setup-v26.12.zip",
-  "sha256": "9b164aa8ae98874a8ac7d778b9c32b132d42a336c66a20afde8740495ad94620"
+  "sha256": "3fba2afda814e7a983b50fb70fe970703bc20bd3375c56ca2a94e1cd0db43af6"
  },
  "method": "zip",
  "versions": []

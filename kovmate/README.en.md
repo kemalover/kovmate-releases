@@ -295,7 +295,7 @@ automatic updates are switched to **Manual**, otherwise the latest version would
 
 **Updating on a closed network:** if the computers have no internet access, set up the source once on your own network:
 
-1. On a computer with internet access open the [kovmate-releases](https://github.com/kemalover/kovmate-releases) page and choose **Code → Download ZIP**.
+1. On a computer with internet access open the [download page](https://kemalover.github.io/kovmate-releases/#offline) and choose **Prepare the offline update package**; it is prepared and downloaded right then.
 2. Unpack the zip and copy its contents to a server or a shared folder on the network. For a new version do the same over the
    previous one, and copy `update.json` last, because versions are always read from this file.
 3. On each computer select **Custom source** and enter the address of that place.
@@ -311,9 +311,7 @@ What the folder contains:
 | File | Contents |
 |---|---|
 | `update.json` | The latest version and the records of past versions |
-| `kovmate/` | The latest version, unpacked |
-| `archive/` | The update zips of all versions |
-| `setup/` | The first-install package of the latest version |
+| `archive/` | The update zip of the latest version |
 
 To serve a folder over HTTP, `python3 -m http.server 8000` in that folder is enough.
 

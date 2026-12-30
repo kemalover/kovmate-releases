@@ -2214,7 +2214,9 @@
  "{0}: değişti": "{0}: changed",
  "Bu bilgisayar için hazırlanmış bir yapılandırma var": "A config has been prepared for this computer",
  "Bu bilgisayar için hazırlanan yapılandırmayı al": "Take the config prepared for this computer",
- "Bu bilgisayar için hazırlanan dosyayı da al ({0})": "Also take the file prepared for this computer ({0})",
+ "Bu bilgisayar için hazırlanan dosyayı al ({0})": "Take the file prepared for this computer ({0})",
+ "Ortak yapılandırmayı al": "Take the shared config",
+ "Ortak yapılandırma ile bu bilgisayarın dosyası birbirine bağlıdır (ör. monitör adları). İkisini de seçip yeniden alın.": "The shared config and this computer's file depend on each other (e.g. monitor names). Select both and take them again.",
  "Bu bilgisayardaki dosya kaldı; hazırlanan dosya Yapılandırma geçmişinde.": "This computer's file was kept; the prepared file is in the config history.",
  "Gönderilecek dosya var.": "There is a file to send.",
  "Buradaki kalsın": "Keep the one here",
@@ -2383,5 +2385,6 @@
  "Windows ve Linux (çift açılış)": "Windows and Linux (dual boot)",
  "Çift açılış: {0} için olan durur, {1} için onun kopyasıyla ayrı bir yapılandırma açılır.": "Dual boot: the one for {0} stays, and {1} gets its own configuration starting from a copy of it.",
  "Bu bilgisayarda {0} da var": "This computer also has {0}",
+ "{0}: [[screen]] altında “{1}” yazıyor, bu adda tanımlı monitör yok": "{0}: [[screen]] uses “{1}”, but no monitor with that name is defined",
  "{0} için ayrı yapılandırma hazır. Kaydedince devreye alınır.": "A separate configuration for {0} is ready. It takes effect when you save."
 }

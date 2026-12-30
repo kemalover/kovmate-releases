@@ -285,7 +285,7 @@ Eski bir sürüm de olabilir; yapılandırma korunur ve önce yedeklenir. Son s�
 
 **Kapalı ağda güncelleme:** bilgisayarlar internete çıkmıyorsa kaynağı kendi ağınızda bir kez kurun:
 
-1. İnternete çıkan bir bilgisayarda [kovmate-releases](https://github.com/kemalover/kovmate-releases) sayfasını açın, **Code → Download ZIP** deyin.
+1. İnternete çıkan bir bilgisayarda [indirme sayfasını](https://kemalover.github.io/kovmate-releases/#offline) açın, **Çevrimdışı güncelleme paketi hazırla** deyin; paket o anda hazırlanıp iner.
 2. Zip'i açıp içindekileri bir sunucuya ya da ağda paylaşılan bir klasöre kopyalayın. Yeni sürümde aynısını yapıp eskisinin üzerine
    yazın; en son `update.json`'u kopyalayın, çünkü sürümler hep bu dosyadan okunur.
 3. Her bilgisayarda **Özel kaynak**'ı seçip o yerin adresini yazın.
@@ -301,9 +301,7 @@ Klasörün içindekiler:
 | Dosya | İçeriği |
 |---|---|
 | `update.json` | Son sürüm ve geçmiş sürümlerin kayıtları |
-| `kovmate/` | Son sürüm, açık dosyalar |
-| `archive/` | Bütün sürümlerin güncelleme zip'leri |
-| `setup/` | Son sürümün ilk kurulum paketi |
+| `archive/` | Son sürümün güncelleme zip'i |
 
 Ağda bir klasörü HTTP ile sunmak için o klasörde `python3 -m http.server 8000` yeterlidir.
 
