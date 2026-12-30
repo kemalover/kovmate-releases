@@ -66,7 +66,8 @@
    "Diğer bilgisayar için hazırlanan masa, monitörleri masanızdaki sırayla gösterir",
    "Dosyalarda ve ortak klasörde bilgisayarın ağ adı yerine verdiğiniz ad yazar",
    "Çift açılışlı bilgisayar: aynı tuşta Windows ve Linux, her birinin kendi yapılandırması",
-   "Çoğaltmadan genişletmeye geçince masaüstünün köşesi yanlış monitörde kalmaz"
+   "Çoğaltmadan genişletmeye geçince masaüstünün köşesi yanlış monitörde kalmaz",
+   "İmleç kenarlardan uzaktayken servis daha az işlemci kullanır"
   ],
   "en": [
    "Flying clipboard: text you copy goes to the other computer through a shared folder (Ctrl+Alt+C send, Ctrl+Alt+V paste)",
@@ -134,7 +135,8 @@
    "The desk prepared for another computer shows the monitors in the order on your desk",
    "Files and the shared folder show the name you gave the computer instead of its network name",
    "Dual-boot computers: Windows and Linux on the same key, each with its own configuration",
-   "After switching from duplicate to extend, the desktop corner no longer stays on the wrong monitor"
+   "After switching from duplicate to extend, the desktop corner no longer stays on the wrong monitor",
+   "The service uses less CPU while the pointer is away from the edges"
   ]
  }
 }

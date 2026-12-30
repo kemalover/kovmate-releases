@@ -1301,6 +1301,10 @@ class Zone:
     def contains(self, x, y):
         return any(x0 <= x < x1 and y0 <= y < y1 for x0, y0, x1, y1 in self.rects + self.beyond)
 
+    def distance(self, x, y):
+        """İmlecin bölgeye uzaklığı (piksel, yatay ve dikeyin büyüğü); içindeyse 0."""
+        return min(max(x0 - x, x - x1 + 1, y0 - y, y - y1 + 1, 0) for x0, y0, x1, y1 in self.rects + self.beyond)
+
     def on_screen(self, monitors):
         return any(zone_on_screen(r, monitors) for r in self.rects)
 
@@ -4231,6 +4235,9 @@ class App:
     MOUSE_WATCH_S = 8.0     # A: fare ayrıldıktan sonra monitörlere bakma süresi
     MOUSE_ARRIVE_S = 2.5    # B: fare geldikten sonra klavyenin de gelip gelmediğini bekleme süresi
     MOUSE_RETURN_HOLD_S = 30.0   # fare tek başına gelince cihaz götüren bölgelerin bekleme süresi (2.1-rc22)
+    # döngünün beklemesi (imleç ve kısayol okuma aralığı): en yakın bölgeye en hızlı el hareketiyle varma süresi, poll_ms ile LOOK_MAX_S arasında
+    LOOK_MAX_S = 0.1
+    POINTER_MAX_SPEED = 8000.0   # piksel/sn
 
     def monitor_channels(self):
         """{monitör adı: gösterdiği kanal} (bu bilgisayarda görünen, girişi okunabilen ve tanımlı
@@ -4376,6 +4383,13 @@ class App:
         return any(d.kind == 0 for d in self.devices.values())
 
     # --- durdurma isteği ---
+    def wait_event(self, seconds):
+        """Alıcıdan olay (Hızlı Geçiş tuşu, bağlanan cihaz) gelene kadar, en çok seconds sn bekler; olay kuyrukta kalır."""
+        q = self.events
+        with q.not_empty:
+            if not q.queue:
+                q.not_empty.wait(seconds)
+
     def _stop_requested(self):
         if self.stop_file and os.path.exists(self.stop_file):
             try:
@@ -4520,7 +4534,7 @@ class App:
         was_locked = False
 
         while True:
-            now = time.monotonic()
+            now, pause = time.monotonic(), poll
 
             # 'kovmate stop' isteği: düzgün çık (tuşlar serbest bırakılır)
             if self._stop_requested():
@@ -4990,6 +5004,9 @@ class App:
                 if in_doubt and not was and engine.armed:
                     look_at, probe = now, True
                     continue
+                far = min((z.distance(x, y) for z in engine.zones + doubt), default=float("inf"))
+                if not relay:
+                    pause = max(poll, min(self.LOOK_MAX_S, far / self.POINTER_MAX_SPEED))
                 z = engine.step(x, y, now)
                 if z:
                     moves = z.moves_devices(this_ch)
@@ -5009,7 +5026,7 @@ class App:
                     zd = self.screen_for(z.target, z.displays, z.layout) if moved and not z.devices_only else z.displays
                     self.apply_displays(z.target, zd, z.layout, quiet=not moves,
                                         moved=moved)
-            time.sleep(poll)
+            self.wait_event(pause)
 
 
 # ---------------------------------------------------------------------------

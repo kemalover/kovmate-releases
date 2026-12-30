@@ -7,13 +7,12 @@ Bilgisayar ve kullanıcı adları, seri numaraları, ağ adresleri ve klasör yo
 
 Çekirdek (kovmate modülü) parametre olarak gelir: komut satırında __main__ olarak çalışır, ikinci kez yüklenmesin.
 """
-import contextlib
 import datetime
-import io
 import json
 import logging
 import os
 import re
+import threading
 
 try:
     from kovmate_i18n import T
@@ -106,16 +105,18 @@ def row_text(r):
     return r["time"].strftime("%H:%M:%S") + " " + lv + (msg if len(msg) <= LINE_MAX else msg[:LINE_MAX] + "…") + n
 
 
-def _quiet(fn, *a, **k):
-    """(sonuç, yazdıkları): çekirdek denetimleri ekrana ve günlüğe yazmasın."""
-    buf, lvl = io.StringIO(), logging.root.manager.disable
-    logging.disable(logging.CRITICAL)
+_muted = threading.local()
+# ayar sunucusunda istekler paraleldir: sys.stdout ve logging.disable süreç geneldir, yalnız bu iş parçacığı susturulur
+logging.getLogger("kovmate").addFilter(lambda rec: not getattr(_muted, "on", False))
+
+
+def _quiet(fn, *a):
+    """Çekirdek denetimleri günlüğe yazmasın."""
+    _muted.on = True
     try:
-        with contextlib.redirect_stdout(buf):
-            r = fn(*a, **k)
+        return fn(*a)
     finally:
-        logging.disable(lvl)
-    return r, buf.getvalue()
+        _muted.on = False
 
 
 def _monitors(cfg, displays, hw, found):
@@ -192,7 +193,7 @@ def report(core, cfg_path, minutes=30, now=None):
             if len(rows_check) > CHECK_ROWS:
                 rows_check[CHECK_ROWS:] = [T("(yer kalmadı: {0} satır daha var)").format(len(rows_check) - CHECK_ROWS)]
         try:
-            cfg = _quiet(core.load_config, cfg_path)[0]
+            cfg = _quiet(core.load_config, cfg_path)
         except Exception:       # okunamayan config yukarıda bulgu olarak yazıldı
             cfg = {}
     a = core.activation_state(cfg_path)
@@ -216,7 +217,7 @@ def report(core, cfg_path, minutes=30, now=None):
                                                                  T("açık") if core.svc_enabled() else T("kapalı")))
 
     # donanım
-    hw = _quiet(core.hardware_summary, cfg or dict(core.DEFAULTS))[0]
+    hw = _quiet(core.hardware_summary, cfg or dict(core.DEFAULTS))
     state.append(T("Alıcı: {0}; Bluetooth: {1}").format(", ".join(r["kind"] for r in hw["receivers"]) or "-",
                                                         ", ".join(b["name"] for b in hw["bluetooth"]) or "-"))
     # klavyesi (ya da faresi) bu bilgisayarda hiç görülmemişse ayrı düşmüş sayılmaz: ör. yalnız fareyle kullanılan dizüstü
