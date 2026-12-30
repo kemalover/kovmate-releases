@@ -183,11 +183,12 @@ footer{background:#0b3d91;color:#d9e6fd;font-size:15px}footer a{color:#fff}foote
 </div>
 <h2 data-t="offH">İnternete kapalı ağlar</h2>
 <p data-t="offP">Güncellemeleri kendi ağınızdaki bir klasörden ya da sunucudan verebilirsiniz.</p>
-<a class="btn" href="https://github.com/kemalover/kovmate-releases/archive/refs/heads/main.zip" data-t="offB">Güncelleme klasörünü indir (zip)</a>
+<a class="btn" id="offdl" href="https://github.com/kemalover/kovmate-releases/archive/refs/heads/main.zip" data-t="offB">Çevrimdışı güncelleme paketi hazırla</a>
+<p class="dim" id="offst" role="status"></p>
 <ol class="num">
 <li data-t="o1">Zip'i açıp içindekileri ağda paylaşılan bir klasöre ya da web sunucusuna kopyalayın.</li>
 <li data-t="o2">Her bilgisayarda <b>Sistem → Hakkında</b> sayfasında ⚙ düğmesine basın, <b>Özel kaynak</b>'ı seçip o yerin adresini yazın.</li>
-<li data-t="o3">Yeni sürüm çıkınca zip'i yeniden indirip eskisinin üzerine kopyalayın; <code>update.json</code> en son kopyalansın.</li>
+<li data-t="o3">Yeni sürüm çıkınca paketi yeniden hazırlayıp eskisinin üzerine kopyalayın; <code>update.json</code> en son kopyalansın.</li>
 </ol>
 <p class="dim" style="margin-top:12px" data-t="offN">İlk kurulum da internet gerektirmez: indirdiğiniz kurulum paketini o bilgisayara kopyalayın; gereken her şey içindedir.</p>
 </div>
@@ -225,18 +226,19 @@ n1:"Computer",n1p:"Windows 10 or 11; Ubuntu 20.04 – 26.04 (GNOME). Up to three
 n2:"Keyboard and mouse",n2p:"A keyboard and mouse that can change computers with keys 1, 2 and 3 (Quick Switch). Compatible devices for now: Logitech MX Keys, MX Master.",n2q:"They must be paired with each computer through its USB receiver or Bluetooth. Bluetooth on Windows has not been tested enough on real devices yet; a receiver is the safer choice.",
 n3:"Monitor",n3p:"Optional. The monitor must support DDC/CI, and it must be turned on in the monitor's own menu.",n3q:"A monitor that switches needs its own cable to each computer; for example HDMI to one and DisplayPort to the other.",
 versH:"Versions",versF:"Files of all versions",upd:"Already have kovmate? No need to download again: <b>System → About → Update</b>.",
-offH:"Networks without internet",offP:"You can serve updates from a folder or a server on your own network.",offB:"Download the update folder (zip)",
+offH:"Networks without internet",offP:"You can serve updates from a folder or a server on your own network.",offB:"Prepare the offline update package",
 o1:"Extract the zip and copy its contents to a shared folder or a web server on your network.",
 o2:"On each computer, open <b>System → About</b>, press ⚙, choose <b>Custom source</b> and type the address of that place.",
-o3:"When a new version comes out, download the zip again and copy it over the old one; copy <code>update.json</code> last.",
+o3:"When a new version comes out, prepare the package again and copy it over the old one; copy <code>update.json</code> last.",
 offN:"The first installation needs no internet either: copy the setup package you downloaded to that computer; everything it needs is inside.",
 ruL:"Rust version, no Python needed (trial)",ruH:"Rust version <small>(trial)</small>",ruP:"The same kovmate as a single program file: no Python needed, less processor and memory use. Not tried with real keyboards, mice and monitors yet; for daily use choose the main (Python) version.",ruB:"Download the trial version",
 ruQ:"Installs over your current kovmate; your config is kept and backed up. The Update button in the app does not switch to this version; it is only downloaded here. <a href=\"https://github.com/kemalover/kovmate-releases/blob/main/rust/kovmate/README.en.md\">Installing and going back</a>",sum2:"Checksum (SHA-256)",
 guide:"User guide",repo:"Files on GitHub",
 legal:"kovmate is an independent product and is not affiliated with the owners of the brands mentioned. Brand names are used only to indicate compatibility.",
+offW:"Preparing…",offD:"Downloaded: ",offE:"The package could not be prepared. <a href=\"https://github.com/kemalover/kovmate-releases/archive/refs/heads/main.zip\">Download all files (larger zip)</a>; the update works with it too.",
 version:"Version",latest:"Latest",trial:"Release candidate",get:"Download",sum:"Checksum (SHA-256)",
 home:"kovmate home page: two monitors, the computers they show, keyboard and mouse",zones:"Screen edges and corners that switch",keys:"What keys 1 and 2 switch"};
-const TR = {title:document.title,version:"Sürüm",latest:"Son sürüm",trial:"Aday sürüm",get:"İndir",sum:"Doğrulama özeti (SHA-256)",
+const TR = {title:document.title,offW:"Hazırlanıyor…",offD:"İndirildi: ",offE:"Paket hazırlanamadı. <a href=\"https://github.com/kemalover/kovmate-releases/archive/refs/heads/main.zip\">Bütün dosyaları indirin (daha büyük zip)</a>; güncelleme onunla da çalışır.",version:"Sürüm",latest:"Son sürüm",trial:"Aday sürüm",get:"İndir",sum:"Doğrulama özeti (SHA-256)",
 home:"kovmate ana sayfası: iki monitör, gösterdikleri bilgisayarlar, klavye ve fare",zones:"Geçiş yapan ekran kenarları ve köşeler",keys:"1 ve 2 tuşlarının neyi geçirdiği"};
 const $ = (id) => document.getElementById(id), all = (q) => [...document.querySelectorAll(q)], root = document.documentElement;
 for (const e of all("[data-t]")) TR[e.dataset.t] = e.innerHTML;
@@ -276,12 +278,42 @@ function trial() {
   $("ruver").textContent = `${(lang === "tr" ? TR : EN).version} ${rust.version} · ${day(rust.date)} · Windows, Linux`;
   $("rusum").hidden = false; $("rusum").querySelector("code").textContent = rust.zip.sha256;
 }
+// çevrimdışı güncelleme paketi: update.json ile son sürümün zip'i, tarayıcıda sıkıştırmadan tek zip yapılır
+function zip(files) {
+  const n = new Date(), time = n.getHours() << 11 | n.getMinutes() << 5 | n.getSeconds() >> 1, date = n.getFullYear() - 1980 << 9 | n.getMonth() + 1 << 5 | n.getDate();
+  const crc = (b) => { let c = -1; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = c >>> 1 ^ (c & 1 ? 0xEDB88320 : 0); } return ~c >>> 0; };
+  const rec = (...f) => { const v = new DataView(new ArrayBuffer(f.reduce((a, [w]) => a + w, 0))); let o = 0; for (const [w, x] of f) { w === 4 ? v.setUint32(o, x, true) : v.setUint16(o, x, true); o += w; } return v.buffer; };
+  const body = [], dir = []; let at = 0, len = 0;
+  for (const [name, data] of files) {
+    const nm = new TextEncoder().encode(name), mid = [[2, 20], [2, 0], [2, 0], [2, time], [2, date], [4, crc(data)], [4, data.length], [4, data.length], [2, nm.length], [2, 0]];
+    body.push(rec([4, 0x04034b50], ...mid), nm, data);
+    dir.push(rec([4, 0x02014b50], [2, 20], ...mid, [2, 0], [2, 0], [2, 0], [4, 0], [4, at]), nm);
+    at += 30 + nm.length + data.length; len += 46 + nm.length;
+  }
+  return new Blob([...body, ...dir, rec([4, 0x06054b50], [2, 0], [2, 0], [2, files.length], [2, files.length], [4, len], [4, at], [2, 0])], { type: "application/zip" });
+}
+async function offline(e) {
+  e.preventDefault();
+  const st = $("offst"), t = lang === "tr" ? TR : EN;
+  st.textContent = t.offW;
+  try {
+    const get = async (u) => { const r = await fetch(u, { cache: "no-cache" }); if (!r.ok) throw r.status; return new Uint8Array(await r.arrayBuffer()); };
+    const man = await get("update.json"), u = JSON.parse(new TextDecoder().decode(man)), name = file(u), data = await get(name);
+    const sha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", data))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    if (sha !== u.zip.sha256) throw "sha256";
+    const a = el("a"), url = URL.createObjectURL(zip([[name, data], ["update.json", man]]));
+    a.href = url; a.download = `kovmate-update-v${u.version}.zip`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    st.textContent = t.offD + a.download;
+  } catch (x) { st.innerHTML = t.offE; }
+}
 function setLang(l, save) {
   lang = l; const t = l === "tr" ? TR : EN; root.lang = l; document.title = t.title;
   for (const e of all("[data-t]")) e.innerHTML = t[e.dataset.t];
   for (const x of ["tr", "en"]) $("lang-" + x).setAttribute("aria-pressed", x === l);
   $("guide").href = "https://github.com/kemalover/kovmate-releases/blob/main/kovmate/README" + (l === "tr" ? "" : ".en") + ".md";
   if (save) try { localStorage.setItem("kovmate-lang", l); } catch (e) { /* kayıt kapalıysa dil yalnız bu ziyarette kalır */ }
+  $("offst").textContent = "";
   shots(); versions(); trial();
 }
 function sys(s) { for (const x of ["win", "lin"]) { $("tab-" + x).setAttribute("aria-selected", x === s); $("tab-" + x).tabIndex = x === s ? 0 : -1; $("p-" + x).hidden = x !== s; } }
@@ -291,6 +323,7 @@ let caps = "";
 for (let r = 0; r < 3; r++) for (let c = r ? 0 : 2; c < 7; c++) caps += `<rect x="${162 + c * 34.6}" y="${315 + r * 24}" width="30" height="20" rx="4"/>`;
 $("caps").innerHTML = caps;
 for (const e of all("[data-k]")) e.addEventListener("click", () => key(e.dataset.k));
+$("offdl").addEventListener("click", offline);
 for (const x of ["tr", "en"]) $("lang-" + x).addEventListener("click", () => setLang(x, true));
 for (const x of ["win", "lin"]) {
   $("tab-" + x).addEventListener("click", () => sys(x));
