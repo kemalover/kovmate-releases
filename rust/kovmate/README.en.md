@@ -1,6 +1,6 @@
 # kovmate (trial version without Python)
 
-**Version 26.12** · Linux + Windows (64-bit, x86-64) · [Türkçe](README.md)
+**Version 27.01** · Linux + Windows (64-bit, x86-64) · [Türkçe](README.md)
 
 Moves a keyboard and mouse that can switch channels between computers; optionally it switches the monitor inputs at the same time.
 This package is the **trial version** of kovmate as a single program file: no Python needed, and setup never connects to the
@@ -29,7 +29,7 @@ keep using the Python version.
 
 The same setup installs over it (from version 26.12; if yours is older, update the Python version to 26.12 first). The service of
 the Python version is stopped and its program files are deleted. The config and the settings stay as they are; they are first copied
-to `config_backup/before_v26.12_<date>/`. The keyboard, the mouse and the shared folder work together with the Python version on
+to `config_backup/before_v27.01_<date>/`. The keyboard, the mouse and the shared folder work together with the Python version on
 other computers; you do not have to change all computers at once.
 
 ## Going back to the Python version

@@ -4,7 +4,7 @@
 
 # kovmate
 
-**Version 26.12** · Linux + Windows · No network needed · [Türkçe](README.md)
+**Version 27.01** · Linux + Windows · No network needed · [Türkçe](README.md)
 
 Moves a keyboard and mouse that can switch channels between channels 1–3 through the
 **USB receiver** or **Bluetooth** connection (mixed works too) on each computer; optionally it switches the **monitor
@@ -109,7 +109,7 @@ over DDC/CI; the buttons on the back of the monitors are no longer needed. See
 
 ## 2. Installation and maintenance
 
-The latest version is on the download page: **<https://kemalover.github.io/kovmate-releases/>**. The setup package (`kovmate-setup-v26.12.zip`)
+The latest version is on the download page: **<https://kemalover.github.io/kovmate-releases/>**. The setup package (`kovmate-setup-v27.01.zip`)
 is for Windows and Linux and installs without internet; the small zips under `archive/` only update an installed kovmate. Extract the zip into a folder
 (it does not run from inside the zip) and run the launcher at the top:
 double-click **`Install-Windows.cmd`** on Windows; on Linux right-click **`Install-Linux.sh`** and
@@ -151,7 +151,7 @@ when the installation ends.
 **In a terminal:**
 
 ```bash
-unzip ~/Downloads/kovmate-setup-v26.12.zip -d ~/kovmate-install
+unzip ~/Downloads/kovmate-setup-v27.01.zip -d ~/kovmate-install
 cd ~/kovmate-install/kovmate
 bash scripts/install-linux.sh --lang en          # install in the terminal
 bash scripts/install-linux.sh --lang en --web    # or install in the browser
@@ -257,7 +257,7 @@ automatically: `config.toml` → `config_<Name>.toml` (name from the computer na
 `ortak.toml` → `common_config.toml`, the old history folder → `config_backup`, this computer's config
 → `settings.json`. Stamps in old files are read too.
 
-Change the version number in the zip name (`v26.12`) to match the file you downloaded.
+Change the version number in the zip name (`v27.01`) to match the file you downloaded.
 
 #### Updating from the app and automatically
 
@@ -402,7 +402,7 @@ with ▸/▾; the « button below the menu hides it.
 | System | Service and Diagnostics › Diagnostics | Groups: **Report and hardware**, **Keyboard and mouse tests**, in the Advanced view **Developer tools**. **Full diagnostics** (checks everything and writes the report to the logs folder) and **Download diagnostics package (zip)** / **Download as a single file (.md)** / **Copy to clipboard (.md)**, **Short diagnostics** if a file can't be sent, see [Logs folder and full diagnostics](#tani); this computer's hardware; Quick Switch test and keyboard follow test (optionally the service is stopped during the test and started again). In the Advanced view also: config check, list devices and monitors, switch a monitor's input, monitor diagnostics (Linux), live pointer position, release keys, **Terminal** (type kovmate commands one after another, ↑/↓ previous commands, Ctrl+C / Stop; the command-line equivalents are below it) |
 | System | Settings | **Appearance** (language, light/dark/system, view Simple/Advanced, colour theme, window and panel sizes: widths and heights changed by dragging are kept for the next start; “Reset to default sizes”), **Shared folder** (see [Flying clipboard](#ucan-pano)), **Transfer app settings** (language, update source and interval, theme, view, page layouts, window sizes and Favorites move to another computer in a file; the config of your desk is on **Files and Transfer**) |
 | System | Service and Diagnostics › Logs | **Service log** (last N lines, live; **Clear** only empties the window, on Windows **Delete** deletes the history; on Linux journald keeps the log) and **Activity log** (every action done in the app: commands, saving, import, download, editing by hand, history actions; click a line for details) tabs; **Logging** is on the right. Drag the line in the header of the action table to resize its columns. Both refresh on their own while open; **Refresh** reloads at once; in the **Options ▾** menu **↓ Newest first / ↑ Newest last** changes the order and is remembered. The activity log shows the last 10 actions, or all of them when enlarged; **Options ▾ → Lines** sets the number (10, 50, 100, 300, All). To report a problem, choose a few lines and press **Copy** |
-| System | About | Version, operating system (with version and build number), **Update** (looks for a new version and installs it), the ⚙ next to it opens the update settings (source, manual / automatic; see [Updating](#guncelleme)), the release page and GitHub address, how to uninstall; in the Advanced view also an **Installation details** button (opens beside it: folders and files as a tree; clicking a file name opens the file manager) |
+| System | About | Version, operating system (with version and build number), the Python version kovmate uses, **Update** (looks for a new version and installs it), the ⚙ next to it opens the update settings (source, manual / automatic; see [Updating](#guncelleme)), the release page and GitHub address, how to uninstall; in the Advanced view also an **Installation details** button (opens beside it: folders and files as a tree; clicking a file name opens the file manager) |
 
 **View** (System → Settings, or the link below the menu): **Simple / Advanced**. It only changes how much is
 shown; the settings and files are the same. In the Simple view the descriptions are behind the ⓘ mark

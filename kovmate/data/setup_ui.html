@@ -1648,7 +1648,7 @@ async function refreshInfo() {
 }
 async function loadHistory() {
   try { S.hist = await api("/api/history", {}); } catch (e) { S.hist = { error: e.message, entries: [] }; }
-  if ((S.page === "save" && (S.saveView === "history" || onePage())) || (S.page === "home" && !jobBusyHere())) renderPage();
+  if (!typing() && ((S.page === "save" && (S.saveView === "history" || onePage())) || (S.page === "home" && !jobBusyHere()))) renderPage();
 }
 const jobBusy = () => !!(S.job && !S.job.done);
 const jobBusyHere = () => jobBusy() && S.job.page === S.page;
@@ -2134,7 +2134,7 @@ async function loadHw(force) {
   S.hwBusy = true; if (force) { S.hw = null; renderPage(); }
   try { S.hw = await api("/api/hardware", {}); } catch (e) { S.hw = { error: e.message }; }
   S.hwBusy = false; S.hwAt = Date.now();
-  if (!S.closed && !jobBusyHere() && !document.querySelector(".modal")) renderPage();
+  if (!S.closed && !jobBusyHere() && !typing() && !document.querySelector(".modal")) renderPage();
 }
 // Geçiş çoğunlukla klavye tuşuyla yapılır, sayfanın haberi olmaz: Ana sayfa açılınca, sekmeye dönünce ve fare bir süre sonra yeniden
 // bu sayfada hareket edince (diğer bilgisayardan dönüş) masa yeniden okunur. Sürekli yoklama yok: monitör okumak yavaştır.
@@ -3769,7 +3769,7 @@ function pageAbout() {
   const facts = h("div", { class: "facts" }), rb = i.update && i.update.running_built;
   const fact = (k, v) => facts.append(h("div", {}, h("div", { class: "lbl" }, k), h("div", {}, v instanceof Node ? v : v == null || v === "" ? "–" : String(v))));
   if (rb) fact(T("Sürüm tarihi"), buildText(rb));
-  fact(T("İşletim sistemi"), [i.os_name, i.os_build && (S.os === "windows" ? T("derleme {0}", i.os_build) : T("çekirdek {0}", i.os_build))].filter(Boolean).join(" · ")); if (adv()) { fact("Python", i.python); fact(T("Lisans"), T("Henüz belirlenmedi")); }
+  fact(T("İşletim sistemi"), [i.os_name, i.os_build && (S.os === "windows" ? T("derleme {0}", i.os_build) : T("çekirdek {0}", i.os_build))].filter(Boolean).join(" · ")); if (i.python) fact("Python", i.python); if (adv()) fact(T("Lisans"), T("Henüz belirlenmedi"));
   const site = (i.update && i.update.site) || "https://kemalover.github.io/kovmate-releases/";
   fact(T("Sürüm sayfası"), h("a", { href: site, target: "_blank", rel: "noopener" }, site.replace(/^https:\/\/|\/$/g, "")));
   fact("GitHub", h("a", { href: "https://github.com/" + GITHUB_REPO, target: "_blank", rel: "noopener" }, "github.com/" + GITHUB_REPO));
@@ -6035,11 +6035,11 @@ function configDirFor(c) {
 // 26.12 (kullanıcı: "configlerde ortak klasore kopyalayayim ve buradan alabilsin bilgisayarlar"): kaydedilmiş profil ortak
 // klasöre gönderilir, diğer bilgisayar farkları görüp Al ile uygular. Hiçbir profil onaysız uygulanmaz
 async function profApi(action, extra) {
-  S.profBusy = true; if (S.page === "save") renderPage();
+  S.profBusy = true; if (S.page === "save" && !typing()) renderPage();
   try { S.prof = await api("/api/profile", Object.assign({ action }, extra || {})); }
   catch (e) { S.prof = Object.assign({}, S.prof, { ok: false, state: "error", problem: e.message }); }
   S.profBusy = false;
-  if (S.page === "save" || S.page === "home") renderPage();
+  if ((S.page === "save" || S.page === "home") && !typing()) renderPage();
   return S.prof;
 }
 // Ortak klasör ayarlı değilse dosyayla aktarma aynı kalır; bölümde yalnız klasörü ayarlama yolu durur

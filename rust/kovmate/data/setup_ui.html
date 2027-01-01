@@ -91,6 +91,7 @@ h2 { font-size: 15px; font-weight: 650; margin: 0 0 10px; color: var(--h2); }
 .qslbl { min-width: 220px; }
 .qsmon { display: flex; flex-direction: column; gap: 4px; }
 .qsmon input { width: 170px; }
+a.errgo { color: inherit; text-decoration: underline; cursor: pointer; }
 .errfield { outline: 2px solid var(--err); outline-offset: 3px; border-radius: 6px; }
 .errfield.warnfield { outline-color: var(--warn); }   /* uyarıdan gelen işaret uyarı renginde (2.1-rc43) */
 .thsub { font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 2px; }
@@ -887,14 +888,17 @@ const inputLabel = (v) => INPUT_NAME[v] || String(v).toUpperCase();
 function snapshot() { return JSON.stringify(M()); }
 // geri al / yinele: her değişiklikten önceki hâl saklanır. Dosya damgaları (revizyon, imza)
 // geri alınmaz: kaydedilmiş bir revizyon numarası farklı içerikle yeniden üretilmesin.
-const STAMP_KEYS = ["stamp", "base_hash", "export_stamp"];
+const STAMP_KEYS = ["stamp", "base_hash", "base_sem", "export_stamp"];
 function restoreSnap(json) {
   const cur = M(); const m = JSON.parse(json);
-  m.shared_stamp = cur.shared_stamp; m.shared_hash = cur.shared_hash;
+  m.shared_stamp = cur.shared_stamp; m.shared_hash = cur.shared_hash; m.shared_sem = cur.shared_sem;
   for (const c of m.computers || []) {
     const cc = (cur.computers || []).find((x) => x.channel === c.channel);
     for (const k of STAMP_KEYS) c[k] = cc ? cc[k] : null;
   }
+  // okunan yerleşim (S.osLive) o anki adları tutar: monitörler seri numarasıyla eşlenip eski adlarına çevrilir
+  const was = new Map(cur.monitors.filter((x) => x.match).map((x) => [x.name, (m.monitors.find((y) => y.match === x.match) || x).name]));
+  for (const q of [...(S.osLive || []), ...(S.osSeen || [])]) q.mons = q.mons.map((n) => was.get(n) || n);
   S.model = m;
 }
 function undo() {
@@ -947,8 +951,15 @@ function changed(opts) {
   }
   S.snap = now;
   markChanged();
-  if (!opts || opts.render !== false) render();
+  if (opts && opts.render === false) return;
+  // metin kutusundan başka yere tıklanınca: sayfa hemen yenilenirse tıklanan öğe yok olur ve tıklama boşa gider
+  const e = window.event;
+  if (pressed && e && e.type === "change" && /^(text|number)$/.test(e.target.type)) document.addEventListener("pointerup", () => setTimeout(render, 0), { once: true });
+  else render();
 }
+let pressed = false;
+document.addEventListener("pointerdown", () => { pressed = true; }, true);
+for (const k of ["pointerup", "pointercancel", "keydown"]) document.addEventListener(k, () => { pressed = false; }, true);
 
 // ---------- model işlemleri ----------
 // Bu bilgisayarda geçişler için kullanılmayan monitörler (config_<Ad>.toml unused_displays): masada kesik çizgili durur
@@ -1140,6 +1151,7 @@ function fixError(ch, e) {
   const f = e.field || null;
   if (e.sel) S.sel = e.sel;
   if (e.page === "quick") openTab("quickTab", "desk");
+  if (e.page === "layouts") S.reveal = Object.assign({}, S.reveal, { quick: true });      // sekmesi Basit'te yok
   if (f && f.t === "zone") {
     const cs = [comp(ch), ...comps()].filter(Boolean);
     for (const c of cs) { const i = (c.zones || []).findIndex((z) => z.name === f.name); if (i >= 0) { S.zoneCh = c.channel; S.zoneSel = i; break; } }
@@ -1150,14 +1162,53 @@ function fixError(ch, e) {
   }
   S.errMark = f; render();
 }
+function warnText(w) {
+  const t = (w.zone != null ? `“${w.zone}”: ` : "") + w.message, fix = w.fix || (w.zone != null ? { page: "zones", field: { t: "zone", name: w.zone, level: "warn" } } : null);
+  return fix ? errGo(t, () => fixError(S.thisCh, fix)) : t;
+}
 function fixBtn(w) {
   return w && w.fix ? [" ", h("button", { class: "btn small", onclick: () => fixError(S.thisCh, w.fix) }, T("Düzelt"))] : null;
 }
+// Hata ve uyarı iletisi nerede çıkarsa çıksın tıklanır, yeri açılır (kullanıcı: "nerede cikarsa ciksin, uzerine tiklanabilir olsun ve
+// kullanici tikladiginda hatanin oldugu yer acilsin"). fn yoksa yeri sunucu bulur; yeri olmayan ileti düz yazı kalır.
+const errGo = (text, fn) => h("a", { class: "errgo", href: "#", title: T("Hatayı göster"), onclick: (e) => { e.preventDefault(); e.stopPropagation(); fn(); } }, text);
+const errKnown = new Map(); let errAsk = [];
+function errLine(text) {
+  const el = h("span", {}, text), link = () => { if (errKnown.get(text)) el.replaceChildren(errGo(text, () => openErr(text))); };
+  if (errKnown.has(text)) { link(); return el; }
+  if (!errAsk.length) setTimeout(async () => {
+    const ask = errAsk; errAsk = [];
+    try { const r = await locate(ask.map((x) => x[0])); ask.forEach(([t], i) => errKnown.set(t, !!r[i])); ask.forEach((x) => x[1]()); } catch (e) { /* düz yazı kalır */ }
+  }, 0);
+  errAsk.push([text, link]);
+  return el;
+}
+const locate = async (lines) => (await api("/api/locate", { lines, name: S.edit && S.edit.kind !== "settings" ? S.edit.name : null, text: S.edit ? S.edit.text : null })).found;
+function selectLines(from, to) {
+  const ta = document.getElementById("editor"); if (!ta || from == null) return;
+  const L = ta.value.split("\n"), at = (n) => L.slice(0, n).join("\n").length + (n ? 1 : 0);
+  ta.focus(); ta.setSelectionRange(at(from), at(to) + (L[to] || "").length); ta.scrollTop = Math.max(0, (from - 3) * ta.scrollHeight / L.length);
+}
+async function openErr(text) {
+  let e = null; try { [e] = await locate([text]); } catch (x) { toast(x.message, 5000); }
+  if (!e) return;
+  const E = S.edit, common = "common_config.toml";
+  if (E && e.from != null && (e.name ? e.name === E.name : e.file === (E.name === common ? "common" : "local"))) { selectLines(e.from, e.to); return; }
+  if (E && E.dirty && !confirm(T("Değişiklikler kaydedilmedi. Kapatılsın mı?"))) return;
+  S.edit = null; document.getElementById("modal").innerHTML = "";
+  if (e.field && lineLevel(text) === "w") e.field.level = "warn";
+  if (e.page) { fixError(S.thisCh, e); return; }
+  const name = e.name || (e.file === "common" ? common : S.cfgPath.split(/[\\/]/).pop());
+  go("save"); S.saveTab = name === common ? "common" : comps().flatMap(fileKeys).find((k) => ((S.preview || {})[String(k)] || {}).file === name) || S.thisCh; S.reveal = Object.assign({}, S.reveal, { save: true });
+  await startEdit(name); selectLines(e.from, e.to);
+}
+const errItems = (lines) => lines.map((x) => h("li", {}, errLine(x)));
 function errKeys(f) {
   if (!f) return [];
   if (f.t === "display") return f.f === "inputs" && f.ch ? [`mon:${f.name}:inputs:${f.ch}`, `mon:${f.name}:inputs`] : f.f ? [`mon:${f.name}:${f.f}`, `mon:${f.name}`] : [`mon:${f.name}`];
   if (f.t === "zone") return [`zone:${f.f || "name"}`, "zone:name"];
   if (f.t === "hotkey") return [`hotkey:${f.name}`];
+  if (f.t === "layout") return [`layout:${f.name}`];
   if (f.t === "quick_switch") return [`quickkeys:${f.name}`];
   if (f.t === "setting") return [`set:${f.name}`];
   return [];
@@ -1212,7 +1263,7 @@ function focusErrLine(pre) {
 function errorNote(ch) {
   const list = previewErrorList(ch);
   return h("div", { class: "note err" }, list.length > 1 ? T("{0} hata:", list.length) : T("Hata:"),
-    h("ul", { class: "errlist" }, list.map((e, i) => h("li", {}, h("span", {}, e.msg),
+    h("ul", { class: "errlist" }, list.map((e, i) => h("li", {}, e.page || e.file ? errGo(e.msg, () => (e.page ? fixError(ch, e) : showConfigError(ch, i))) : h("span", {}, e.msg),
       e.file ? h("button", { class: "btn small", onclick: () => showConfigError(ch, i) }, T("Dosyada göster")) : null,
       e.page ? h("button", { class: "btn small", onclick: () => fixError(ch, e) }, T("Düzelt")) : null))),
     lastOkButton() ? h("div", { class: "row", style: { marginTop: "6px" } }, lastOkButton()) : null);
@@ -1465,7 +1516,7 @@ function renderPage() {
     zones: pageZones, keys: pageKeys,
     settings: pageSettings, save: pageSave, clipboard: pageClipboard, wizard: pageWizard, quick: pageQuick }[S.page] || pageHome;
   const an = activationNote(); if (an) main.append(an);
-  for (const w of S.warnings || []) main.append(h("div", { class: "note warn" }, "⚠ " + w,
+  for (const w of S.warnings || []) main.append(h("div", { class: "note warn" }, "⚠ ", errLine(w),
     h("div", { class: "hint", style: { marginTop: "4px" } }, T("Önceki hâller: kovmate history · geri almak için: kovmate restore <no>"))));
   if (S.notes.length && S.page === "quick") main.append(h("div", { class: "note info" }, S.notes.join(" · ")));
   const content = fn();
@@ -1591,13 +1642,13 @@ async function refreshInfo() {
   try { i = await api("/api/info", {}); } catch (e) { i = { error: e.message }; }
   if (n !== S.infoN) return;                    // daha yeni bir istek var: geç gelen eski yanıt onu ezmesin
   S.info = i;
-  if (["home", "service", "diag", "logs", "about", "prefs", "clipboard"].includes(S.page) && !jobBusyHere() && document.activeElement?.id !== "updsrc") renderPage();
+  if (["home", "service", "diag", "logs", "about", "prefs", "clipboard"].includes(S.page) && !jobBusyHere() && !typing()) renderPage();
   const u = i.update;                           // "ready" bilmeyen eski sunucuda (sayfa yenilenmiş) sürümler karşılaştırılır
   if (u) autoRelaunch(u.ready !== undefined ? u.ready : u.installed && u.current !== u.running);
 }
 async function loadHistory() {
   try { S.hist = await api("/api/history", {}); } catch (e) { S.hist = { error: e.message, entries: [] }; }
-  if ((S.page === "save" && (S.saveView === "history" || onePage())) || (S.page === "home" && !jobBusyHere())) renderPage();
+  if (!typing() && ((S.page === "save" && (S.saveView === "history" || onePage())) || (S.page === "home" && !jobBusyHere()))) renderPage();
 }
 const jobBusy = () => !!(S.job && !S.job.done);
 const jobBusyHere = () => jobBusy() && S.job.page === S.page;
@@ -1674,7 +1725,7 @@ function fillLines(pre, text, done) {
     if (l.startsWith("$ ")) { pre.append(h("span", { class: "cmdl" }, l + "\n")); continue; }
     if (!lineShown(l)) continue;
     const lv = lineLevel(l); shown++;
-    pre.append(lv === "i" ? l + "\n" : h("span", { class: "l" + lv }, l + "\n"));
+    pre.append(lv === "i" ? l + "\n" : h("span", { class: "l" + lv }, "ew".includes(lv) ? errLine(l) : l, "\n"));
   }
   if (!lines.length) pre.append(done ? T("(çıktı yok)") : "");
   else if (!shown && lines.some((l) => !l.startsWith("$ "))) pre.append(h("span", { class: "ld" }, T("(filtre nedeniyle gizlendi)")));
@@ -1873,8 +1924,8 @@ function friendlyCard(j) {
     const errs = ok ? [] : plainLines(j.text, "e", 3);
     const warns = plainLines(j.text, "w", 3);
     card.append(h("div", { class: "note " + (ok ? "ok" : "err") }, ok ? FRIENDLY_OK()[j.cmd] : T("İşlem tamamlanamadı."),
-      errs.length ? h("ul", { style: { margin: "6px 0 0" } }, errs.map((x) => h("li", {}, x))) : null));
-    if (warns.length) card.append(h("div", { class: "note warn" }, h("ul", { style: { margin: 0 } }, warns.map((x) => h("li", {}, x)))));
+      errs.length ? h("ul", { style: { margin: "6px 0 0" } }, errItems(errs)) : null));
+    if (warns.length) card.append(h("div", { class: "note warn" }, h("ul", { style: { margin: 0 } }, errItems(warns))));
   }
   const pre = h("pre", { class: "console", id: "jobout" });
   fillConsole(pre, j);
@@ -2083,7 +2134,7 @@ async function loadHw(force) {
   S.hwBusy = true; if (force) { S.hw = null; renderPage(); }
   try { S.hw = await api("/api/hardware", {}); } catch (e) { S.hw = { error: e.message }; }
   S.hwBusy = false; S.hwAt = Date.now();
-  if (!S.closed && !jobBusyHere() && !document.querySelector(".modal")) renderPage();
+  if (!S.closed && !jobBusyHere() && !typing() && !document.querySelector(".modal")) renderPage();
 }
 // Geçiş çoğunlukla klavye tuşuyla yapılır, sayfanın haberi olmaz: Ana sayfa açılınca, sekmeye dönünce ve fare bir süre sonra yeniden
 // bu sayfada hareket edince (diğer bilgisayardan dönüş) masa yeniden okunur. Sürekli yoklama yok: monitör okumak yavaştır.
@@ -2780,7 +2831,7 @@ function pageHome() {
   if (fresh()) { /* uyarılar kayıttan sonra */ }
   else if (i && !i.error && i.running === false) wrap.append(h("div", { class: "note warn" }, T("Servis bu bilgisayarda çalışmıyor: geçişler olmaz."), " ",
     cbtn(T("Başlat"), "start", {}, { primary: true, after: refreshInfo })));
-  if (i && i.config_ok === false && !fresh()) wrap.append(h("div", { class: "note err" }, T("Kayıtlı yapılandırmada hata var."), " ",
+  if (i && i.config_ok === false && !fresh()) wrap.append(h("div", { class: "note err" }, previewErrors().length ? errGo(T("Kayıtlı yapılandırmada hata var."), () => showConfigError()) : T("Kayıtlı yapılandırmada hata var."), " ",
     h("button", { class: "btn small", onclick: () => go("save") }, T("Dosyalar ve Aktarma"))));
   if (S.dirty && !fresh()) wrap.append(h("div", { class: "note warn" }, dirtyText(), " ", dirtyBtn("btn small primary"), " ", changesBtn()));
   if (i && i.paused) wrap.append(pauseNote(i.paused));
@@ -2830,7 +2881,7 @@ function homeResult(j) {
     h("div", { class: "row" }, state, h("span", { class: "grow" }, msg),
       h("a", { class: "linkbtn", onclick: () => { S.homeLog = !S.homeLog; renderPage(); } }, S.homeLog ? T("Ayrıntıları gizle") : T("Ayrıntılar")),
       j.done ? h("a", { class: "linkbtn", title: T("Kapat"), onclick: () => { S.job = null; S.homeLog = false; renderPage(); } }, "✕") : null),
-    errs.length || warns.length ? h("ul", { class: "reslines" }, [...errs, ...warns].map((x) => h("li", {}, x))) : null);
+    errs.length || warns.length ? h("ul", { class: "reslines" }, errItems([...errs, ...warns])) : null);
 }
 function pageService() {
   const i = S.info;
@@ -3718,7 +3769,7 @@ function pageAbout() {
   const facts = h("div", { class: "facts" }), rb = i.update && i.update.running_built;
   const fact = (k, v) => facts.append(h("div", {}, h("div", { class: "lbl" }, k), h("div", {}, v instanceof Node ? v : v == null || v === "" ? "–" : String(v))));
   if (rb) fact(T("Sürüm tarihi"), buildText(rb));
-  fact(T("İşletim sistemi"), [i.os_name, i.os_build && (S.os === "windows" ? T("derleme {0}", i.os_build) : T("çekirdek {0}", i.os_build))].filter(Boolean).join(" · ")); if (adv()) { fact("Python", i.python); fact(T("Lisans"), T("Henüz belirlenmedi")); }
+  fact(T("İşletim sistemi"), [i.os_name, i.os_build && (S.os === "windows" ? T("derleme {0}", i.os_build) : T("çekirdek {0}", i.os_build))].filter(Boolean).join(" · ")); if (i.python) fact("Python", i.python); if (adv()) fact(T("Lisans"), T("Henüz belirlenmedi"));
   const site = (i.update && i.update.site) || "https://kemalover.github.io/kovmate-releases/";
   fact(T("Sürüm sayfası"), h("a", { href: site, target: "_blank", rel: "noopener" }, site.replace(/^https:\/\/|\/$/g, "")));
   fact("GitHub", h("a", { href: "https://github.com/" + GITHUB_REPO, target: "_blank", rel: "noopener" }, "github.com/" + GITHUB_REPO));
@@ -3947,7 +3998,7 @@ function sysPane(key) {
         : T("Önce denetlenir, geçmezse yazılmaz; eski hâli config_backup'ta kalır.")),
         btnU, btnR,
         saveBtn, h("button", { class: "icon", title: T("Kapat (Esc)"), onclick: () => { if (!E.dirty || confirm(T("Değişiklikler kaydedilmedi. Kapatılsın mı?"))) close(); } }, "✕")),
-      E.check ? h("div", { class: "note err", style: { whiteSpace: "pre-wrap", margin: 0 } }, (E.check || "").split("\n").filter((l) => /HATA|ERROR/.test(l)).join("\n") || E.check) : null,
+      E.check ? h("div", { class: "note err", style: { whiteSpace: "pre-wrap", margin: 0 } }, editErrors(E)) : null,
       ta);
     const pane = h("div", { class: "fpane" }, inner);
     boxResize(inner, "sysedit", 160);
@@ -4129,7 +4180,7 @@ function fillDesk(svgEl, view) {
     const off = unused.includes(m.name), ghost = off || q.out, sel = S.sel && S.sel.t === "mon" && S.sel.name === m.name;
     const note = off ? T("bu bilgisayarda kullanılmıyor") : q.out === "unknown" ? T("yeri bilinmiyor") : q.out ? T("şu an görünmüyor") : !m.match ? T("seri no bekleniyor") : hh > 110 ? m.model || "" : "";
     const fit = (t, px, size) => (t.length * size * 0.56 > px ? t.slice(0, Math.max(3, Math.floor(px / (size * 0.56)) - 1)) + "…" : t);
-    svgEl.append(s("g", { class: "zoneshape deskmon", "data-link": "mon:" + m.name, onclick: select({ t: "mon", name: m.name }) },
+    svgEl.append(s("g", { class: "zoneshape deskmon", "data-link": "mon:" + m.name, onclick: () => select({ t: "mon", name: m.name })() },
       s("rect", { x, y, width: w, height: hh, rx: 8, fill: ghost ? "var(--panel)" : "var(--bezel)", stroke: sel ? "var(--accent)" : ghost ? "var(--line2)" : "none", "stroke-width": sel ? 4 : 2, "stroke-dasharray": ghost && !sel ? "7 5" : null }),
       ghost ? null : s("rect", { x: x + 5, y: y + 5, width: w - 10, height: hh - 10, rx: 4, fill: "url(#scrg)" }),
       s("text", { x: mid, y: y + hh / 2 - 14, "text-anchor": "middle", "font-size": 21, "font-weight": 600, fill: ghost ? "var(--muted)" : "var(--text)" }, fit(m.name, w - 16, 21)),
@@ -4462,7 +4513,7 @@ function layoutUses(name) {
   return out;
 }
 function layoutCard(lay) {
-  const m = M(); const card = h("div", { class: "card", style: { marginBottom: 0 } });
+  const m = M(); const card = h("div", { class: "card", style: { marginBottom: 0 }, "data-ef": "layout:" + lay.name });
   card.append(h("div", { class: "row", style: { marginBottom: "10px" } },
     h("input", { type: "text", value: lay.name, style: { flex: 1, fontWeight: 600 }, onchange: (e) => {
       const n = e.target.value.trim(); if (!n || n === lay.name) return;
@@ -4595,7 +4646,7 @@ function pageZones() {
     left.append(zonesSvg(c));
   }
   if (pv && pv.notes && pv.notes.length) for (const n of pv.notes) left.append(h("div", { class: "note info", style: { marginTop: "10px", marginBottom: 0 } }, n));
-  if (pv && pv.warnings && pv.warnings.length) for (const w of pv.warnings) left.append(h("div", { class: "note warn", style: { marginTop: "10px", marginBottom: 0 } }, (w.zone != null ? `“${w.zone}”: ` : "") + w.message, fixBtn(w)));
+  if (pv && pv.warnings && pv.warnings.length) for (const w of pv.warnings) left.append(h("div", { class: "note warn", style: { marginTop: "10px", marginBottom: 0 } }, warnText(w), fixBtn(w)));
   const list = h("div", { style: { marginTop: "12px" } });
   c.zones.forEach((z, i) => {
     list.append(h("div", { class: "list-item" + (S.zoneSel === i ? " on" : ""), onclick: () => { S.zoneSel = i; S.sel = null; render(); } },
@@ -5414,7 +5465,7 @@ async function sharedRefresh(check) {
   catch (e) { S.share = Object.assign({}, S.share || {}, { error: e.message }); }
   S.sharedBusy = false;
   renderNav();
-  if (["home", "prefs", "clipboard", "save"].includes(S.page)) renderPage();
+  if (["home", "prefs", "clipboard", "save"].includes(S.page) && !typing()) renderPage();
 }
 function openSharedFolder() { openTab("prefsTab", "shared"); go("prefs"); }
 async function setSharedFolder(prefs) {
@@ -5770,6 +5821,10 @@ async function saveEdit() {
     toast(T("{0} kaydedildi (elle düzenleme)", name), 3000);
   } catch (e) { toast(e.message, 6000); }
 }
+function editErrors(E) {
+  const l = E.check.split("\n").filter((x) => /HATA|ERROR/.test(x)), at = (x) => /\bline (\d+)|(\d+)\. satır/.exec(x);
+  return (l.length ? l : [E.check]).flatMap((x, i) => { const n = E.kind === "settings" && at(x), k = n && Number(n[1] || n[2]) - 1; return [i ? "\n" : "", n ? errGo(x, () => selectLines(k, k)) : errLine(x)]; });
+}
 function editorCard() {
   const E = S.edit;
   const card = h("div", { class: "card" });
@@ -5780,8 +5835,7 @@ function editorCard() {
   card.append(h("p", { class: "hint", style: { marginTop: 0 } }, E.kind === "settings"
     ? T("Bu bilgisayarın uygulama ayarları (görünüm, tema, boyutlar, etkin yapılandırma). Geçerli JSON olmalı; eski hâli settings.json.bak olarak kalır.")
     : T("Dosya olduğu gibi (açıklamalarınızla) yazılır; önce servisin denetiminden geçer, geçmezse yazılmaz. Damga yenilenir (revizyon artar); eski hâli config_backup'ta kalır.")));
-  if (E.check) card.append(h("div", { class: "note err" }, h("div", { style: { whiteSpace: "pre-wrap" } },
-    (E.check || "").split("\n").filter((l) => /HATA|ERROR/.test(l)).join("\n") || E.check)));
+  if (E.check) card.append(h("div", { class: "note err" }, h("div", { style: { whiteSpace: "pre-wrap" } }, editErrors(E))));
   const ta = h("textarea", { class: "editor", id: "editor", spellcheck: "false" });
   ta.value = E.text;
   // 2.1-rc30 (kullanıcı: "degisiklik yapilmadi ise denetle ve kaydet secenegi enable olmasin. vazgec gerek yok. redo ve undo olsun")
@@ -5872,7 +5926,7 @@ function filesView() {
     if (S.saveTab === "common") {
       if (!sh) fileCard.append(h("div", { class: "empty" }, T("Önizleme hazırlanıyor…")));
       else if (sh.error) {
-        fileCard.append(h("div", { class: "note err" }, T("Hata:"), " ", sh.error,
+        fileCard.append(h("div", { class: "note err" }, T("Hata:"), " ", errLine(sh.error),
           lastOkButton() ? h("div", { class: "row", style: { marginTop: "6px" } }, lastOkButton()) : null));
         if (sh.from_disk) {
           if (adv()) tools.append(h("button", { class: "btn small", onclick: () => startEdit("common_config.toml") }, T("✎ Elle düzenle")));
@@ -5883,7 +5937,7 @@ function filesView() {
         const cr = errRanges("common");
         if (cr.length) fileCard.append(h("div", { class: "note err" }, T("Kırmızı bölümde hata var:"),
           h("ul", { class: "errlist" }, previewErrors().flatMap((c) => previewErrorList(c).filter((e) => e.file === "common")).map((e) => e.msg)
-            .filter((m, i, a) => a.indexOf(m) === i).map((m) => h("li", {}, m)))));
+            .filter((m, i, a) => a.indexOf(m) === i).map((m) => h("li", {}, errLine(m))))));
         if (adv()) tools.append(h("button", { class: "btn small", onclick: () => startEdit("common_config.toml") }, T("✎ Elle düzenle")));
         const pv = codeView(sh.text, cr); pv.classList.add("full"); fileCard.append(pvBox(tools, pv)); focusErrLine(pv);
       }
@@ -5894,7 +5948,7 @@ function filesView() {
       } else if (c && p) {
         if (p.known === false) fileCard.append(h("div", { class: "note info" }, T("{0} bilgisayarının yapılandırması henüz okunmadı. Oradaki bölgeler ve ince ayarlar bilinmediği için dosyası yazılmaz ve indirilmez (yerine geçip onları silerdi). O bilgisayarın {1} dosyasını “İçe/dışa aktar” bölümünden ya da bilgisayarın üzerine sürükleyerek alın.", c.name, p.file)));
         if (!p.ok) fileCard.append(errorNote(S.saveTab));
-        for (const w of p.warnings || []) fileCard.append(h("div", { class: "note warn" }, (w.zone != null ? `“${w.zone}”: ` : "") + w.message, fixBtn(w)));
+        for (const w of p.warnings || []) fileCard.append(h("div", { class: "note warn" }, warnText(w), fixBtn(w)));
         if (p.known !== false && adv() && p.file) tools.append(h("button", { class: "btn small", onclick: () => startEdit(p.file) }, T("✎ Elle düzenle")));
         if (p.from_disk) fileCard.append(diskInfo());
         else if (p.failed) fileCard.append(h("div", { class: "hint diskinfo" }, T("Bu dosya henüz kaydedilmedi; hata düzelince içeriği burada görünür.")));
@@ -5981,11 +6035,11 @@ function configDirFor(c) {
 // 26.12 (kullanıcı: "configlerde ortak klasore kopyalayayim ve buradan alabilsin bilgisayarlar"): kaydedilmiş profil ortak
 // klasöre gönderilir, diğer bilgisayar farkları görüp Al ile uygular. Hiçbir profil onaysız uygulanmaz
 async function profApi(action, extra) {
-  S.profBusy = true; if (S.page === "save") renderPage();
+  S.profBusy = true; if (S.page === "save" && !typing()) renderPage();
   try { S.prof = await api("/api/profile", Object.assign({ action }, extra || {})); }
   catch (e) { S.prof = Object.assign({}, S.prof, { ok: false, state: "error", problem: e.message }); }
   S.profBusy = false;
-  if (S.page === "save" || S.page === "home") renderPage();
+  if ((S.page === "save" || S.page === "home") && !typing()) renderPage();
   return S.prof;
 }
 // Ortak klasör ayarlı değilse dosyayla aktarma aynı kalır; bölümde yalnız klasörü ayarlama yolu durur
@@ -6017,31 +6071,37 @@ function takeProfile(own) {
     return;
   }
   const lead = (x) => h("p", {}, T("Ortak klasördeki yapılandırma ({0}) bu bilgisayara uygulanır. Bugünkü yapılandırma Yapılandırma geçmişinde kalır; istediğinizde geri dönebilirsiniz.", profFrom(x)));
-  if (own) {
+  if (own && !["new", "conflict"].includes(p.state)) {      // ortak yapılandırma da farklıysa ikisi aynı pencerede seçilir: dosyalar birbirine bağlıdır
     profDialog(T("Bu bilgisayar için hazırlanan yapılandırmayı al"), h("div", {}, lead(q), h("div", { class: "subhead" }, T("Değişecekler")), profChanges(q)), T("Al"), () => { doTake(null, q); });
     return;
   }
   const oth = ups.length ? h("input", { type: "checkbox", id: "profothers", checked: true }) : null;
   const both = q ? h("input", { type: "checkbox", id: "profboth", checked: true }) : null;
+  const com = q ? h("input", { type: "checkbox", id: "profcommon", checked: true }) : null;
   const body = h("div", {}, lead(p),
     p.state === "conflict" ? h("div", { class: "note warn" }, T("Bu bilgisayarda da gönderilmemiş değişiklikler var; alınca yerlerine klasördekiler geçer.")) : null,
-    h("div", { class: "subhead" }, T("Değişecekler")), profChanges(p),
-    q ? [h("label", { class: "chk", style: { marginTop: "10px" } }, both, T("Bu bilgisayar için hazırlanan dosyayı da al ({0})", profFrom(q))), profChanges(q)] : null,
+    com ? h("label", { class: "chk" }, com, T("Ortak yapılandırmayı al")) : h("div", { class: "subhead" }, T("Değişecekler")), profChanges(p),
+    q ? [h("label", { class: "chk", style: { marginTop: "10px" } }, both, T("Bu bilgisayar için hazırlanan dosyayı al ({0})", profFrom(q))), profChanges(q)] : null,
     oth ? [h("label", { class: "chk", style: { marginTop: "10px" } }, oth, T("Diğer bilgisayarın yeni dosyasını da al ({0})", profNames(ups))), profUps(ups)] : null);
-  profDialog(T("Ortak klasördeki yapılandırmayı al"), body, T("Al"), () => { doTake(p, both && both.checked ? q : null, oth && oth.checked ? ups : []); });
+  profDialog(T("Ortak klasördeki yapılandırmayı al"), body, T("Al"), () => {
+    const a = !com || com.checked ? p : null, o = both && both.checked ? q : null, u = oth && oth.checked ? ups : [];
+    if (!a && !o && !u.length) return false;
+    doTake(a, o, u, !!q && !(a && o));
+  });
 }
 async function keepOwn() {
   const r = await profApi("keep", { own: S.prof.prepared.hash });
   if (r.ok) { toast(T("Bu bilgisayardaki dosya kaldı; hazırlanan dosya Yapılandırma geçmişinde."), 4000); loadHistory(); }
 }
-async function doTake(p, own, ups) {
+async function doTake(p, own, ups, half) {      // half: iki dosya da farklıyken ikisi birden seçilmedi
   const r = await profApi("take", { seen: p ? p.hash : null, own: own ? own.hash : null, others: Object.fromEntries((ups || []).map((u) => [u.name, u.hash])), restart: !!(p || own) && S.restart && !(S.info && S.info.running === false) });
   if (r.taken) {
     await reloadState(); refreshInfo(); loadHistory();
     if (r.restart && !r.restart.ok) modal(T("Yapılandırma alındı"), h("div", {}, h("div", { class: "note warn" }, T("Yapılandırma alındı ama servis yeniden başlatılamadı; Servis sayfasından yeniden başlatın.")), moreBox(outLines(r.restart.output))), { key: "save" });
     else toast(r.restart ? T("Yapılandırma alındı; servis yeni yapılandırmayla çalışıyor.") : T("Yapılandırma alındı."), 4000);
   } else if (r.check) modal(T("Yapılandırma alınmadı"), h("div", {}, h("div", { class: "note warn" },
-    T("Klasördeki yapılandırma bu bilgisayarın kendi yapılandırmasıyla birlikte çalışmıyor (ör. burada kullanılan bir monitör orada silinmiş). Hiçbir şey değiştirilmedi.")), moreBox(outLines(r.check))), { key: "save" });
+    T("Klasördeki yapılandırma bu bilgisayarın kendi yapılandırmasıyla birlikte çalışmıyor (ör. burada kullanılan bir monitör orada silinmiş). Hiçbir şey değiştirilmedi.")),
+    half ? h("p", { id: "profpair" }, T("Ortak yapılandırma ile bu bilgisayarın dosyası birbirine bağlıdır (ör. monitör adları). İkisini de seçip yeniden alın.")) : null, moreBox(outLines(r.check))), { key: "save" });
   else if (r.state === "new" || r.state === "conflict" || r.prepared || r.updates) toast(T("Klasördeki yapılandırma bu arada değişti; farklara yeniden bakın."), 6000);
 }
 async function sendProfile(replace) {
@@ -6189,6 +6249,7 @@ async function saveThis() {
   if (S.saving) return;
   if (!S.thisCh) { toast(T("Önce bu bilgisayarı seçin")); go("quick"); return; }
   S.saving = true; render();
+  const sent = snapshot();
   try {
     const first = !S.cfgExists;
     const r = await api("/api/save", { model: M(), channel: S.thisCh, restart: S.restart && S.cfgExists });
@@ -6197,12 +6258,15 @@ async function saveThis() {
       if (simpleView()) {
         const errs = plainLines(r.check, "e", 5);
         modal(T("Kaydedilmedi"), h("div", {}, h("div", { class: "note err" }, T("Yapılandırmada bir sorun var; hiçbir şey değiştirilmedi."),
-          errs.length ? h("ul", { style: { margin: "6px 0 0" } }, errs.map((x) => h("li", {}, x))) : null), moreBox(pre)), { key: "save" });
+          errs.length ? h("ul", { style: { margin: "6px 0 0" } }, errItems(errs)) : null), moreBox(pre)), { key: "save" });
       } else modal(T("Kaydedilmedi"), h("div", {}, h("div", { class: "note err" }, T("Yapılandırma denetimden geçmedi; dosyalar değiştirilmedi: {0}", r.file || "")), pre), { key: "save" });
       return;
     }
     S.saving = false;
-    S.model = r.model; S.snap = snapshot(); S.savedSnap = S.snap; S.dirty = false; S.forceDirty = false; S.everSaved = true; S.split = true; S.warnings = [];
+    const edited = snapshot();
+    S.model = r.model; S.savedSnap = snapshot(); S.dirty = false; S.forceDirty = false; S.everSaved = true;
+    if (edited !== sent) { restoreSnap(edited); S.dirty = true; }      // kaydederken yapılan değişiklik kaybolmaz, kaydedilmemiş kalır
+    S.snap = snapshot(); S.split = true; S.warnings = r.warnings || [];
     if (S.info) S.info.config_ok = true;
     loadHistory();
     S.cfgPath = r.path; S.cfgExists = true;
@@ -6232,7 +6296,7 @@ async function saveThis() {
         if (!restartOk) body.append(h("div", { class: "note err" }, T("Servis yeniden başlatılamadı; yeni yapılandırma henüz kullanılmıyor."), " ",
           h("button", { class: "btn small", onclick: () => { document.getElementById("modal").innerHTML = ""; go("service"); } }, T("Servis"))));
         const warns = plainLines(r.restart.output, "w", 3);
-        if (warns.length) body.append(h("div", { class: "note warn" }, h("ul", { style: { margin: 0 } }, warns.map((x) => h("li", {}, x)))));
+        if (warns.length) body.append(h("div", { class: "note warn" }, h("ul", { style: { margin: 0 } }, errItems(warns))));
         if (out) more.push(out);
       }
     }
@@ -6281,7 +6345,7 @@ function modal(title, body, opt) {
 }
 // Komut çıktısı: her satır ayrı; pencereye sığmayan satırın devamı içeriden başlar
 function outLines(text) {
-  return h("pre", { class: "code wrap lines" }, String(text).split("\n").map((l) => h("div", {}, l || "\u00a0")));
+  return h("pre", { class: "code wrap lines" }, String(text).split("\n").map((l) => h("div", {}, "ew".includes(lineLevel(l)) ? errLine(l) : l || "\u00a0")));
 }
 
 // 2.1-rc32 (kullanıcı: "Silme işlemlerinden önce kullanıcıdan ... soru popup penceresi çıksın ve teyit ile silme işlem
@@ -6312,7 +6376,7 @@ function activationNote() {
     h("button", { class: "btn small", onclick: () => activation("check") }, T("Yeniden denetle"))) : null;
   return h("div", { class: "note err", id: "activation" },
     h("b", {}, T("Bu yapılandırma bu bilgisayarda devreye alınmadı ({0}): servis geçiş yapmıyor.", a.config)),
-    h("ul", { style: { margin: "6px 0" } }, (a.problems || []).map((p) => h("li", {}, p))),
+    h("ul", { style: { margin: "6px 0" } }, errItems(a.problems || [])),
     h("div", { class: "hint", style: { marginBottom: "8px" } }, T("Yapılandırma başka bir bilgisayardan gelmiş olabilir. Bu bilgisayar için yeni yapılandırma oluşturun, kendi yapılandırma yedeğinizi içe aktarın ya da donanımı takıp yeniden denetleyin.")),
     h("div", { class: "row" },
       a.other_os && comp(S.thisCh) ? h("button", { class: "btn small primary", id: "adddual", title: T("Çift açılış: {0} için olan durur, {1} için onun kopyasıyla ayrı bir yapılandırma açılır.", OS_NAME[otherOs(S.os)], OS_NAME[S.os]),
@@ -6634,13 +6698,16 @@ async function qsScan() {
 // alsak"): Masam ve Kenar ve köşeler açıkken yerleşime bakılır, değiştiyse kendiliğinden alınır. Kullanıcı bir şey yapmadığı için
 // kaydedilmemiş değişiklik sayılmaz (S.autoSnap), sonraki kaydetmeyle yazılır; servis zaten o anki yerleşimle çalışır
 const LAYOUT_PAGES = ["zones", "quick", "home"];
+// kutuya yazılırken sayfa yenilenirse yazılan yarıda kesilir ve kalanı boşa gider
+const typing = () => { const f = document.activeElement; return !!f && (f.tagName === "TEXTAREA" || f.tagName === "INPUT" && /^(text|number)$/.test(f.type)); };
 async function watchLayout(now) {
   const c = S.thisCh && S.booted ? comp(S.thisCh) : null;
-  if (!c || S.layBusy || S.moving || document.hidden || S.closed || !LAYOUT_PAGES.includes(S.page)) return;
+  if (!c || S.layBusy || S.moving || typing() || document.hidden || S.closed || !LAYOUT_PAGES.includes(S.page)) return;
   if (!now && S.layPage === S.page && Date.now() - (S.layAt || 0) < 12000) return;
-  S.layBusy = true; S.layAt = Date.now(); S.layPage = S.page;
+  S.layBusy = true; S.layAt = Date.now(); S.layPage = S.page; const names = monitorNames().join("\n");
   let r = null; try { r = await api("/api/layout", { model: S.model, channel: S.thisCh }); } catch (e) { /* sonraki turda */ }
   S.layBusy = false; if (!r) return;
+  if (typing() || names !== monitorNames().join("\n")) { S.layAt = 0; return; }      // ad yazılıyor ya da yanıt eski adları taşıyor: yeniden sorulur
   const lay = r.changed ? r.screens : null, was = JSON.stringify([S.osLive || null, S.osSeen || null]);
   S.osLive = r.live || null; S.osSeen = r.seen || null;
   if (lay && S.snap === snapshot()) {

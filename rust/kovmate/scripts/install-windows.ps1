@@ -374,8 +374,21 @@ if (Test-Path (Join-Path $DataDir "icons")) {
     Copy-Item -Force (Join-Path $DataDir "icons\*") $AppIcons
 }
 $IconFile = Join-Path $AppIcons "kovmate-icon.ico"
-# Python sürümünden kalan program dosyaları (açık bir Python penceresi python\ klasörünü kilitliyorsa kalanı kaldırmada silinir)
-foreach ($old in "scripts", "python", "python.new", "kovmate.cmd", "settings\python-path.txt") {
+# Açık kalan Python sürümü dosyalarını kilitler: yalnız buradan çalışanlar (bilgisayardaki Python'da: hidapi'yi buradan yükleyenler)
+# kapatılır. Açık Rust sürümü kapatılmaz: adı değişen dosyadan çalışmayı sürdürür (güncelleme de onun içinden yapılır).
+if ($FromPython) {
+    $own = @("python", "data") | ForEach-Object { (Join-Path $AppDir $_) + [IO.Path]::DirectorySeparatorChar }
+    foreach ($b in @(Get-Process -Name "python*" -ErrorAction SilentlyContinue)) {
+        try {
+            $files = @($b.Path)
+            try { $files += @($b.Modules | ForEach-Object { $_.FileName }) } catch { }
+            $hit = $files | Where-Object { $f = $_; $f -and ($own | Where-Object { $f.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }) }
+            if ($hit) { $b.Kill(); [void]$b.WaitForExit(5000) }
+        } catch { }
+    }
+}
+# Python sürümünden kalan program dosyaları
+foreach ($old in "scripts", "python", "python.new", "data\winlib", "kovmate.cmd", "settings\python-path.txt") {
     Remove-Item -LiteralPath (Join-Path $AppDir $old) -Recurse -Force -ErrorAction SilentlyContinue
 }
 if ($FromPython) {      # açılış kaydı silinen dosyaları göstermesin; aşağıda enable yenisini yazar

@@ -4,7 +4,7 @@
 
 # kovmate
 
-**Sürüm 26.12** · Linux + Windows · Ağ gerekmez · [English](README.en.md)
+**Sürüm 27.01** · Linux + Windows · Ağ gerekmez · [English](README.en.md)
 
 Kanal geçişi yapabilen klavye ve fareyi, her bilgisayardaki **USB alıcısı** ya da
 **Bluetooth** bağlantısı (karışık da olur) üzerinden kanallar (1–3) arasında geçirir; isterseniz **monitörlerin girişini** de aynı anda
@@ -103,7 +103,7 @@ DDC/CI ile değiştirilir; monitörlerin arkasındaki tuşlara gerek kalmaz. Bkz
 
 ## 2. Kurulum ve bakım
 
-Son sürüm indirme sayfasında: **<https://kemalover.github.io/kovmate-releases/>**. Kurulum paketi (`kovmate-setup-v26.12.zip`) Windows ve Linux içindir ve
+Son sürüm indirme sayfasında: **<https://kemalover.github.io/kovmate-releases/>**. Kurulum paketi (`kovmate-setup-v27.01.zip`) Windows ve Linux içindir ve
 internetsiz kurulur; `archive/` altındaki küçük zip'ler kurulu kovmate'i güncellemek içindir. Zip'i bir klasöre çıkarın (zip'in içinden çalışmaz) ve en üstteki başlatıcıyı çalıştırın:
 Windows'ta **`Install-Windows.cmd`**'ye çift tıklayın, Linux'ta **`Install-Linux.sh`**'e sağ tıklayıp
 **Program Olarak Çalıştır**'ı seçin. Kurulumun geri kalanı
@@ -143,7 +143,7 @@ bu kullanıcıya ait geçici bir dosyada durur ve kurulum bitince silinir.
 **Terminalde:**
 
 ```bash
-unzip ~/İndirilenler/kovmate-setup-v26.12.zip -d ~/kovmate-kurulum
+unzip ~/İndirilenler/kovmate-setup-v27.01.zip -d ~/kovmate-kurulum
 cd ~/kovmate-kurulum/kovmate
 bash scripts/install-linux.sh            # terminalde kurulum
 bash scripts/install-linux.sh --web      # ya da tarayıcıda kurulum
@@ -248,7 +248,7 @@ Sürüm değişirken (güncelleme ya da eski sürüme geçiş) yapılandırma do
 `common_config.toml`, eski geçmiş klasörü → `config_backup`, bu bilgisayarın yapılandırması →
 `settings.json`. Eski dosyalardaki damgalar da okunur.
 
-Zip adındaki sürüm numarasını (`v26.12`) indirdiğiniz dosyaya göre değiştirin.
+Zip adındaki sürüm numarasını (`v27.01`) indirdiğiniz dosyaya göre değiştirin.
 
 #### Uygulamadan ve otomatik güncelleme
 
@@ -391,7 +391,7 @@ açılıp kapanır; menü, altındaki « düğmesiyle gizlenir.
 | Sistem | Servis ve Tanılama › Tanılama | Gruplar: **Rapor ve donanım**, **Klavye ve fare testleri**, Gelişmiş görünümde **Geliştirici araçları**. **Tam tanı** (her şeyi denetleyip raporu günlük klasörüne yazar) ve **Tanı paketini indir (zip)** / **Tek dosya olarak indir (.md)** / **Panoya kopyala (.md)**, dosya gönderilemiyorsa **Kısa tanı**, bkz. [Günlük klasörü ve tam tanı](#tani); bu bilgisayarın donanımı; Hızlı Geçiş testi ve klavye takibi testi (isteğe bağlı olarak servis test süresince durdurulup sonra başlatılır). Gelişmiş görünümde ayrıca: yapılandırma denetimi, cihazları ve monitörleri listele, bir monitörün girişini değiştir, monitör tanısı (Linux), canlı imleç konumu, tuşları serbest bırak, **Terminal** (kovmate komutlarını art arda yazıp çalıştırma, ↑/↓ önceki komutlar, Ctrl+C / Durdur; altında komut satırı karşılıkları) |
 | Sistem | Ayarlar | **Görünüm** (dil, açık/koyu/sistem, görünüm Basit/Gelişmiş, renk teması, pencere ve panel boyutları: sürüklenerek değiştirilen genişlik ve yükseklikler sonraki açılışta da kalır; “Varsayılan boyutlara dön”), **Ortak klasör** (bkz. [Uçan pano](#ucan-pano)), **Uygulama ayarlarını aktar** (dil, güncelleme kaynağı ve aralığı, tema, görünüm, sayfa düzenleri, pencere boyutları ve Sık kullanılanlar başka bilgisayara dosyayla taşınır; masanızın yapılandırması **Dosyalar ve Aktarma** sayfasından) |
 | Sistem | Servis ve Tanılama › Günlükler | **Servis günlüğü** (son N satır, canlı; **Temizle** yalnız pencereyi boşaltır, Windows'ta **Sil** geçmişi siler; Linux'ta günlüğü journald tutar) ve **İşlem günlüğü** (uygulamadan yapılan her işlem: komutlar, kaydetme, içe aktarma, indirme, elle düzenleme, geçmiş işlemleri; ayrıntı için satıra tıklanır) sekmeleri; sağda **Günlük ayarları**. İşlem tablosunun sütunları başlıktaki çizgiden sürüklenerek genişler. İkisi de açıkken kendiliğinden yenilenir; **Yenile** hemen yeniler; **Seçenekler ▾** menüsünde **↓ Yeni üstte / ↑ Yeni altta** sırayı değiştirir ve seçim hatırlanır. İşlem günlüğü son 10 işlemi gösterir, büyütülünce hepsini; **Seçenekler ▾ → Satır** ile sayı seçilir (10, 50, 100, 300, Tümü). Sorun bildirirken az satır seçip **Kopyala** deyin |
-| Sistem | Hakkında | Sürüm, işletim sistemi (sürüm ve derleme numarasıyla), **Güncelle** (yeni sürüme bakar, varsa kurar), yanındaki ⚙ ile güncelleme ayarları (kaynak, elle / otomatik; bkz. [Güncelleme](#guncelleme)), sürüm sayfası ve GitHub adresi, kaldırma yolu; Gelişmiş görünümde ayrıca **Kurulum ayrıntıları** düğmesi (yanda açılır: klasörler ve dosyalar ağaç olarak; dosya adına tıklayınca dosya gezgini açılır) |
+| Sistem | Hakkında | Sürüm, işletim sistemi (sürüm ve derleme numarasıyla), kovmate'in kullandığı Python sürümü, **Güncelle** (yeni sürüme bakar, varsa kurar), yanındaki ⚙ ile güncelleme ayarları (kaynak, elle / otomatik; bkz. [Güncelleme](#guncelleme)), sürüm sayfası ve GitHub adresi, kaldırma yolu; Gelişmiş görünümde ayrıca **Kurulum ayrıntıları** düğmesi (yanda açılır: klasörler ve dosyalar ağaç olarak; dosya adına tıklayınca dosya gezgini açılır) |
 
 **Görünüm** (Sistem → Ayarlar ya da menünün altındaki bağlantı): **Basit / Gelişmiş**. Yalnız ne kadarının
 gösterildiğini değiştirir; ayarlar ve dosyalar aynıdır. Basit görünümde açıklamalar başlığın
