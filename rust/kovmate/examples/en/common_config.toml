@@ -18,11 +18,13 @@ follow_keyboard = true                    # when the keyboard switches with a Qu
 channel = 1
 name = "Windows"
 os = "windows"
+primary = "right"                           # its primary monitor: moves with the keyboard and mouse when there is no screen there
 
 [[computer]]
 channel = 2
 name = "Ubuntu"
 os = "linux"
+primary = "left"                           # its primary monitor: moves with the keyboard and mouse when there is no screen there
 
 # ---------------------------------------------------------------------------
 # MONITORS (DDC/CI): inputs = channel -> the monitor input connected to that computer.

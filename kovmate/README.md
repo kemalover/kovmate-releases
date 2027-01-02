@@ -4,7 +4,7 @@
 
 # kovmate
 
-**Sürüm 27.01** · Linux + Windows · Ağ gerekmez · [English](README.en.md)
+**Sürüm 27.01.1** · Linux + Windows · Ağ gerekmez · [English](README.en.md)
 
 Kanal geçişi yapabilen klavye ve fareyi, her bilgisayardaki **USB alıcısı** ya da
 **Bluetooth** bağlantısı (karışık da olur) üzerinden kanallar (1–3) arasında geçirir; isterseniz **monitörlerin girişini** de aynı anda
@@ -103,7 +103,7 @@ DDC/CI ile değiştirilir; monitörlerin arkasındaki tuşlara gerek kalmaz. Bkz
 
 ## 2. Kurulum ve bakım
 
-Son sürüm indirme sayfasında: **<https://kemalover.github.io/kovmate-releases/>**. Kurulum paketi (`kovmate-setup-v27.01.zip`) Windows ve Linux içindir ve
+Son sürüm indirme sayfasında: **<https://kemalover.github.io/kovmate-releases/>**. Kurulum paketi (`kovmate-setup-v27.01.1.zip`) Windows ve Linux içindir ve
 internetsiz kurulur; `archive/` altındaki küçük zip'ler kurulu kovmate'i güncellemek içindir. Zip'i bir klasöre çıkarın (zip'in içinden çalışmaz) ve en üstteki başlatıcıyı çalıştırın:
 Windows'ta **`Install-Windows.cmd`**'ye çift tıklayın, Linux'ta **`Install-Linux.sh`**'e sağ tıklayıp
 **Program Olarak Çalıştır**'ı seçin. Kurulumun geri kalanı
@@ -143,7 +143,7 @@ bu kullanıcıya ait geçici bir dosyada durur ve kurulum bitince silinir.
 **Terminalde:**
 
 ```bash
-unzip ~/İndirilenler/kovmate-setup-v27.01.zip -d ~/kovmate-kurulum
+unzip ~/İndirilenler/kovmate-setup-v27.01.1.zip -d ~/kovmate-kurulum
 cd ~/kovmate-kurulum/kovmate
 bash scripts/install-linux.sh            # terminalde kurulum
 bash scripts/install-linux.sh --web      # ya da tarayıcıda kurulum
@@ -248,7 +248,7 @@ Sürüm değişirken (güncelleme ya da eski sürüme geçiş) yapılandırma do
 `common_config.toml`, eski geçmiş klasörü → `config_backup`, bu bilgisayarın yapılandırması →
 `settings.json`. Eski dosyalardaki damgalar da okunur.
 
-Zip adındaki sürüm numarasını (`v27.01`) indirdiğiniz dosyaya göre değiştirin.
+Zip adındaki sürüm numarasını (`v27.01.1`) indirdiğiniz dosyaya göre değiştirin.
 
 #### Uygulamadan ve otomatik güncelleme
 
@@ -384,7 +384,7 @@ açılıp kapanır; menü, altındaki « düğmesiyle gizlenir.
 | Menü | Sayfa | Ne yapılır |
 |---|---|---|
 | | Ana sayfa | **Başlarken** (Basit görünümde, ilk kullanımda adım adım: bu bilgisayarı seç, monitörleri algıla, ilk kenarı ekle, kaydet), uyarılar (servis çalışmıyor, yapılandırma hatası, kaydedilmemiş değişiklik), **Masam şu an** ve yanında **Sık kullanılanlar** (dar pencerede alt alta) (masa çizimi: yerleşim bu bilgisayarın ekran ayarlarındaki gibidir, orada görünmeyen monitör kenarda durur, çoğaltılan monitörler tek kutuda yan yana görünür; her monitör gösterdiği bilgisayarın rengiyle, adı ve kanal numarasıyla; monitöre tıklayınca diğer bilgisayara geçer, üç ve daha çok bilgisayarda hedef seçilir; klavye ve fare bağlantı gibi bağlı oldukları bilgisayarı gösterir, bu bilgisayardaysa tıklayınca birlikte geçer; ayrı ayrı yalnız Gelişmiş görünümde), **Sık kullanılanlar** (tek tıklık düğmeler: “Her şey → X”, “Klavye ve fare → X”, monitörler, hazır monitör ayarları; **+ Ekle** ile listeden eklenir, **Düzenle** ile sıralanır ve çıkarılır, **Varsayılan düzen** ilk hâline döndürür; şu anki durum ✓ ile; Gelişmiş görünümde ▾ ile bu seferlik yalnız klavye ya da yalnız fare), altta yan yana bu bilgisayardaki tetikleyicilerin özeti ve servis |
-| | Masamı düzenle | Masanızın temel ayarları; ilk kurulumda adı **Masamı kur**'dur ve adım adım ilerler, sonra sekmeli ya da tek sayfadır: masanızın çizimi (bilgisayarlar, monitörler, aralarındaki kablolar), varsayılan monitör, nasıl geçileceği (kenar/köşe, Hızlı Geçiş tuşları, fare takibi). Sekmelerin altındaki **Ayrıntılı ayarlar** bağlantıları ilgili sayfayı açar; bkz. [Yeni bilgisayar](#yeni-bilgisayar) |
+| | Masamı düzenle | Masanızın temel ayarları; ilk kurulumda adı **Masamı kur**'dur ve adım adım ilerler, sonra sekmeli ya da tek sayfadır: masanızın çizimi (bilgisayarlar, monitörler, aralarındaki kablolar), nasıl geçileceği (kenar/köşe, Hızlı Geçiş tuşları, fare takibi). Sekmelerin altındaki **Ayrıntılı ayarlar** bağlantıları ilgili sayfayı açar; bkz. [Yeni bilgisayar](#yeni-bilgisayar) |
 | Masam (Gelişmiş) | Davranış, Dosyalar ve Aktarma | Aşağıdaki ayar sayfaları |
 | Geçiş tetikleyicileri (Gelişmiş) | Kenar ve köşeler, Klavye ve Fare | Aşağıdaki ayar sayfaları |
 | Sistem | Servis ve Tanılama › Servis | Durum; başlat, durdur, yeniden başlat; açılışta başlatmayı aç/kapat; **Canlı günlük** düğmesi Günlükler → Servis günlüğü sekmesini açar |
@@ -580,7 +580,7 @@ Aynı anda yalnızca bir servis çalışabilir. İkinci bir kopya başlatılırs
 | `kovmate --version` | Kurulu sürüm |
 | `kovmate list` | Alıcı, eşli cihazlar ve bu bilgisayarın kanalı |
 | `kovmate where` | Monitörler, bölgeler, kısayollar ve canlı imleç konumu |
-| `kovmate switch 1` | Elle geçiş (`--only mouse` / `--only keyboard`; o bilgisayarda hiç monitör yoksa varsayılan monitör de geçer, `--display AD\|none`) |
+| `kovmate switch 1` | Elle geçiş (`--only mouse` / `--only keyboard`; o bilgisayarda hiç monitör yoksa birincil monitörü de geçer, `--display AD\|none`) |
 | `kovmate check-quick-switch` | Klavyenin Hızlı Geçiş tuşları yakalanabiliyor mu? (canlı test) |
 | `kovmate check-follow` | Fare, klavye takibindeki yönlendirmeyi destekliyor mu? |
 | `kovmate release-keys` | Yakalı kalan Hızlı Geçiş tuşlarını serbest bırakır |
@@ -714,7 +714,7 @@ uygulama o düzen varmış gibi çalışıyordu). Yapılandırma yoksa uygulama 
 
 **Kurulum adımları ve Masamı düzenle:** yeni yapılandırma oluşturulunca kurulum üç adımla sürer:
 1. Masam (bilgisayar ekle / sil, en fazla 3; monitörleri yeniden tara ya da elle ekle; + işaretinden kablo çekerek
-her bilgisayarın girişini seç; varsayılan monitör), 2. Nasıl geçilsin? (ekran kenarı, Hızlı Geçiş
+her bilgisayarın girişini seç), 2. Nasıl geçilsin? (ekran kenarı, Hızlı Geçiş
 tuşlarında ne geçsin, fare takibi), 3. Dene ve kaydet. İçe aktarınca doğrudan **Dene ve kaydet** bölümüne gelinir. Aynı
 ayarlar sonradan **Masamı düzenle** sayfasında (menüde Ana sayfa'nın altında), sekmelerde ya da tek sayfada düzenlenir.
 
@@ -786,8 +786,8 @@ kovmate restore 12           # geri yükle (mevcut hâl de geçmişe eklenir), s
 `follow_keyboard`, `follow_mouse`, `mouse_switch_button` ve `safe_targets` **`common_config.toml`**'dadır (tüm
 bilgisayarlar); diğerleri `config_<Ad>.toml`'da. Tek dosya düzeninde hepsi `config_<Ad>.toml`'dadır.
 
-**Bir bilgisayara özel değer:** `display_force`, `follow_mouse`, `mouse_switch_button`, `safe_targets`,
-`devices_follow_displays` ve `manual_switch_display` bir bilgisayarın `config_<Ad>.toml` dosyasına da yazılabilir; orada
+**Bir bilgisayara özel değer:** `display_force`, `follow_mouse`, `mouse_switch_button`, `safe_targets`
+ve `devices_follow_displays` bir bilgisayarın `config_<Ad>.toml` dosyasına da yazılabilir; orada
 yazılan yalnız o bilgisayarda geçerlidir. Uygulamada Davranış sayfasında o bilgisayarın sütununa tıklayın; ↺ ortak değere döner.
 
 | Ayar | Varsayılan | Açıklama |
@@ -851,7 +851,7 @@ monitor = "desktop"      # desktop | monitör adı ([[display]] name) | rightmos
 target_channel = 1
 dwell_ms = 300           # isteğe bağlı, bölgeye özel bekleme
 devices = ["keyboard", "mouse"]   # isteğe bağlı: yalnız ["mouse"] da olabilir
-no_screen = "display"    # monitör seçilmemişse, hedefte ekran yoksa: "display" varsayılan monitörü de
+no_screen = "display"    # monitör seçilmemişse, hedefte ekran yoksa: "display" o bilgisayarın birincil monitörünü de
                          # geçirir, "devices" yalnız klavye ve fare (yazılmamışsa "display"
                          # gibi çalışır ve Dosyalar ve Aktarma önizlemesi sorunun cevaplanmadığını söyler)
 
@@ -955,15 +955,15 @@ uykuya geçmesi fareyi taşımaz. Tuş, kenar ve kısayol aynı kurala uyar:
 
 - Tetikleyicide monitör yazılıysa (`[quick_switch.N]`, bölgenin ya da kısayolun `displays` /
   `layout`'u) o monitörler geçer.
-- Monitör yazılı değilse ve hedef bilgisayarda o an hiç ekran yoksa varsayılan monitör de geçer
-  (`manual_switch_display`; boşsa N girişi tanımlı ilk monitör). Hedefte zaten bir ekran varsa
+- Monitör yazılı değilse ve hedef bilgisayarda o an hiç ekran yoksa o bilgisayarın birincil monitörü de geçer
+  (`[[computer]]` `primary`; bilinmiyorsa ya da N'ye bağlı değilse N girişi tanımlı ilk monitör). Hedefte zaten bir ekran varsa
   yalnız klavye ve fare geçer. Dizüstünün kendi ekranı ekran sayılır.
 - Klavye zaten N bilgisayarındayken N tuşuna yeniden basmak (ikinci aşama): `repeat_displays` /
   `repeat_layout` yazılı değilse bu bilgisayara girişi olan bütün monitörler buraya geçer.
   İki basış arasında süre sınırı yoktur.
 - Kenar ve kısayolda monitör seçilmemişse ayar sayfası "X bilgisayarında ekran yoksa" diye sorar
-  (`no_screen`): varsayılan monitörü de geçir ya da yalnız klavye ve fare. Soru geçiş anında
-  sorulmaz; cevaplanmamışsa varsayılan monitör de geçer ve Dosyalar ve Aktarma önizlemesi uyarır. Klavye tuş yakalamayı desteklemiyorsa tuşlar
+  (`no_screen`): o bilgisayarın birincil monitörünü de geçir ya da yalnız klavye ve fare. Soru geçiş anında
+  sorulmaz; cevaplanmamışsa birincil monitör de geçer ve Dosyalar ve Aktarma önizlemesi uyarır. Klavye tuş yakalamayı desteklemiyorsa tuşlar
 klavyenin kendi işini görür (yalnız klavye geçer) ve günlüğe uyarı yazılır.
 
 ```toml
@@ -1040,7 +1040,7 @@ bir kanala gidebilir. Bunu önlemek için üç önlem var:
 gibi klavye, fare ve monitörü birlikte sıradaki bilgisayara geçirir. Yakalanamayan modellerde monitör zinciri kullanılır
 (`follow_mouse = true`, varsayılan; uygulamada Geçiş tetikleyicileri › Klavye ve Fare):
 
-1. Fare kanal düğmesiyle B'ye geçer. B'deki servis fareyi görür, klavye gelmemişse varsayılan monitörü
+1. Fare kanal düğmesiyle B'ye geçer. B'deki servis fareyi görür, klavye gelmemişse kendi birincil monitörünü
    (ya da B'ye girişi olup başka bilgisayarı gösteren ilk monitörü) B'ye çeker.
 2. A'daki servis fare ayrılınca birkaç saniye monitörleri izler. Bir monitörün girişi değişip
    başka bilgisayara geçtiyse klavyeyi de oraya gönderir. Fare uykuya geçtiyse monitör değişmediği
@@ -1112,7 +1112,7 @@ olduğu kanallar yazılır.
 | Genel kural | — | Bir tetikleyici (kısayol, bölge, Hızlı Geçiş, uygulama düğmesi, `display switch N`) **tanımlı tüm monitörleri bu bilgisayar dışında tek bir bilgisayara** geçiriyorsa klavye ve fare de oraya geçer; yoksa geri dönmek yalnız klavyedeki Hızlı Geçiş tuşuyla mümkün olurdu. Ayrıca her monitör geçişinden sonra (elle giriş değiştirme dahil) **bu bilgisayara bağlı monitörlerin girişleri okunur**; hepsi aynı başka bilgisayarı gösteriyorsa klavye ve fare de oraya geçer (bir monitörün girişi okunamazsa geçmez). Kapatmak için `devices_follow_displays = false` (`common_config.toml`; uygulamada Davranış). Düzende `move_devices = false` o düzen için ikisini de kapatır. |
 | Yerlerini denetle | — | Ana sayfadaki masa çiziminin altında ve Masamı düzenle'de monitörlerin üstünde durur. Tıkladığınız monitör masada iki saniye kararır. Monitörler genişletilmişse ve masanızdaki sıra ekran ayarlarındakinden farklıysa kovmate ekran ayarlarını açmanızı önerir; orada düzeltince yeni yerleri kendiliğinden alır. |
 | Çoğalt modu | — (kendiliğinden algılanır) | Bir bilgisayarda monitörler **çoğalt** modundaysa (Windows: "Bu ekranları çoğalt"; Linux: GNOME/X11'de aynı görüntü) o bilgisayar onları tek ekran sayar. Geçişlerde yine yalnız tetikleyicide yazan monitörler geçer; diğeri bu bilgisayarın görüntüsünü göstermeye devam eder. Başka bir ekran konumuna tanımlı bölgeler çoğalt modunda tetiklenmez; servis günlüğü ve uygulama (Kenar ve köşeler, Algıla) bunu uyarır. Bu modda hangi monitörün solda durduğunu işletim sistemi bildirmez: Masamı düzenle'de **Yerlerini denetle**'yi seçin, tıkladığınız monitör masada iki saniye kararır; çizimdeki sıra ters ise ⇄ ile değiştirin. Üç ve daha çok monitörde **Başla**'ya basın: monitörler sırayla kararır, her seferinde kararanın masadaki yerine tıklarsınız. Üst üste duran varsa **Üst üste duran monitör var**'ı işaretleyin (iki monitörde: **Üst üste duruyorlar**). |
-| Elle geçiş | `manual_switch_display = "sag"` (`common_config.toml` `[general]`) | Ana sayfadaki “Klavye ve fare →” düğmesiyle ya da `switch N` ile elle geçişte, hedef bilgisayarda hiç monitör yoksa bu monitör de oraya geçer (klavye/fare ekransız bir bilgisayarda kalmasın). Boşsa hedef kanala girişi tanımlı ilk monitör, `"none"` ise hiçbiri. Uygulamada: Davranış. |
+| Elle geçiş | `primary = "sag"` (`common_config.toml` `[[computer]]`) | Ana sayfadaki “Klavye ve fare →” düğmesiyle ya da `switch N` ile elle geçişte, hedef bilgisayarda hiç monitör yoksa onun birincil monitörü de oraya geçer (klavye/fare ekransız bir bilgisayarda kalmasın). Elle yazılmaz: her bilgisayar Kaydet'te işletim sistemindeki birincil monitörünü yazar; birincili değiştirince o bilgisayarda yeniden kaydedip ortak dosyayı paylaşın. Bilinmiyorsa hedef kanala girişi tanımlı ilk monitör geçer. |
 | `[[hotkey]]`, `[[zone]]` | `target_channel` = bu bilgisayar + `displays` | Monitörleri bu bilgisayara çeker; klavye/fare yerinde kalır |
 | `[quick_switch.N]` | `displays`, `layout` | Hızlı Geçiş N'e basınca |
 | `[quick_switch.N]` | `repeat_displays`, `repeat_layout` | Zaten kanal N'deyken N'e tekrar basınca |

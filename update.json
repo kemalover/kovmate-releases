@@ -1,26 +1,26 @@
 {
- "version": "27.01",
- "built": "2027-01-01T18:21:21Z",
- "date": "2027-01-01",
+ "version": "27.01.1",
+ "built": "2027-01-02T08:13:56Z",
+ "date": "2027-01-02",
  "zip": {
-  "file": "archive/kovmate-v27.01.zip",
-  "sha256": "1266bc6fe6cb0a4af3df2b59f5641bbbabe2dae160194f6582cc6f705e22f3e9"
+  "file": "archive/kovmate-v27.01.1.zip",
+  "sha256": "386fa7a54f08f20d0837e05ea8eb84244c37d23d5e57c2a68491676cb340bbc2"
  },
  "changes": {
   "tr": [
-   "Hakkında sayfası Python sürümünü Basit görünümde de gösterir",
-   "Yazarken arka plandan gelen yanıt sayfayı yenileyip yazılanı yarıda kesmez"
+   "Ekranı olmayan bilgisayara geçince o bilgisayarın birincil monitörü de geçer; elle seçtiğiniz monitör önceliklidir. “Varsayılan monitör” ayarı kalktı",
+   "Bunun için her bilgisayarı güncelleyin, bir kez Kaydet'e basın ve ortak dosyayı paylaşın"
   ],
   "en": [
-   "The About page shows the Python version in the Simple view too",
-   "A late background response no longer refreshes the page and cuts off what you are typing"
+   "When you switch to a computer that has no screen, its primary monitor switches too; a monitor you picked yourself comes first. The “Default monitor” setting is gone",
+   "For this, update every computer, press Save once on each and share the shared file"
   ]
  },
  "files": {
   "folder": "kovmate",
   "sha256": {
-   "data/BUILD": "537f39b00da3e28207e0d81592e92d8397090e35311045740ff6a321a2199231",
-   "data/VERSION": "9a08b6dba05b73846fbdc2fc30b9a0ebe9e7f098808dc089a22fa52850793874",
+   "data/BUILD": "bad6749c1f871a4f139ebf5ce87795d6273ce97c27e4d595b7429f0f96846d86",
+   "data/VERSION": "5ea7702d04572d8a494c4319e1508f638f157731aa5c1d13ad24bbf811663715",
    "data/gnome-extension/kovmate@local/extension.js": "ea8f5282726c174b584fec187eee4ca783d1ef3e78fe1acfa89a8871c3604eef",
    "data/gnome-extension/kovmate@local/metadata.json": "f828f70139e577a39e62dd36a237f0af4546405a2c27f419bb63d154c535006e",
    "data/gnome-extension/kovmate@local/service.js": "b376256078ecd2a702100e30987d483311c09bd9269d14564086a090b44869af",
@@ -35,14 +35,14 @@
    "data/icons/kovmate-logo-text-dark.svg": "da147744cff5bd45b3540d213f2e1304bb68754ec591cac3bcef6a3ab9decf8e",
    "data/icons/kovmate-logo-text.svg": "79feabf6846036e2f90b81616815a8b6ef80b273f9bae6a2a0bd517cc61ea113",
    "data/icons/kovmate-logo.svg": "ead100827c9dd7ed9cd5215dbb59ab84a7fd129f8e22109645351d87433b7981",
-   "data/install.html": "be0a52d5ba0a0712e141ea634bb1149142aaebb21dc641ab31c729f77b1067b2",
-   "data/lang.tr_en.json": "99f1ceeb534f91fd63523592443968e347a4997c7c224fb55e35f50314d43d88",
+   "data/install.html": "e2e8e02e31d1e64a9f0402eed6639db8d4c1dd19996a871217a72aed6cd2051e",
+   "data/lang.tr_en.json": "77988bceea28bd5f9dad64dcdb52571bcffbe01b45890302eac4ef77b1f6c530",
    "data/linux/60-kovmate-i2c.rules": "d31d7aace6cd12cf4b2f1df38193c36b60dc7039cfabc76c87db01c4714c65d6",
    "data/linux/70-kovmate.rules": "664f56a9bbc652d96bd8788e0c9300af418fb648ac225b23f55eb1b27624dfe2",
    "data/linux/kovmate-setup.desktop": "f919c5082995814513e2eadbd764afbfc572b75b9169e1a126035e15426ce988",
    "data/linux/kovmate-uninstall.desktop": "c4ec65623b9b9398e0040c37ada7d6ebe08035016c158cb1e781ac4ad7fd6ad2",
    "data/linux/kovmate.service": "1718f9883863da1e2e83ea02b10c6d169ceeeef9e9e775b2187f8f8918a69437",
-   "data/setup_ui.html": "3b83fd474847498d74d7234a0ffb5dc49cb4dac94ea14413fab384d5d577b04d",
+   "data/setup_ui.html": "fc62b6d1fe80d24215dea745814cff420ad5cdc50d2376afba6ded1ece3ad66c",
    "data/ui_layout.js": "4b26a1bf71fed55698ec037019a064f5adb4651dfb778f59d9de5314bcb49b15",
    "data/winlib/hid.cp311-win_amd64.pyd": "2722f38140455bd921eb7bf9cd2009f4abe4110bc481df879f118c8139318016",
    "data/winlib/hid.cp312-win_amd64.pyd": "d0d247c06235f07cfc05ad5098b24357808823483c9da9ed1b97a0b9e899349a",
@@ -52,21 +52,21 @@
    "scripts/install-linux.sh": "a56c9ae84f83747f9dc4c29ef0973e1781c04f54e04b96035f227f3ff8d6f771",
    "scripts/install-windows.ps1": "3b6593c425a1d7751682c9d82921f018371b2fca4b786882a3fa04a583399247",
    "scripts/install_server.py": "6b83c6c34ef1f1aaa0bbc0a362a374c80cbe4097d99add97a1493640497d26eb",
-   "scripts/kovmate.py": "daaaf4d79b57d7558d965890802e2bc84518e1c34aafa5e9c7051cb83adc2cd0",
+   "scripts/kovmate.py": "f53df23cad5b2ff848255f6bd5a29acc4c970e976c6f4f164843de62106e6355",
    "scripts/kovmate_brief.py": "ad6fd86438dcdc44c070ba0a62c0b1777ab544dbde54283b9d4a1cae4c047f62",
    "scripts/kovmate_clipboard.py": "56fa6a23f7d60a4638703be89b8f84fb5363604fddb7d32556e81fd5025fbcca",
    "scripts/kovmate_history.py": "ce1127c892f461f80f29754ef51e703b3dbdd1392a52cbfa6fbf2924caa605ba",
    "scripts/kovmate_i18n.py": "01495328460d3e39aeb905e39674cc0a0084fa60f4f688eaebaab07f7e539e87",
    "scripts/kovmate_monitor.py": "2a86bd9d06b491d50b036402a51e7e678e129bf4f5920e5b9c31be6bc20c816d",
    "scripts/kovmate_profile.py": "2be661595a38c03b8dc398077ef99327d0fa1b145500035e8253774b9e1887f0",
-   "scripts/kovmate_setup.py": "fa29e33b375d9945bfaa80fb1788bd645088c436b2b0cedf24b673c8bd5a8d40",
+   "scripts/kovmate_setup.py": "a5a68b10c4c76cfbf025f8fb67221ed7312975f5ba7b22984510f9ce47717ed9",
    "scripts/kovmate_shared.py": "b14e2e9fe05277fad84ec7b55aefb9111383ef9ae7b42351eb375869873b4361",
    "scripts/kovmate_update.py": "c4427d6f6994545767fd9de2351ccd02625f0823868a7f3008550576e5011ca9"
   }
  },
  "setup": {
-  "file": "setup/kovmate-setup-v27.01.zip",
-  "sha256": "61e7ca7ab0831be8ddb8915b9c182e48f70a2a0e2175ce12a18623262bc0741e"
+  "file": "setup/kovmate-setup-v27.01.1.zip",
+  "sha256": "c8d543e9dd82e319206f5ab12da5acaa947df8ce36af38d7423c790cf6b484b3"
  },
  "method": "zip",
  "versions": []

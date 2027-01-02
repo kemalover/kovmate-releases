@@ -1,6 +1,6 @@
 # kovmate (Python gerektirmeyen deneme sürümü)
 
-**Sürüm 27.01** · Linux + Windows (64 bit, x86-64) · [English](README.en.md)
+**Sürüm 27.01.1** · Linux + Windows (64 bit, x86-64) · [English](README.en.md)
 
 Kanal geçişi yapabilen klavye ve fareyi bilgisayarlar arasında geçirir; isterseniz monitörlerin girişini de aynı anda değiştirir.
 Bu paket, kovmate'in tek program dosyası olan **deneme sürümüdür**: Python gerekmez, kurulum internete çıkmaz. Uygulama, komutlar ve
@@ -28,7 +28,7 @@ Python sürümünü kullanmaya devam edebilirsiniz.
 
 Aynı kurulum onun üstüne kurar (26.12 sürümünden geçilir; daha eskiyse önce Python sürümünü 26.12'ye güncelleyin). Python sürümünün
 servisi durdurulur, program dosyaları silinir. Yapılandırma ve ayarlar aynen kalır; önce
-`config_backup/before_v27.01_<tarih>/` klasörüne kopyalanır. Klavye, fare ve ortak klasör başka bilgisayarlardaki Python sürümüyle
+`config_backup/before_v27.01.1_<tarih>/` klasörüne kopyalanır. Klavye, fare ve ortak klasör başka bilgisayarlardaki Python sürümüyle
 birlikte çalışır; bütün bilgisayarları aynı anda değiştirmeniz gerekmez.
 
 ## Python sürümüne dönmek

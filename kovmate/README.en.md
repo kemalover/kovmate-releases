@@ -4,7 +4,7 @@
 
 # kovmate
 
-**Version 27.01** · Linux + Windows · No network needed · [Türkçe](README.md)
+**Version 27.01.1** · Linux + Windows · No network needed · [Türkçe](README.md)
 
 Moves a keyboard and mouse that can switch channels between channels 1–3 through the
 **USB receiver** or **Bluetooth** connection (mixed works too) on each computer; optionally it switches the **monitor
@@ -109,7 +109,7 @@ over DDC/CI; the buttons on the back of the monitors are no longer needed. See
 
 ## 2. Installation and maintenance
 
-The latest version is on the download page: **<https://kemalover.github.io/kovmate-releases/>**. The setup package (`kovmate-setup-v27.01.zip`)
+The latest version is on the download page: **<https://kemalover.github.io/kovmate-releases/>**. The setup package (`kovmate-setup-v27.01.1.zip`)
 is for Windows and Linux and installs without internet; the small zips under `archive/` only update an installed kovmate. Extract the zip into a folder
 (it does not run from inside the zip) and run the launcher at the top:
 double-click **`Install-Windows.cmd`** on Windows; on Linux right-click **`Install-Linux.sh`** and
@@ -151,7 +151,7 @@ when the installation ends.
 **In a terminal:**
 
 ```bash
-unzip ~/Downloads/kovmate-setup-v27.01.zip -d ~/kovmate-install
+unzip ~/Downloads/kovmate-setup-v27.01.1.zip -d ~/kovmate-install
 cd ~/kovmate-install/kovmate
 bash scripts/install-linux.sh --lang en          # install in the terminal
 bash scripts/install-linux.sh --lang en --web    # or install in the browser
@@ -257,7 +257,7 @@ automatically: `config.toml` → `config_<Name>.toml` (name from the computer na
 `ortak.toml` → `common_config.toml`, the old history folder → `config_backup`, this computer's config
 → `settings.json`. Stamps in old files are read too.
 
-Change the version number in the zip name (`v27.01`) to match the file you downloaded.
+Change the version number in the zip name (`v27.01.1`) to match the file you downloaded.
 
 #### Updating from the app and automatically
 
@@ -395,7 +395,7 @@ with ▸/▾; the « button below the menu hides it.
 | Menu | Page | What you do there |
 |---|---|---|
 | | Home | **Getting started** (in the Simple view, step by step on first use: choose this computer, detect the monitors, add the first edge, save), warnings (service not running, config error, unsaved changes), **My desk now** with **Favorites** next to it (stacked in a narrow window) (a desk drawing: the layout is the one in this computer's display settings, a monitor not seen there stands at the side, mirrored monitors share one box; each monitor in the colour of the computer it shows, with its name and channel number; click a monitor to switch it to the other computer, with three or more computers you pick the target; the keyboard and mouse show, like links, the computer they are connected to and switch together when clicked if they are on this computer; separately only in the Advanced view), **Favorites** (one-click buttons: “Everything → X”, “Keyboard and mouse → X”, monitors, monitor presets; add from the list with **+ Add**, reorder and remove with **Edit**, **Default layout** brings back the original; the current state is marked ✓; in the Advanced view ▾ switches only the keyboard or only the mouse this time), at the bottom side by side a summary of the triggers on this computer and the service |
-| | Arrange my desk | The basic settings of your desk; on first setup it is called **Set up my desk** and goes step by step, later it is shown in tabs or on a single page: a drawing of your desk (computers, monitors and the cables between them), the default monitor, how to switch (edge/corner, Quick Switch keys, mouse follow); see [New computer](#yeni-bilgisayar) |
+| | Arrange my desk | The basic settings of your desk; on first setup it is called **Set up my desk** and goes step by step, later it is shown in tabs or on a single page: a drawing of your desk (computers, monitors and the cables between them), how to switch (edge/corner, Quick Switch keys, mouse follow); see [New computer](#yeni-bilgisayar) |
 | My desk (Advanced) | Behavior, Files and Transfer | The settings pages below |
 | Switch triggers (Advanced) | Edges and corners, Keyboard and Mouse | The settings pages below |
 | System | Service and Diagnostics › Service | Status; start, stop, restart; enable/disable autostart; the **Live log** button opens Logs → Service log |
@@ -591,7 +591,7 @@ Only one service can run at a time. A second copy exits saying "the service is a
 | `kovmate --version` | Installed version |
 | `kovmate list` | Receiver, paired devices and this computer's channel |
 | `kovmate where` | Monitors, zones, hotkeys and the live pointer position |
-| `kovmate switch 1` | Manual switch (`--only mouse` / `--only keyboard`; if that computer has no monitor the default monitor moves too, `--display NAME\|none`) |
+| `kovmate switch 1` | Manual switch (`--only mouse` / `--only keyboard`; if that computer has no monitor its primary monitor moves too, `--display NAME\|none`) |
 | `kovmate check-quick-switch` | Can the keyboard's Quick Switch keys be captured? (live test) |
 | `kovmate check-follow` | Does the mouse support the redirect used by keyboard follow? |
 | `kovmate release-keys` | Releases Quick Switch keys that stayed captured |
@@ -726,7 +726,7 @@ the app behaved as if that setup existed). Without a config the app opens with t
 
 **Setup steps and Arrange my desk:** after creating a new config the setup continues in three
 steps: 1. My desk (add / delete computers, at most 3; rescan monitors or add one by hand; pull a cable from a +
-mark to choose each computer's input; default monitor), 2. How to switch? (screen edge, what the
+mark to choose each computer's input), 2. How to switch? (screen edge, what the
 Quick Switch keys move, mouse following), 3. Try and save. After an import it goes straight to **Try and save**.
 The same settings can later be edited on the **Arrange my desk** page (right below Home in the menu), in tabs or on a single page.
 
@@ -798,8 +798,8 @@ kovmate restore 12           # restore (the current version is added to the hist
 `follow_keyboard`, `follow_mouse`, `mouse_switch_button` and `safe_targets` are in **`common_config.toml`** (all
 computers); the others are in `config_<Name>.toml`. In the single-file layout they are all in `config_<Name>.toml`.
 
-**A value for one computer:** `display_force`, `follow_mouse`, `mouse_switch_button`, `safe_targets`,
-`devices_follow_displays` and `manual_switch_display` can also be written in a computer's `config_<Name>.toml`; what is written
+**A value for one computer:** `display_force`, `follow_mouse`, `mouse_switch_button`, `safe_targets`
+and `devices_follow_displays` can also be written in a computer's `config_<Name>.toml`; what is written
 there applies on that computer only. In the app, click the computer's column on the Behavior page; ↺ goes back to the shared value.
 
 | Setting | Default | Description |
@@ -864,8 +864,8 @@ monitor = "desktop"      # desktop | monitor name ([[display]] name) | rightmost
 target_channel = 1
 dwell_ms = 300           # optional, zone-specific dwell time
 devices = ["keyboard", "mouse"]   # optional: can also be just ["mouse"]
-no_screen = "display"    # no monitor chosen and no screen at the target: "display" switches the default
-                         # monitor too, "devices" only the keyboard and mouse (if not written it
+no_screen = "display"    # no monitor chosen and no screen at the target: "display" switches that
+                         # computer's primary monitor too, "devices" only the keyboard and mouse (if not written it
                          # works like "display" and the Config preview says the question is unanswered)
 
 [[zone]]
@@ -970,16 +970,16 @@ hotkeys follow the same rule:
 
 - If the trigger names monitors (`[quick_switch.N]`, or the zone's or hotkey's `displays` /
   `layout`), those monitors switch.
-- If it names none and the target computer has no screen at that moment, the default monitor
-  switches too (`manual_switch_display`; if empty, the first monitor with an input for N). If the
+- If it names none and the target computer has no screen at that moment, that computer's primary
+  monitor switches too (`[[computer]]` `primary`; if unknown or not connected to N, the first monitor with an input for N). If the
   target already has a screen, only the keyboard and mouse switch. A laptop's own screen counts as
   a screen.
 - Pressing key N again while the keyboard is already on computer N (second stage): if
   `repeat_displays` / `repeat_layout` are not written, every monitor with an input for this
   computer switches here. There is no time limit between the two presses.
 - For an edge or hotkey without monitors, the settings page asks "if X has no screen"
-  (`no_screen`): switch the default monitor too, or only the keyboard and mouse. It is never
-  asked at switch time; if unanswered, the default monitor switches too and the Config preview warns. If the keyboard cannot divert the keys, they do the keyboard's own job
+  (`no_screen`): switch that computer's primary monitor too, or only the keyboard and mouse. It is never
+  asked at switch time; if unanswered, the primary monitor switches too and the Config preview warns. If the keyboard cannot divert the keys, they do the keyboard's own job
 (only the keyboard switches) and a warning is logged.
 
 ```toml
@@ -1062,7 +1062,7 @@ and moves keyboard, mouse and monitor together to the next computer, like a Quic
 models where it cannot be captured, a monitor chain is used (`follow_mouse = true`, the default; in the app: Switch triggers › Keyboard and Mouse):
 
 1. The mouse moves to B with its channel button. B's service sees the mouse and, if the keyboard did
-   not come, pulls the default monitor (or the first monitor with an input for B that shows another
+   not come, pulls its own primary monitor (or the first monitor with an input for B that shows another
    computer) to B.
 2. When the mouse leaves A, A's service watches the monitors for a few seconds. If a monitor's input
    changed to another computer, it sends the keyboard there too. If the mouse just went to sleep,
@@ -1136,7 +1136,7 @@ each monitor is connected to.
 | General rule | — | If a trigger (hotkey, zone, Quick Switch, app button, `display switch N`) switches **all defined monitors to a single other computer**, the keyboard and mouse move there too; otherwise the only way back would be the Quick Switch key on the keyboard. In addition, after every monitor switch (manual input changes included) **the inputs of the monitors connected to this computer are read**; if they all show the same other computer, the keyboard and mouse move there too (not if a monitor's input can't be read). Turn this off with `devices_follow_displays = false` (`common_config.toml`; in the app: Behavior). `move_devices = false` in a layout turns both off for that layout. |
 | Check their places | — | Below the desk drawing on Home and above the monitors in Arrange my desk. The monitor you click dims on your desk for two seconds. If the monitors are extended and their order on your desk differs from the display settings, kovmate suggests opening the display settings; once you correct them there, it picks up the new places by itself. |
 | Duplicate mode | — (detected automatically) | If a computer's monitors are in **duplicate** mode (Windows: "Duplicate these displays"; Linux: same image in GNOME/X11), that computer counts them as one screen. Switches still move only the monitors named in the trigger; the other one keeps showing this computer. Zones defined at another screen position never trigger in duplicate mode; the service log and the app (Edges and corners, Detect) warn about them. In this mode the operating system does not say which monitor is on the left: choose **Check their places** in Arrange my desk, the monitor you click dims on your desk for two seconds; if the order in the drawing is reversed, swap it with ⇄. With three or more monitors press **Start**: they dim one after another and each time you click the place of the one that dimmed. If some stand above others, tick **Some monitors are stacked** (with two monitors: **They are stacked**). |
-| Manual switch | `manual_switch_display = "sag"` (`common_config.toml` `[general]`) | On a manual switch (the “Keyboard and mouse →” button on the Home page or `switch N`), if no defined monitor is on the target computer this monitor moves there too (so the keyboard and mouse don't end up on a computer with no screen). Empty = the first monitor with an input for the target channel, `"none"` = none. In the app: Behavior. |
+| Manual switch | `primary = "sag"` (`common_config.toml` `[[computer]]`) | On a manual switch (the “Keyboard and mouse →” button on the Home page or `switch N`), if no monitor is on the target computer its primary monitor moves there too (so the keyboard and mouse don't end up on a computer with no screen). Not written by hand: on Save each computer writes the primary monitor set in its operating system; after changing the primary, save on that computer again and share the common file. If unknown, the first monitor with an input for the target channel moves. |
 | `[[hotkey]]`, `[[zone]]` | `target_channel` = this computer + `displays` | Pulls the monitors to this computer; keyboard/mouse stay |
 | `[quick_switch.N]` | `displays`, `layout` | When Quick Switch N is pressed |
 | `[quick_switch.N]` | `repeat_displays`, `repeat_layout` | When N is pressed again while already on channel N |

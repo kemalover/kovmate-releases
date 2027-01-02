@@ -997,7 +997,7 @@ function setOs(c, os) {
 function renameMonitor(oldN, newN) {
   const m = M(); liveRename(oldN, newN);
   for (const x of m.monitors) if (x.name === oldN) x.name = newN;
-  for (const g of [m.shared_general, ...allParts(m).map((c) => c.general)]) if (g && g.manual_switch_display === oldN) g.manual_switch_display = newN;
+  for (const c of m.computers) if (c.primary === oldN) c.primary = newN;
   for (const l of m.layouts) if (oldN in l.displays) { l.displays[newN] = l.displays[oldN]; delete l.displays[oldN]; }
   const fix = (arr) => (arr || []).map((d) => (d === oldN ? newN : d));
   for (const c of allParts(m)) {
@@ -1116,7 +1116,7 @@ function schedulePreview() { clearTimeout(pvTimer); pvTimer = setTimeout(runPrev
 // dosyalarından biri (common_config.toml ya da bir bilgisayarın config_<Ad>.toml'u) kayıtlı hâlinden farklıysa.
 function markChanged() { chSeq++; S.pending = true; schedulePreview(); }
 function computeDirty() {
-  if (S.autoSnap && S.autoSnap === S.snap) return false;   // yalnız ekran yerleşimi kendiliğinden yenilendi
+  if (S.autoSnap && S.autoSnap === S.snap && !(S.shared && S.shared.unsaved)) return false;   // yalnız ekran yerleşimi kendiliğinden yenilendi; birincil değiştiyse ortak dosya yazılmalı
   if (S.forceDirty) return true;                      // config yok ya da tek dosya düzeni: kaydedince yazılır
   if (!S.preview || S.preview._err || !S.shared) return true;
   if (S.shared.unsaved) return true;
@@ -2025,7 +2025,7 @@ function dirtyBtn(cls) {
 // { g: bölüm, id, name, f: { etiket: metin } }; varsayılan ve boş değerler yazılmaz (sayfa açılınca eklenen boş alanlar değişiklik sayılmaz).
 const SETTING_NAMES = () => ({ dwell_ms: T("Bekleme süresi (ms)"), cooldown_ms: T("İki geçiş arası (ms)"), switch_when_locked: T("Ekran kilitliyken geçiş"),
   poll_ms: T("İmleç okuma aralığı (ms)"), backend: T("İmleç kaynağı"), receiver: T("Alıcı"), keyboard: T("Klavye"), mouse: T("Fare"), devices: T("Bölgelerde varsayılan cihazlar"),
-  devices_follow_displays: T("Monitörlerin hepsi başka bilgisayara geçince klavye ve fare de geçsin"), manual_switch_display: T("Klavye ve fare elle geçirilince geçecek monitör"),
+  devices_follow_displays: T("Monitörlerin hepsi başka bilgisayara geçince klavye ve fare de geçsin"),
   unused_displays: T("Bu bilgisayarda kullanılmayan monitörler"), safe_targets: T("Klavye ve fare yalnız kovmate'in çalıştığı görülmüş bilgisayarlara kendiliğinden geçsin"), mouse_switch_button: T("Farenin sıradaki bilgisayara geçiren düğmesi"),
   display_force: T("Monitör komutunu girişi okumadan her seferinde gönder"), follow_mouse: T("Fare takibi"), quick_switch_mode: T("Hızlı Geçiş tuşlarını kim yönetsin"), clipboard: T("Uçan pano") });
 const SETTING_DEFS = { follow_mouse: true, devices_follow_displays: true, safe_targets: true, display_force: false, mouse_switch_button: "none",
@@ -2041,7 +2041,7 @@ function modelFacts(m, now) {       // now: bilgisayar adları bu modelden (adı
     if (!empty(v) && (pre || !same(v, def))) f[names[k] || k] = val(v);
   } return f; };
   const what = (o) => (o.layout || (o.displays || []).length || o.devices) ? whatText(o) || T("hiçbiri") : T("Klavye ve fare");
-  const noScr = (o) => o.no_screen === "devices" ? T("yalnız klavye ve fare") : o.no_screen === "display" ? T("varsayılan monitör de geçer") : "";
+  const noScr = (o) => o.no_screen === "devices" ? T("yalnız klavye ve fare") : o.no_screen === "display" ? T("birincil monitörü de geçer") : "";
   add(T("Ortak yapılandırma"), "shared", "", settings(Object.assign({}, m.shared_general, { display_force: !!m.display_force }), {}));
   for (const c of m.computers || []) {
     // bilgisayarın kendi değeri ortak değerden ayrı durur: varsayılanla aynı olsa da yazılır
@@ -2459,7 +2459,7 @@ function deskGo(kind, key, c) {
       after: (j) => { if ((j.results || []).every((r) => r.rc === 0)) (S.deskSent = S.deskSent || {})[m.match] = c.channel; deskAfter()(); } });
   } else {
     // kind "both": klavye ve fare birlikte (Basit'te tek bağlantı)
-    // birlikte geçiyorlarsa (ya da diğeri zaten oradaysa) hedefte monitör yoksa varsayılan monitör de
+    // birlikte geçiyorlarsa (ya da diğeri zaten oradaysa) hedefte monitör yoksa onun birincil monitörü de
     // gider (kullanıcı 2.1-rc16: "klavye ve fare baska bir kanalda ancak monitorler o kanala ait
     // bilgisayarlarda degil"); tek cihaz ayrıca geçerken monitörlere dokunulmaz
     const hw = S.hw || {}, other = kind === "keyboard" ? "mouse" : "keyboard";
@@ -4363,10 +4363,6 @@ function monitorPanel(mon) {
         onchange: (e) => { setUsed(c, mon.name, e.target.checked); changed(); } }), T("geçişlerde kullan")) : null));
   }
   if (comps().some((c) => unusedOf(c).includes(mon.name))) box.append(h("div", { class: "hint keep" }, T("İşaretsiz bilgisayardaki kenarlar, tuşlar ve düğmeler bu monitörü geçirmez; ona bağlı tetikleyiciler bekler.")));
-  const isDef = shared().manual_switch_display === mon.name;
-  box.append(h("div", { class: "field", style: { marginTop: "12px" } }, h("label", { class: "chk" }, h("input", { type: "checkbox", id: "mondef", checked: isDef,
-    onchange: (e) => { if (e.target.checked) shared().manual_switch_display = mon.name; else delete shared().manual_switch_display; changed(); } }), T("Varsayılan monitör")),
-    h("div", { class: "hint" }, T("Hedefte ekran yoksa bu geçer. Hiçbiri seçilmezse hedefe bağlı ilk monitör geçer."))));
   box.append(h("div", { class: "field", "data-ef": `mon:${mon.name}:match` }, h("label", {}, T("Seri no")),
     h("input", { type: "text", class: "mono w100", value: mon.match || "", placeholder: T("ör. SERIAL-LEFT"), onchange: (e) => { const v = e.target.value.trim();
       if (v && M().monitors.some((q) => q !== mon && q.match === v)) { toast(T("Bu seri numarası başka monitörde")); renderPage(); return; }
@@ -4984,10 +4980,10 @@ function pageHotkeys() {
 // Monitör seçilmemiş kenar/kısayol (2.1-rc17, kullanıcı: "kullanici bu konuda uyarilmali", "aksiyonu
 // gerceklestirirken durum ile ilgili onay anlamli olmaz asil konfigrasyonu olustururken bu durum ile ilgili
 // farkindalik yaratip aksiyonu belirlemek mantiklli"): ayar yapılırken sorulur, config'e no_screen yazılır.
-// Cevaplanmamışsa varsayılan monitör de geçer ve Profil önizlemesi uyarır.
+// Cevaplanmamışsa hedefin birincil monitörü de geçer ve Profil önizlemesi uyarır.
 function screenlessNote(o, target, devs) {
   if (target == null || (o.displays && o.displays.length) || o.layout || !(devs.includes("keyboard") && devs.includes("mouse"))) return null;
-  const sel = pickBtns([["display", T("Varsayılan monitörü de geçir (önerilen)")], ["devices", T("Monitör geçirme, yalnız klavye ve fare")]],
+  const sel = pickBtns([["display", T("Birincil monitörünü de geçir (önerilen)")], ["devices", T("Monitör geçirme, yalnız klavye ve fare")]],
     o.no_screen || "", (v) => { o.no_screen = v; });
   return h("div", { class: o.no_screen ? "hint" : "note warn", style: { marginTop: "6px" } },
     h("div", { class: "row", style: { gap: "6px", flexWrap: "wrap" } }, T("{0} bilgisayarında ekran yoksa:", cname(target)), sel),
@@ -5268,7 +5264,7 @@ function mouseSection() {
     h("label", { class: "chk" }, h("input", { type: "checkbox", checked: shared().follow_mouse !== false,
       onchange: (e) => { if (e.target.checked) delete shared().follow_mouse; else shared().follow_mouse = false; changed(); } }),
       T("Farenin kanal düğmesiyle geçince monitör ve klavye de gelsin")),
-    h("p", { class: "hint" }, T("Fare alttaki düğmesiyle başka bilgisayara geçince o bilgisayar varsayılan monitörü kendine alır; önceki bilgisayar, monitör artık kendisini göstermiyorsa klavyeyi de gönderir. İki bilgisayarda da servis çalışmalı. Fare uykuya geçerse monitör değişmediği için bir şey olmaz.")),
+    h("p", { class: "hint" }, T("Fare alttaki düğmesiyle başka bilgisayara geçince o bilgisayar birincil monitörünü kendine alır; önceki bilgisayar, monitör artık kendisini göstermiyorsa klavyeyi de gönderir. İki bilgisayarda da servis çalışmalı. Fare uykuya geçerse monitör değişmediği için bir şey olmaz.")),
     mc === true ? h("p", { class: "hint" }, T("Bu farenin kanal düğmeleri yakalanabildiği için takip yalnız düğmeler yakalanamadığında (ör. servis kapalıyken) devreye girer.")) : null);
   if (!M().monitors.length) top.append(h("p", { class: "hint" }, T("Monitör tanımlı değil: fare geçince yalnız klavye gelir.")));
   wrap.append(top);
@@ -5327,14 +5323,10 @@ function pageSettings() {
   // değeri izler; tıklayınca o bilgisayara özel olur (config_<Ad>.toml), ↺ ortağa döner.
   const g = h("div", { class: "card" }, h("h2", {}, T("Geçiş davranışı")));
   const mons = M().monitors.filter((x) => x.name);
-  const firstMon = (mons[0] || {}).name;
   const BEH = [];
   if (mons.length) BEH.push({ key: "devices_follow_displays", def: true, type: "bool",
     label: T("Monitörlerin hepsi başka bilgisayara geçince klavye ve fare de geçsin"),
     hint: T("Bu bilgisayara bağlı monitörlerin hepsi (girişleri okunarak) aynı başka bilgisayarı gösteriyorsa klavye ve fare de oraya geçer: kenar ve köşeler, kısayollar, Hızlı Geçiş, hazır monitör düzenleri ve elle giriş değiştirme dahil. Girişi okunamayan monitör varsa geçmez.") });
-  if (mons.length) BEH.push({ key: "manual_switch_display", def: null, type: "monitor",
-    label: T("Klavye ve fare elle geçirilince geçecek monitör"),
-    hint: T("Klavye ve fare elle geçirilirken hedef bilgisayarda hiç monitör yoksa bu monitör de o bilgisayara geçer.") });
   BEH.push({ key: "safe_targets", def: true, type: "bool",
     label: T("Klavye ve fare yalnız kovmate'in çalıştığı görülmüş bilgisayarlara kendiliğinden geçsin"),
     hint: T("Kenar ve köşeler ya da “monitör kalmayınca” kuralı, kovmate'in hiç görülmediği (kapalı, kurulu olmayan ya da hiç olmayan) bilgisayara klavye ve fareyi götürmez; böylece geri dönüşsüz kalmazsınız. Hızlı Geçiş tuşu, kısayol ve Ana sayfadaki düğmeler yine geçirir. Yeni bir bilgisayar, kovmate orada çalışırken cihazlar bir kez oraya gidince tanınır.") });
@@ -5349,20 +5341,17 @@ function pageSettings() {
   // display_force modelde [general] dışında durur
   const common = (b) => b.key === "display_force" ? M() : shared();
   const listText = (b, v) => (b.opts(String(v)).find((o) => o[0] === btnNorm(String(v))) || [v, v])[1];
-  const norm = (b, v) => b.type === "monitor" ? (v == null || v === "" || v === firstMon ? "" : v) : (v == null ? b.def : v);
+  const norm = (b, v) => (v == null ? b.def : v);
   const editor = (b, obj, onSet) => {
     const v = norm(b, obj[b.key]);
     if (b.type === "bool") return h("input", { type: "checkbox", checked: !!v, onchange: (e) => onSet(e.target.checked) });
-    if (b.type === "list") return h("select", { onchange: (e) => onSet(e.target.value) },
-      b.opts(String(v)).map(([val, l]) => h("option", { value: val, selected: btnNorm(String(v)) === val ? "" : null }, l + (val === b.def ? " " + T("(varsayılan)") : ""))));
     return h("select", { onchange: (e) => onSet(e.target.value) },
-      mons.map((m, i) => [i === 0 ? "" : m.name, m.name + (i === 0 ? " " + T("(varsayılan)") : "")]).concat([["none", T("Hiçbiri")]])
-        .map(([val, l]) => h("option", { value: val, selected: v === val ? "" : null }, l)));
+      b.opts(String(v)).map(([val, l]) => h("option", { value: val, selected: btnNorm(String(v)) === val ? "" : null }, l + (val === b.def ? " " + T("(varsayılan)") : ""))));
   };
   const setShared = (b, val) => {
     if (b.key === "display_force") M().display_force = val;
-    else if (b.type !== "monitor") { if (val === b.def) delete shared()[b.key]; else shared()[b.key] = val; }
-    else shared()[b.key] = val || null;
+    else if (val === b.def) delete shared()[b.key];
+    else shared()[b.key] = val;
     changed();
   };
   // 2.1-rc31 (kullanıcı: "tum frameler icin bilgisarlar kolonu hizali olsun"): üç tablo da aynı sütun genişlikleri
@@ -5376,7 +5365,7 @@ function pageSettings() {
       const own = Object.prototype.hasOwnProperty.call(c.general, b.key);
       if (!own) {
         const sv = norm(b, common(b)[b.key]);
-        const txt = b.type === "bool" ? (sv ? "✓" : "✗") : b.type === "list" ? listText(b, sv) : (sv === "" ? firstMon : sv === "none" ? T("Hiçbiri") : sv);
+        const txt = b.type === "bool" ? (sv ? "✓" : "✗") : listText(b, sv);
         row.append(h("td", {}, h("button", { class: "inherit", title: T("Ortak değer · tıklayınca bu bilgisayara özel olur"),
           onclick: () => { c.general[b.key] = b.type === "bool" ? !!sv : sv; changed(); } }, T("ortak"), h("span", { class: "muted" }, " · " + txt))));
       } else {
@@ -6851,7 +6840,7 @@ function qsTriggers() {
     const rows = zs.map((z) => h("div", { class: "row" },
       h("select", { onchange: (e) => { qsSetEdge(c, z, e.target.value); changed(); } }, QS_EDGES().map(([v, l]) => h("option", { value: v, selected: v === posOf(z) ? "" : null }, l))),
       "→", h("select", { onchange: (e) => { z.target = Number(e.target.value); changed(); } }, others.map((o) => h("option", { value: o.channel, selected: z.target === o.channel ? "" : null }, o.name))),
-      qsKey(z.target), h("span", { class: "hint", style: { margin: 0 } }, T("Geçer: {0}", whatText(z) + (!(z.displays || []).length && !z.layout ? " " + T("(orada ekran yoksa varsayılan monitör de)") : ""))),
+      qsKey(z.target), h("span", { class: "hint", style: { margin: 0 } }, T("Geçer: {0}", whatText(z) + (!(z.displays || []).length && !z.layout ? " " + T("(orada ekran yoksa birincil monitörü de)") : ""))),
       h("button", { class: "btn small", title: T("Sil"), onclick: async () => {
         if (await askConfirm(T(`“{0}” bölgesi silinecektir.`, z.name))) { c.zones.splice(c.zones.indexOf(z), 1); S.zoneSel = null; changed(); } } }, "🗑")));
     const used = zs.map(posOf);

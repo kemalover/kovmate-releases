@@ -1,12 +1,12 @@
 {
- "27.01": {
+ "27.01.1": {
   "tr": [
-   "Hakkında sayfası Python sürümünü Basit görünümde de gösterir",
-   "Yazarken arka plandan gelen yanıt sayfayı yenileyip yazılanı yarıda kesmez"
+   "Ekranı olmayan bilgisayara geçince o bilgisayarın birincil monitörü de geçer; elle seçtiğiniz monitör önceliklidir. “Varsayılan monitör” ayarı kalktı",
+   "Bunun için her bilgisayarı güncelleyin, bir kez Kaydet'e basın ve ortak dosyayı paylaşın"
   ],
   "en": [
-   "The About page shows the Python version in the Simple view too",
-   "A late background response no longer refreshes the page and cuts off what you are typing"
+   "When you switch to a computer that has no screen, its primary monitor switches too; a monitor you picked yourself comes first. The “Default monitor” setting is gone",
+   "For this, update every computer, press Save once on each and share the shared file"
   ]
  }
 }

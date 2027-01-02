@@ -75,7 +75,7 @@ try:
 except ImportError:  # pragma: no cover
     kovmate_update = None
 
-__version__ = "27.01"
+__version__ = "27.01.1"
 
 LOG = logging.getLogger("kovmate")
 IS_WINDOWS = os.name == "nt"
@@ -1427,6 +1427,14 @@ def is_laptop(cfg, channel=None):
 LAPTOP_CHASSIS = {8, 9, 10, 11, 14, 30, 31, 32}
 
 
+def primary_of(cfg, ch):
+    """Kanal ch'deki bilgisayarın birincil monitörünün adı ([[computer]] primary; o bilgisayar kaydederken yazar), bilinmiyorsa None."""
+    for c in cfg.get("computer_defs", []):
+        if isinstance(c, dict) and str(c.get("channel")) == str(ch):
+            return c["primary"] if isinstance(c.get("primary"), str) else None
+    return None
+
+
 def detect_form_factor(sys_root="/sys"):
     """Bu bilgisayar dizüstü mü? (2.1-rc8) Dönüş {"value": "laptop" | "desktop" | None,
     "reason": açıklama}. Linux: SMBIOS kasa türü, yoksa pil. Windows: pil (GetSystemPowerStatus).
@@ -1638,8 +1646,8 @@ def build_zones(zone_cfgs, monitors, defaults, primary=0, names=None, area=None)
                 raise ValueError(T('{0}: type edge/corner/area/rect olmalı').format(name))
         zone = Zone(name, rect, target, dwell, devices,
                     z.get("displays", []), z.get("layout"))
-        # no_screen = "devices": hedefte ekran yoksa da varsayılan monitör gelmez, yalnız klavye/fare
-        # ("display" ya da yazılmamışsa varsayılan monitör de geçer; 2.1-rc17)
+        # no_screen = "devices": hedefte ekran yoksa da monitör geçmez, yalnız klavye/fare
+        # ("display" ya da yazılmamışsa hedefin birincil monitörü de geçer; 2.1-rc17)
         zone.devices_only = z.get("no_screen") == "devices"
         zone.kind, zone.place = typ, None if typ == "rect" else place
         if typ == "edge" and place == "desktop" and rects:
@@ -1851,7 +1859,6 @@ DEFAULTS = {
     "language": "tr",
     # Elle geçişte (switch) hedef bilgisayarda hiç monitör yoksa o bilgisayara geçirilecek
     # monitör: [[display]] adı; boş = hedef kanala girişi tanımlı ilk monitör; "none" = hiçbiri
-    "manual_switch_display": None,
     "unused_displays": [],         # bu bilgisayarda geçişler için kullanılmayan monitörler ([[display]] adları)
     # Bu bilgisayara bağlı monitörlerin hepsi (gerçek giriş durumuna göre) tek bir başka
     # bilgisayara geçince klavye ve fare de oraya geçer (her yoldan: bölge, kısayol, Hızlı Geçiş,
@@ -2748,7 +2755,7 @@ def toml_load(path):
 # yalnız o bilgisayara özel ayarları (kanal, bölgeler, süreler, cihaz seçimi) taşır.
 SHARED_FILE = "common_config.toml"
 SHARED_GENERAL = ("channels", "display_force", "quick_switch_mode", "quick_switch_devices",
-                  "quick_switch_cids", "follow_keyboard", "manual_switch_display",
+                  "quick_switch_cids", "follow_keyboard",
                   "devices_follow_displays", "follow_mouse", "mouse_switch_button", "safe_targets",
                   "clipboard_send", "clipboard_send_keys", "clipboard_paste_keys", "clipboard_max_chars", "clipboard_max_age",
                   "clipboard_history", "clipboard_encrypt")
@@ -2757,9 +2764,10 @@ SHARED_GENERAL = ("channels", "display_force", "quick_switch_mode", "quick_switc
 # parametreleri customize edebilecek mi?", "bilgisayarlar kendisi icin hangi ayari degistiriyor ise o ayar kendi konfigine
 # eklenecek"): bir bilgisayarda farklı olması düzeni bozmayan her ayar. Bütün bilgisayarların aynı bilmesi gerekenler ortak
 # kalır: kanallar, Hızlı Geçiş, klavye takibi, uçan panonun şifrelemesi ve geçmiş sınırı
-OVERRIDABLE_GENERAL = ("devices_follow_displays", "manual_switch_display", "safe_targets", "follow_mouse",
+OVERRIDABLE_GENERAL = ("devices_follow_displays", "safe_targets", "follow_mouse",
                        "display_force", "mouse_switch_button",
                        "clipboard_send", "clipboard_send_keys", "clipboard_paste_keys", "clipboard_max_chars", "clipboard_max_age")
+RETIRED_GENERAL = ("manual_switch_display",)     # eski dosyalarda kalmış olabilir: yok sayılır, sonraki Kaydet'te silinir
 SHARED_TABLES = ("computer", "display", "layout", "quick_switch")
 LOCAL_ONLY_TABLES = ("zone", "devices", "screen")
 
@@ -2819,7 +2827,7 @@ def unknown_shared(shared):
     known = SHARED_TABLES + LOCAL_ONLY_TABLES + ("general", "hotkey", "update")
     shared = flat_update(shared)
     g, u = shared.get("general"), shared.get("update")
-    return ["[general] " + k for k in (g if isinstance(g, dict) else {}) if k not in SHARED_GENERAL and k not in DEFAULTS and k not in APP_KEYS] \
+    return ["[general] " + k for k in (g if isinstance(g, dict) else {}) if k not in SHARED_GENERAL and k not in DEFAULTS and k not in APP_KEYS + RETIRED_GENERAL] \
         + ["[update]" + (" " + k if k else "") for k in (u if isinstance(u, dict) else [""] if u is not None else [])] \
         + ["[%s]" % t for t in shared if t not in known]
 
@@ -3113,9 +3121,6 @@ def parse_display_config(cfg):
     if not isinstance(cfg.get("devices_follow_displays", True), bool):
         raise ValueError(T('devices_follow_displays = {0!r} geçersiz; true veya false olmalı').format(
             cfg.get("devices_follow_displays")))
-    msd = cfg.get("manual_switch_display")
-    if msd not in (None, "", "none") and displays:
-        check_names([msd], "manual_switch_display")
     for i, z in enumerate(cfg.get("zones", [])):
         where = f"[[zone]] '{z.get('name', i + 1)}'"
         if z.get("type", "edge") != "rect" and zone_place(z.get("monitor")) not in (None, "desktop"):
@@ -3317,13 +3322,15 @@ class DisplayManager:
             return prefer
         return max(sorted(set(chans)), key=chans.count)
 
-    def default_for(self, ch, wanted=None):
-        """Elle geçişte kanal ch'ye alınacak monitör: wanted (ad) ya da ch girişi tanımlı ilk
-        monitör; "none" ise ya da uygun monitör yoksa None."""
+    def default_for(self, ch, wanted=None, primary=None):
+        """Kanal ch'de ekran yokken oraya geçecek monitör: wanted (komut satırında yazılan ad), yoksa o bilgisayarın
+        birincil monitörü (primary), o da bağlı değilse ch girişi tanımlı ilk monitör. "none" ise ya da uygun monitör yoksa None."""
         if wanted == "none":
             return None
         if wanted and wanted not in self.unused:
             return wanted if wanted in self.defs and ch in self.defs[wanted]["inputs"] else None
+        if primary in self.defs and ch in self.defs[primary]["inputs"]:
+            return primary
         return next((n for n, d in self.defs.items() if ch in d["inputs"]), None)
 
     def apply(self, mapping, quiet=False):
@@ -3842,7 +3849,7 @@ class App:
 
     def screen_for(self, ch, displays=None, layout=None):
         """Klavye/fare kanal ch'ye gidiyor: tetikleyici monitör getirmiyorsa ve hedefte hiç ekran
-        yoksa varsayılan monitörü (manual_switch_display; boşsa ch girişi tanımlı ilk monitör)
+        yoksa o bilgisayarın birincil monitörünü (bilinmiyorsa ch girişi tanımlı ilk monitör)
         ekler. kullanıcının kural seti (2026-12-14, 3 ve 6b): klavye/fare ekransız bir bilgisayarda
         kalmasın; hedefte ekran varsa yalnız klavye/fare gider (5a ilk aşama). Dizüstünün kendi
         ekranı ekran sayılır. Monitörü hiç bağlı olmayan bilgisayara yalnız klavye/fare gider (2)."""
@@ -3855,9 +3862,9 @@ class App:
         dm = self.displays
         if any(dm.on_channel(n, ch) for n in dm.defs):
             return displays
-        d = dm.default_for(ch, self.cfg.get("manual_switch_display"))
+        d = dm.default_for(ch, primary=primary_of(self.cfg, ch))
         if d:
-            LOG.info(T("Kanal %d bilgisayarında ekran yok; varsayılan monitör de geçiyor: %s"), ch, d)
+            LOG.info(T("Kanal %d bilgisayarında ekran yok; monitör de geçiyor: %s"), ch, d)
             return [d]
         return displays
 
@@ -3872,8 +3879,8 @@ class App:
         ok = True
         if k_devs:
             ok = bool(self.switch(ch, roles=k_devs))
-        # [quick_switch.N] monitör yazmıyorsa: hedefte ekran yoksa varsayılan
-        # monitör de geçer, varsa yalnız klavye/fare (kural 5a/6b)
+        # [quick_switch.N] monitör yazmıyorsa: hedefte ekran yoksa onun birincil
+        # monitörü de geçer, varsa yalnız klavye/fare (kural 5a/6b)
         es_disp = self.screen_for(ch, ecfg.get("displays"), ecfg.get("layout")) \
             if k_devs else ecfg.get("displays")
         done = self.apply_displays(ch, es_disp, ecfg.get("layout"),
@@ -4303,7 +4310,7 @@ class App:
         yapiyor ... Klavye Hızlı Geçiş tuşlarında bir sikinti olmuyor"): [quick_switch.<bu kanal>]
         monitör ya da hazır ayar yazıyorsa onlar buraya alınır. Yazmıyorsa (ya da hepsi zaten
         buradaysa) bu bilgisayara girişi olan ve başka bilgisayarı gösteren bir monitör (önce
-        varsayılan monitör) çekilir. Önceki bilgisayar monitör değişimini görüp klavyeyi gönderir.
+        birincil monitörü) çekilir. Önceki bilgisayar monitör değişimini görüp klavyeyi gönderir.
         Döner: çekilen monitörler ya da None."""
         dm = self.displays
         if not dm or this_ch is None or self.resolve("keyboard") is not None:
@@ -4318,7 +4325,7 @@ class App:
                          this_ch, ", ".join(todo))
                 self.apply_displays(this_ch, ecfg.get("displays"), ecfg.get("layout"))
                 return todo
-        first = dm.default_for(this_ch, self.cfg.get("manual_switch_display"))
+        first = dm.default_for(this_ch, primary=primary_of(self.cfg, this_ch))
         names = ([first] if first else []) + [n for n, d in dm.defs.items() if this_ch in d["inputs"] and n != first]
         pick = next((n for n in names if n in cur and cur[n] != this_ch), None)
         if pick is None:
@@ -7285,15 +7292,14 @@ def cmd_key(app, args):
 
 
 def switch_default_display(app, ch, wanted=None):
-    """Elle geçişten sonra: kanal ch'yi gösteren hiç monitör yoksa varsayılan monitörü
-    (manual_switch_display, yoksa ch girişi tanımlı ilk monitör) de o bilgisayara geçirir;
+    """Elle geçişten sonra: kanal ch'yi gösteren hiç monitör yoksa o bilgisayarın birincil
+    monitörünü (bilinmiyorsa ch girişi tanımlı ilk monitörü) de oraya geçirir;
     klavye ve fare monitörü olmayan bir bilgisayarda kalmasın. 2.1-rc16'ya kadar koşul "hepsi
     ch'de değilse" idi; biri zaten oradayken başka monitörü de çekiyordu."""
     dm = app.displays
     if not dm:
         return None
-    wanted = wanted or app.cfg.get("manual_switch_display") or None
-    name = dm.default_for(ch, wanted)
+    name = dm.default_for(ch, wanted, primary_of(app.cfg, ch))
     if name is None:
         if wanted and wanted != "none":
             LOG.warning(T("Monitör '%s' için kanal %d girişi tanımlı değil; monitör geçirilmedi"), wanted, ch)
@@ -7309,9 +7315,9 @@ def switch_default_display(app, ch, wanted=None):
     if done:
         print(T("Monitör de geçirildi: {0}").format(", ".join(done)))
     elif dm.last_same:
-        print(T("Varsayılan monitör zaten kanal {0} girişinde: {1}").format(ch, name))
+        print(T("Monitör zaten kanal {0} girişinde: {1}").format(ch, name))
     else:
-        print(T("Varsayılan monitör ({0}) geçirilemedi; ayrıntı günlükte.").format(name))
+        print(T("Monitör ({0}) geçirilemedi; ayrıntı günlükte.").format(name))
     return name
 
 
@@ -7414,7 +7420,7 @@ def main(argv=None):
     sp.add_argument("--only", choices=["keyboard", "mouse"])
     sp.add_argument("--display", metavar="NAME|none",
                     help=T("hedefte hiç monitör yoksa geçirilecek monitör (varsayılan: "
-                           "manual_switch_display; none = monitör geçirme)"))
+                           "o bilgisayarın birincil monitörü; none = monitör geçirme)"))
     kp = sub.add_parser("key", help=T("Hızlı Geçiş N tuşuna basılmış gibi geç (tuşun göreviyle)"))
     kp.add_argument("channel", type=int, choices=[1, 2, 3])
     kp.add_argument("--what", choices=["all", "devices", "monitors"],

@@ -88,8 +88,6 @@ SHARED_GENERAL_FIELDS = [
      'klavye + fare birlikte geçer'),
     ("quick_switch_devices", ["keyboard", "mouse"], "control modunda birlikte geçecek cihazlar"),
     ("follow_keyboard", False, "Hızlı Geçiş tuşuyla klavye geçince fare de peşinden gitsin"),
-    ("manual_switch_display", None, 'elle geçişte hedefte hiç monitör yoksa o bilgisayara '
-     'geçirilecek monitör; boş = ilk monitör, "none" = hiçbiri'),
     ("devices_follow_displays", None, "bu bilgisayara bağlı monitörlerin hepsi başka bilgisayara "
      "geçince klavye ve fare de geçsin (varsayılan true)"),
     ("follow_mouse", None, "fare kendi kanal düğmesiyle geçince monitör ve klavye de onu izlesin "
@@ -369,7 +367,7 @@ def parse_config_text(text):
     """Dosyanın içeriği. Eski sürümlerin dosyada tuttuğu uygulama ayarları alınmaz (core.move_app_settings taşır)."""
     data = _raw_config(text)
     if isinstance(data.get("general"), dict):
-        data["general"] = {k: v for k, v in data["general"].items() if k not in core.APP_KEYS}
+        data["general"] = {k: v for k, v in data["general"].items() if k not in core.APP_KEYS + core.RETIRED_GENERAL}
     return data
 
 
@@ -584,6 +582,7 @@ def import_shared(model, data, text=None):
             set_os(comp, str(c["os"]))
         ff = str(c.get("form_factor") or "desktop").lower()
         comp["form_factor"] = ff if ff in core.FORM_FACTORS else "desktop"
+        comp["primary"] = core.primary_of({"computer_defs": [c]}, c["channel"])
     old_desk = {m["name"]: m["desk"] for m in model["monitors"]}
     model["monitors"] = []
     for d in data.get("display", []):
@@ -977,9 +976,6 @@ def generate_shared(model):
          _line("display_force", bool(model.get("display_force")),
                T("true: monitör zaten o girişteyse de komut gönder"))]
     sg = dict(model.get("shared_general") or {})
-    msd = sg.get("manual_switch_display")
-    if msd not in (None, "none") and msd not in {m.get("name") for m in model["monitors"]}:
-        sg["manual_switch_display"] = None   # silinen / yeniden adlandırılan monitör
     for k, default, comment in SHARED_GENERAL_FIELDS:
         v = sg.pop(k, default)
         if v is not None:
@@ -993,6 +989,8 @@ def generate_shared(model):
               _line("os", c.get("os") or "unknown")]
         if c.get("form_factor") == "laptop":     # masaüstü varsayılan: yazılmaz
             L.append(_line("form_factor", "laptop", T("dizüstü: harici monitörsüz ve alıcısız kullanım denetlenir")))
+        if c.get("primary") in {m["name"] for m in model["monitors"]}:
+            L.append(_line("primary", c["primary"], T("birincil monitörü: orada ekran yokken klavye ve fareyle bu geçer")))
     if model["monitors"]:
         _sep(L, T("MONİTÖRLER (DDC/CI): inputs = kanal -> monitörün o bilgisayara bağlı girişi."),
              T("Bir monitöre komutu tetiklenen bilgisayar gönderir: kablosu bağlı olmalı."))
@@ -1066,7 +1064,7 @@ def generate_local(model, channel):
         if v is not None:
             L.append(_line(k, v, T(comment)))
     for k, v in g.items():          # bilinmeyen / ileri ayarlar olduğu gibi korunur
-        if k in ("this_channel",) or k in SHARED_ONLY or v is None:
+        if k in ("this_channel",) or k in SHARED_ONLY or k in core.RETIRED_GENERAL or v is None:
             continue
         if k == "unused_displays":
             v = unused_of(model, comp)
@@ -1154,6 +1152,9 @@ def local_unsaved(comp, text, is_this=True):
 
 
 def stamped_shared(model, this_ch, assign=False):
+    me = find_computer(model, this_ch)          # her bilgisayar ortak dosyaya yalnız kendi birincil monitörünü yazar
+    if me and me["screens"] and not me.get("screens_guess"):
+        me["primary"] = me["screens"][primary_index(me)].get("monitor") or me.get("primary")
     body = generate_shared(model)
     h = kovmate_history.body_hash(body)
     st = model.get("shared_stamp")
@@ -1432,14 +1433,14 @@ NO_SCREEN = ("display", "devices")   # [[zone]]/[[hotkey]] no_screen değerleri 
 
 def screenless_warnings(model, channel, shared_hotkeys=False):
     """Monitör seçilmemiş, klavye ve fareyi başka bilgisayara geçiren kenar/kısayollar (2.1-rc17).
-    Hedefte ekran yoksa servis varsayılan monitörü de geçirir; kullanıcı ayar sayfasında "Hedef
+    Hedefte ekran yoksa servis onun birincil monitörünü de geçirir; kullanıcı ayar sayfasında "Hedef
     bilgisayarda ekran yoksa" sorusunu cevaplayınca (no_screen) bu uyarı çıkmaz. Kullanıcı: "asil konfigrasyonu olustururken bu durum
     ile ilgili farkindalik yaratip aksiyonu belirlemek mantikli"."""
     comp = find_computer(model, channel)
     if not comp:
         return []
-    msg = T("monitör seçilmedi ve “{0} bilgisayarında ekran yoksa” sorusu cevaplanmadı; şimdilik varsayılan "
-            "monitör de geçer.")
+    msg = T("monitör seçilmedi ve “{0} bilgisayarında ekran yoksa” sorusu cevaplanmadı; şimdilik o bilgisayarın "
+            "birincil monitörü de geçer.")
     dflt = (comp.get("devices") or {}).get("devices") or ["keyboard", "mouse"]
 
     def bad(o):
@@ -2095,6 +2096,9 @@ def load_state(cfg_path):
     # ayar imzası diskteki (modelle aynı) dosyadan hesaplanır: önceki sürümün imzası başka türlü alınmış olabilir
     if sh_text is not None and kovmate_history.body_hash(sh_text) == model.get("shared_hash"):
         model["shared_sem"] = sem_hash(sh_text)
+        defs = {"computer_defs": parse_config_text(sh_text).get("computer", [])}
+        for c in model["computers"]:          # birincili bilmeyen sürümün kaydettiği düzende yoktur
+            c["primary"] = core.primary_of(defs, c["channel"])
     for c in [q for c in model["computers"] for q in [c] + list((c.get("parked") or {}).values())]:
         f = c.get("file")
         if f and os.path.exists(os.path.join(d, f)):
